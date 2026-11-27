@@ -576,12 +576,14 @@ void main() {
     service.stop();
   });
 
-  testWidgets('Đang làm đơn tự gửi GPS mỗi 15 giây', (tester) async {
+  testWidgets('Đang làm đơn tự gửi GPS mỗi 5 giây', (tester) async {
     var now = DateTime.now();
     location.now = () => now;
     service.dispose();
     service = ProviderLocationService(api, now: () => now);
     service.setWorking(true);
+    expect(service.updateInterval, const Duration(seconds: 5));
+    expect(service.streamSettings.distanceFilter, 5);
     service.start(shouldUpload: () => true);
     await tester.pump();
     now = now.add(ProviderLocationService.workingCheckInterval);
@@ -589,6 +591,19 @@ void main() {
     await tester.pump(ProviderLocationService.workingCheckInterval);
     expect(api.uploads.length, 2);
     expect(api.payload!['latitude'], 10.802);
+    service.stop();
+  });
+
+  testWidgets('Đổi từ nhận việc sang bận áp dụng lại luồng GPS nhanh', (
+    tester,
+  ) async {
+    service.start(shouldUpload: () => true);
+    await tester.pump();
+    expect(location.streamSettings!.distanceFilter, 25);
+    service.setWorking(true);
+    await tester.pump();
+    expect(location.subscriptions, 2);
+    expect(location.streamSettings!.distanceFilter, 5);
     service.stop();
   });
 
