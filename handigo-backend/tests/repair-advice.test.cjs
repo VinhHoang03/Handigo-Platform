@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 // Nạp code thật, chỉ giả lập danh mục và provider; không đọc .env hay kết nối database.
-function loadRepairModules(search = async () => [], searchNews = async () => [{ title: 'Bài hướng dẫn đang công bố', path: '/tin-tuc/bai-huong-dan', content: 'Nguyên nhân có thể và hướng dẫn an toàn mới nhất.' }], analyzeImages) {
+function loadRepairModules(search = async () => [], searchNews = async () => [{ title: 'Bài hướng dẫn đang công bố', path: '/tin-tuc/bai-huong-dan', content: 'Nguyên nhân có thể và hướng dẫn an toàn mới nhất.' }], analyzeImages, searchKnowledge = async () => []) {
   const cache = new Map();
   const root = path.resolve(__dirname, '../src');
   function load(relative) {
@@ -21,6 +21,7 @@ function loadRepairModules(search = async () => [], searchNews = async () => [{ 
         if (['zod', 'node:crypto'].includes(name)) return require(name);
         if (name.endsWith('/agentBooking.service')) return { AgentBookingService: { search } };
         if (name.endsWith('/repairNews.service')) return { searchRepairArticles: searchNews };
+        if (name.endsWith('/knowledge.service')) return { searchRepairKnowledge: searchKnowledge };
         if (name.endsWith('/repairImageAnalysis.service') && analyzeImages) return { analyzeRepairImages: analyzeImages };
         if (name.endsWith('/timeout')) return { withAgentTimeout: operation => operation };
         if (name.endsWith('/appError')) return { AppError: Error };
@@ -34,6 +35,18 @@ function loadRepairModules(search = async () => [], searchNews = async () => [{ 
   return { advice: load('ai/knowledge/repair-advice.ts'), data: load('ai/knowledge/repair-cases.ts'),
     tool: load('ai/tools/implementations/get-repair-advice.tool.ts').getRepairAdviceTool, load };
 }
+
+test('tư vấn dùng tài liệu ADMIN đang công bố khi mục Mẹo sửa chữa không có bài', async () => {
+  const document = { title: 'Hướng dẫn từ kho kiến thức', content: 'Kiểm tra ban đầu theo tài liệu đã duyệt.' };
+  const { tool } = loadRepairModules(async () => [], async () => [], undefined, async (query) => {
+    assert.equal(query, 'Máy giặt không xả nước');
+    return [document];
+  });
+  const result = await tool.execute({ signal: new AbortController().signal }, { description: 'Máy giặt không xả nước' });
+  assert.equal(result.articles[0], document);
+  assert.equal(result.knowledgeSource, 'published_knowledge');
+  assert.equal(result.newsLookup, 'found');
+});
 
 test('Nhận đúng 12 trường hợp và mô tả không dấu theo thiết bị', () => {
   const { advice } = loadRepairModules();

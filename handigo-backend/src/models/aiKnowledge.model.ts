@@ -18,6 +18,10 @@ export interface KnowledgeJob {
   status: "pending" | "running" | "ready" | "failed" | "superseded";
   attempts: number; leaseId?: string | null; leaseUntil: Date; nextAttemptAt: Date; errorCode?: string | null;
 }
+interface KnowledgeUpload {
+  _id: string; adminId: string; baseVersion: string | null;
+  source: KnowledgeSource; expiresAt: Date;
+}
 const options = { timestamps: true, autoCreate: false, autoIndex: false };
 const documentSchema = new Schema<KnowledgeDocument>({ _id: { type: String, required: true },
   sourceKey: { type: String, required: true }, status: { type: String, enum: ["active", "revoked"], default: "active" },
@@ -46,7 +50,16 @@ const jobSchema = new Schema<KnowledgeJob>({ _id: { type: String, required: true
   leaseUntil: { type: Date, default: () => new Date(0) }, nextAttemptAt: { type: Date, default: () => new Date(0) }, errorCode: { type: String, default: null },
 }, { ...options, collection: "ai_knowledge_jobs" });
 jobSchema.index({ generation: 1, status: 1, nextAttemptAt: 1, leaseUntil: 1 });
+const uploadSchema = new Schema<KnowledgeUpload>({
+  _id: { type: String, required: true },
+  adminId: { type: String, required: true },
+  baseVersion: { type: String, default: null },
+  source: { type: Schema.Types.Mixed, required: true,
+    validate: { validator: (value: unknown) => knowledgeSourceSchema.safeParse(value).success, message: "Nguồn kiến thức không hợp lệ." } },
+  expiresAt: { type: Date, required: true, expires: 0 },
+}, { ...options, collection: "ai_knowledge_uploads" });
 export const AiKnowledgeDocument = model<KnowledgeDocument>("AiKnowledgeDocument", documentSchema);
 export const AiKnowledgeVersion = model<KnowledgeVersion>("AiKnowledgeVersion", versionSchema);
 export const AiKnowledgeChunk = model<KnowledgeChunk>("AiKnowledgeChunk", chunkSchema);
 export const AiKnowledgeJob = model<KnowledgeJob>("AiKnowledgeJob", jobSchema);
+export const AiKnowledgeUpload = model<KnowledgeUpload>("AiKnowledgeUpload", uploadSchema);

@@ -4,6 +4,7 @@ import { AgentBookingService } from "../../../services/agentBooking.service";
 import { withAgentTimeout } from "../../agent/timeout";
 import type { AgentTool } from "../tool.interface";
 import { searchRepairArticles } from "../../../services/repairNews.service";
+import { searchRepairKnowledge } from "../../knowledge/knowledge.service";
 
 const inputSchema = z.object({ description: z.string().trim().min(2).max(4000) }).strict();
 export const getRepairAdviceTool: AgentTool<z.infer<typeof inputSchema>> = {
@@ -13,19 +14,21 @@ export const getRepairAdviceTool: AgentTool<z.infer<typeof inputSchema>> = {
   execute: async (context, args) => {
     const advice = assessRepairDescription(args.description);
     if (advice.status === "urgent") return advice;
-    let articles: Awaited<ReturnType<typeof searchRepairArticles>> = [];
-    let newsLookup: "found" | "no_match" | "unavailable" = "no_match";
-    try {
-      articles = await withAgentTimeout(searchRepairArticles(args.description), context.signal, 4000);
-      if (articles.length) newsLookup = "found";
-    } catch {
-      context.signal.throwIfAborted();
-      newsLookup = "unavailable";
-    }
-    // Mô tả biên tập trong Tin tức là nguồn tư vấn hiện tại; không trả lại nguyên nhân cũ đã ẩn/xóa.
+    const [news, knowledge] = await Promise.allSettled([
+      withAgentTimeout(searchRepairArticles(args.description), context.signal, 4000),
+      searchRepairKnowledge(args.description.slice(0, 1000), context.signal),
+    ]);
+    context.signal.throwIfAborted();
+    const articles = [
+      ...(knowledge.status === "fulfilled" ? knowledge.value : []),
+      ...(news.status === "fulfilled" ? news.value : []),
+    ];
+    const newsLookup = articles.length ? "found" : news.status === "rejected" || knowledge.status === "rejected" ? "unavailable" : "no_match";
+    // Các ca có sẵn chỉ gợi ý câu hỏi và dịch vụ. Nội dung tư vấn lấy từ nguồn đang công bố ở lượt này.
     const currentAdvice = { ...advice,
       cases: advice.cases.map(({ id, title, questions, serviceQueries }) => ({ id, title, questions, serviceQueries })),
-      articles, newsLookup, knowledgeSource: "published_news",
+      articles, newsLookup, knowledgeSource: knowledge.status === "fulfilled" && knowledge.value.length
+        ? "published_knowledge" : "published_news",
       safetyNote: "Không tự tháo sửa hoặc thử lại thiết bị có dấu hiệu nguy hiểm; ưu tiên hướng dẫn an toàn.",
     };
     const queries = [...new Set(advice.cases.length ? advice.cases.flatMap((item) => item.serviceQueries) : advice.serviceQueries)];
@@ -46,7 +49,7 @@ export const getRepairAdviceTool: AgentTool<z.infer<typeof inputSchema>> = {
     }
     const sourceStep = articles.length
       ? "Tư vấn theo đúng thứ tự từ articles vừa đọc: nêu nguyên nhân có thể khớp thiết bị/triệu chứng, sau đó đưa bước kiểm tra/khắc phục ban đầu an toàn và điều cần tránh, rồi mới giới thiệu dịch vụ. Không bỏ phần nguyên nhân mà bài hỗ trợ, không khẳng định chẩn đoán từ mô tả hoặc ảnh. Nếu bài chưa đủ căn cứ thì nói rõ phần chưa xác định; không bịa nguyên nhân hay cách sửa. Không liệt kê nguồn hoặc đường dẫn tham khảo trong câu trả lời."
-      : `${newsLookup === "unavailable" ? "Chưa đọc được mục Mẹo sửa chữa" : "Chưa có bài phù hợp được công bố"}; nói rõ chưa có nguồn để hướng dẫn kỹ thuật chi tiết, không dùng nguyên nhân hoặc cách sửa từ dữ liệu cũ hay trí nhớ. Vẫn có thể đề xuất dịch vụ thật để thợ kiểm tra.`;
+      : `${newsLookup === "unavailable" ? "Chưa tra cứu được nguồn tư vấn" : "Chưa có tài liệu phù hợp được công bố"}; nói rõ chưa có nguồn để hướng dẫn kỹ thuật chi tiết, không dùng nguyên nhân hoặc cách sửa từ dữ liệu cũ hay trí nhớ. Vẫn có thể đề xuất dịch vụ thật để thợ kiểm tra.`;
     const serviceStep = services.size
       ? "Giới thiệu ngắn dịch vụ phù hợp từ services bằng tên thật, giải thích dịch vụ giúp kiểm tra hoặc xử lý phần nào của triệu chứng; không dùng từ khóa thay tên dịch vụ. Hỏi khách có muốn tìm thợ phù hợp với dịch vụ này không; nếu khách đã yêu cầu tìm thợ hoặc đặt dịch vụ thì tiếp tục nhu cầu đó, không hỏi lại. Chỉ giới thiệu tên thợ và khả năng nhận việc sau khi tra cứu theo đúng dịch vụ, địa chỉ và thời gian; không hàm ý đã có thợ hoặc đã đặt đơn."
       : lookupFailed ? "Chưa đọc được danh mục dịch vụ; nói rõ và cho khách thử lại, không khẳng định hệ thống không có dịch vụ hoặc đã có thợ."
