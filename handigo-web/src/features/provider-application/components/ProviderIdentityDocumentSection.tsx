@@ -4,7 +4,7 @@ import type {
   OcrDocumentKind,
   ProviderApplicationPayload,
 } from "../types/providerApplication.types";
-import { FileUploadSlot } from "./ProviderApplicationUploadControls";
+import { IdentityScanSlot } from "@/components/common/IdentityScanSlot";
 import {
   IdentityDetailFields,
   IdentityTypeSelect,
@@ -53,37 +53,32 @@ export function ProviderIdentityDocumentSection({
       <div className="grid gap-4 md:grid-cols-2">
         {identity.type === "cccd" ? (
           <>
-            <FileUploadSlot
+            <IdentityScanSlot
               id="application-identity-front"
-              label="Ảnh mặt trước (bắt buộc)"
-              value={identity.frontImageUrl}
+              label="Mặt trước CCCD"
               uploading={uploadingKey === "identity-front"}
-              onUpload={(file) =>
+              onScan={(file) =>
                 onUploadIdentity("identity-front", "cccd_front", file)
               }
-              onRemove={() => onUpdateIdentity({ frontImageUrl: "" })}
             />
-            <FileUploadSlot
+            <IdentityScanSlot
               id="application-identity-back"
-              label="Ảnh mặt sau (tùy chọn)"
-              value={identity.backImageUrl}
+              label="Mặt sau CCCD"
               uploading={uploadingKey === "identity-back"}
-              onUpload={(file) =>
+              onScan={(file) =>
                 onUploadIdentity("identity-back", "cccd_back", file)
               }
-              onRemove={() => onUpdateIdentity({ backImageUrl: "" })}
             />
           </>
         ) : (
-          <FileUploadSlot
+          <IdentityScanSlot
+            key="passport"
             id="application-identity-passport"
-            label="Ảnh hộ chiếu (bắt buộc)"
-            value={identity.passportImageUrl}
+            label="Trang hộ chiếu"
             uploading={uploadingKey === "identity-passport"}
-            onUpload={(file) =>
+            onScan={(file) =>
               onUploadIdentity("identity-passport", "passport", file)
             }
-            onRemove={() => onUpdateIdentity({ passportImageUrl: "" })}
           />
         )}
       </div>

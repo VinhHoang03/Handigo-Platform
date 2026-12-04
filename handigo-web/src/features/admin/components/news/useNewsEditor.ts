@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { newsApi, type NewsArticlePayload, type NewsArticleRecord } from "@/features/content/api/news.api";
 import { getErrorMessage } from "@/utils/apiError";
 import { emptyNewsForm, toNewsForm } from "./news.constants";
@@ -8,7 +8,13 @@ import { newsBlocksFromRichContent, normalizeNewsRichContent } from "@/features/
 
 export function useNewsEditor(userId: string, articleId?: string) {
   const navigate = useNavigate();
+  const location = useLocation();
   const key = newsDraftKey(userId, articleId);
+  // Thông báo truyền qua điều hướng (sau khi tạo bài mới trang được dựng lại nên state cục bộ bị mất).
+  const [navigationNotice] = useState(() => {
+    const state = location.state as { notice?: unknown } | null;
+    return typeof state?.notice === "string" ? state.notice : "";
+  });
   const [initial] = useState(() => {
     try { return { draft: readNewsDraft(localStorage, key), failed: false }; }
     catch { return { draft: null, failed: true }; }
@@ -23,7 +29,9 @@ export function useNewsEditor(userId: string, articleId?: string) {
   const [savedAt, setSavedAt] = useState(initial.draft?.savedAt ?? "");
   const [storageFailed, setStorageFailed] = useState(initial.failed);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState(initial.draft ? "Đã khôi phục bản đang soạn trên trình duyệt này." : "");
+  const [notice, setNotice] = useState(
+    navigationNotice || (initial.draft ? "Đã khôi phục bản đang soạn trên trình duyệt này." : ""),
+  );
   const active = useRef(false);
 
   useEffect(() => {
@@ -75,10 +83,13 @@ export function useNewsEditor(userId: string, articleId?: string) {
     setError("");
     setNotice("");
     // Bản đang sửa của bài công khai được giữ riêng, không tự chuyển bài thành nháp.
-    if (status === "draft" && (validation || article?.status === "published")) {
-      if (localSaved) setNotice(article?.status === "published"
-        ? "Đã lưu bản đang soạn trên trình duyệt. Bấm Cập nhật bài viết để áp dụng lên bài công khai."
-        : `Đã lưu nháp trên trình duyệt. Để lưu lên hệ thống: ${validation}`);
+    if (status === "draft" && article?.status === "published") {
+      if (localSaved) setNotice("Đã lưu bản đang soạn trên trình duyệt. Bấm Cập nhật bài viết để áp dụng lên bài công khai.");
+      return;
+    }
+    if (status === "draft" && validation) {
+      // Chưa đủ điều kiện lưu lên hệ thống: báo rõ là CHƯA lưu để không bị hiểu nhầm là đã có nháp trong danh sách.
+      setError(`Chưa lưu nháp lên hệ thống: ${validation}${localSaved ? " Nội dung vẫn được giữ trên trình duyệt này." : ""}`);
       return;
     }
     if (validation) { setError(validation); return; }
@@ -96,7 +107,12 @@ export function useNewsEditor(userId: string, articleId?: string) {
       setSavedAt("");
       setStorageFailed(false);
       setNotice(status === "draft" ? "Đã lưu bản nháp lên hệ thống." : "Đã lưu và xuất bản bài viết.");
-      if (!articleId) navigate(`/admin/news/${result.id}/edit`, { replace: true });
+      if (!articleId) {
+        navigate(`/admin/news/${result.id}/edit`, {
+          replace: true,
+          state: { notice: status === "draft" ? "Đã lưu bản nháp lên hệ thống." : "Đã lưu và xuất bản bài viết." },
+        });
+      }
     } catch (err) { setError(getErrorMessage(err, "Không thể lưu lên hệ thống. Bản đang soạn vẫn được giữ nếu lưu trình duyệt thành công.")); }
     finally { setIsSaving(false); }
   };

@@ -207,8 +207,37 @@ export interface Report {
   reviewNote?: string | null;
   resolutionNote?: string | null;
   createdViolationId?: { _id: string; status: string } | null;
+  targetResponse?: ComplaintResponse | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ComplaintResponse {
+  note: string;
+  images: string[];
+  respondedAt: string;
+}
+
+export interface ComplaintAgainstMe {
+  _id: string;
+  title: string;
+  description: string;
+  status: ReportStatus;
+  order: { _id: string; orderCode: string; status: string } | null;
+  evidenceUrls: string[];
+  createdAt: string;
+  responseDueAt: string;
+  targetResponse: ComplaintResponse | null;
+  canRespond: boolean;
+  penalty: { type: PenaltyType; endAt: string | null } | null;
+}
+
+export interface PenaltyContext {
+  isServiceComplaint: boolean;
+  responseDueAt: string;
+  awaitingResponse: boolean;
+  recentViolationCount: number;
+  repeatWindowDays: number;
 }
 
 export interface CaseList<T> {

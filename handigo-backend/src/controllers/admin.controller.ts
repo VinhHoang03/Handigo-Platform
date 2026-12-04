@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { requireAuthenticatedUser } from "../middlewares/authContext";
 import * as adminService from "../services/admin.service";
 import { sendControllerError } from "../utils/controllerError";
+import { adminOrderListQuerySchema } from "../validations/admin.validator";
 
 const getUserId = (req: Request) => requireAuthenticatedUser(req).id;
 
@@ -87,6 +88,24 @@ export const getFeedbackDetail = async (req: Request, res: Response) => {
   try {
     const result = await adminService.getFeedbackDetail(String(req.params.id));
     return res.json({ success: true, data: result, message: "Đã tải chi tiết đánh giá." });
+  } catch (error: unknown) {
+    return sendControllerError(res, error);
+  }
+};
+
+export const getOrders = async (req: Request, res: Response) => {
+  try {
+    const result = await adminService.getOrders(adminOrderListQuerySchema.parse(req.query));
+    return res.json({ success: true, data: result, message: "Đã tải danh sách đơn hàng." });
+  } catch (error: unknown) {
+    return sendControllerError(res, error);
+  }
+};
+
+export const getOrderFacets = async (req: Request, res: Response) => {
+  try {
+    const result = await adminService.getOrderFacets(adminOrderListQuerySchema.parse(req.query));
+    return res.json({ success: true, data: result, message: "Đã tải số lượng đơn theo bộ lọc." });
   } catch (error: unknown) {
     return sendControllerError(res, error);
   }

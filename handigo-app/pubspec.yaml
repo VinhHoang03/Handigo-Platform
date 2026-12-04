@@ -31,6 +31,7 @@ dependencies:
   latlong2: ^0.9.1
   audioplayers: ^6.7.1
   material_symbols_icons: ^4.2960.0
+  flutter_webrtc: ^1.7.0
 
 dev_dependencies:
   flutter_test:

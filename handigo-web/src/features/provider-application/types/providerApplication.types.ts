@@ -56,7 +56,8 @@ export interface ProviderApplicationOcrSuggestion {
 }
 
 export interface ProviderApplicationAssetUpload {
-  url: string;
+  /** Không có với giấy tờ tùy thân vì tệp không được lưu. */
+  url?: string;
   ocrSuggestion?: ProviderApplicationOcrSuggestion;
 }
 

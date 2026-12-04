@@ -25,6 +25,7 @@ export const transactionLabels: Record<WalletTransactionType, string> = {
   payment: 'Thanh toán',
   refund: 'Hoàn tiền',
   provider_earning: 'Thu nhập dịch vụ',
+  provider_weekly_reward: 'Tiền thưởng tuần',
   platform_fee: 'Phí nền tảng',
   withdraw: 'Rút tiền',
   withdraw_rejected: 'Hoàn rút tiền',

@@ -54,7 +54,7 @@ function editorHarness({ articleId, api = {}, storage } = {}) {
     window: { addEventListener() {}, removeEventListener() {} },
     require(name) {
       if (name === 'react') return react;
-      if (name === 'react-router-dom') return { useNavigate: () => (...args) => navigation.push(args) };
+      if (name === 'react-router-dom') return { useNavigate: () => (...args) => navigation.push(args), useLocation: () => ({ state: null }) };
       if (name.endsWith('news.api')) return { newsApi };
       if (name.endsWith('apiError')) return { getErrorMessage: (err, fallback) => err.message || fallback };
       if (name === './news.constants') return { emptyNewsForm: empty, toNewsForm: article => structuredClone(article) };
@@ -77,7 +77,8 @@ test('Lưu nháp thiếu thông tin chỉ lưu cục bộ và báo rõ, không g
   harness.render().change({ ...empty, title: 'Dở' });
   await harness.render().save('draft');
   assert.equal(harness.calls.length, 0);
-  assert.match(harness.render().notice, /trình duyệt/);
+  assert.match(harness.render().error, /Chưa lưu nháp lên hệ thống/);
+  assert.match(harness.render().error, /trình duyệt/);
   assert.equal(draftExports.readNewsDraft(harness.storage, draftExports.newsDraftKey('quan-tri-thu')).form.title, 'Dở');
 });
 
@@ -89,6 +90,8 @@ test('Lưu nháp hợp lệ gửi trạng thái draft, xóa bản khôi phục v
   assert.equal(harness.storage.getItem(draftExports.newsDraftKey('quan-tri-thu')), null);
   assert.equal(harness.navigation[0][0], '/admin/news/bai-moi/edit');
   assert.equal(harness.navigation[0][1].replace, true);
+  // Trang được dựng lại sau điều hướng nên thông báo phải đi kèm state, không được mất.
+  assert.match(harness.navigation[0][1].state.notice, /bản nháp lên hệ thống/);
 });
 
 test('API lỗi vẫn giữ nguyên bản đang soạn và khôi phục khi mở lại', async () => {

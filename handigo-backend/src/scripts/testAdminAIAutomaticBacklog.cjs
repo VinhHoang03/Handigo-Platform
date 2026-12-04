@@ -201,7 +201,6 @@ async function run() {
   dependencies['../../services/providerApplication.service'].reviewApplication = async (_admin, _id, decision) => {
     assert.equal(decision.status, 'rejected');
     assert.match(decision.rejectionNotes, /Chưa có mô tả/);
-    assert.match(decision.rejectionNotes, /mặt sau/);
     rejectionCalls++;
   };
   await scanAutomaticSources();
@@ -209,7 +208,7 @@ async function run() {
   assert.equal(generated, 0, 'Thiếu thông tin được kiểm tra trực tiếp, không phụ thuộc mô hình.');
   assert.equal(rejectionCalls, 1, 'Worker phải gọi luồng từ chối khi Admin đã cho phép.');
   assert.equal(state.assessments[0].model, null);
-  assert(state.assessments[0].output.missingData.length === 2);
+  assert(state.assessments[0].output.missingData.length === 1);
   console.log('Đạt: quét dữ liệu tồn, phân lô 65 bản ghi cùng thời điểm, không tạo trùng, tiếp tục đọc cập nhật, bật lại lấy tồn; chặn nguồn kết thúc; worker thiếu thông tin chỉ gọi luồng từ chối khi được cấp quyền, không gọi model.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

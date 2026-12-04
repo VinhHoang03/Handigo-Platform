@@ -14,6 +14,7 @@ import { CaseStatusFilter } from "../components/CaseStatusFilter";
 import { type CaseTab } from "../components/caseTabs.constants";
 import { SupportTicketSection } from "../components/SupportTicketSection";
 import { CaseTabSelector } from "../components/CaseTabSelector";
+import { ComplaintsAgainstMe } from "../components/ComplaintsAgainstMe";
 import { CreateCaseModal, type CreateCaseKind } from "../components/CreateCaseModal";
 import type { CaseListQuery, Report } from "../types/caseManagement.types";
 
@@ -118,6 +119,7 @@ function ReportCases({ role }: CaseManagementPageProps) {
 
   return (
     <>
+      {role === "PROVIDER" && <ComplaintsAgainstMe />}
       <CaseManagementHeader loading={loading} activeLabel="Báo cáo" onRefresh={() => void load()} onCreate={() => setCreateKind("report")} />
       <CaseStatusFilter tab="report" value={query.status || ""} onChange={(status) => setQuery((current) => ({ ...current, page: 1, status: status || undefined }))} />
       <AsyncState loading={loading} error={error} empty={!items.length} emptyMessage="Bạn chưa có báo cáo nào." onRetry={load}>

@@ -144,7 +144,7 @@ async function run() {
   assert.equal(validation.policySchema.parse({ instructions: 'Hãy tự từ chối hồ sơ thiếu thông tin.' }).autoRejectIncompleteApplications, false, 'Hướng dẫn văn bản không cấp quyền từ chối.');
   assert.throws(() => validation.policySchema.parse({ autoRejectIncompleteApplications: 'true' }));
   assert.equal(criteria.incompleteApplicationReasons({ ...row, identityDocument: { type: 'passport', passportImageUrl: 'anh-ho-chieu' } }).length, 0);
-  assert.equal(criteria.incompleteApplicationReasons({ ...row, identityDocument: { type: 'passport', passportImageUrl: '  ' } }).length, 1);
+  assert.equal(criteria.incompleteApplicationReasons({ ...row, identityDocument: { type: 'passport', passportImageUrl: '  ' } }).length, 0, 'Không còn bắt buộc ảnh giấy tờ.');
 
   const rejectionPolicy = { ...policy, autoRejectIncompleteApplications: true };
   const rejectionJob = { ...job, policy: rejectionPolicy, sourceHash: 'ban-goc', leaseToken: 'quyen-xu-ly' };
@@ -170,33 +170,34 @@ async function run() {
     './admin-ai.context': { loadContext: async () => ({ row: liveRow, hash: liveHash }) },
     './admin-ai.criteria': criteria, './admin-ai.complaint': {},
   }, '\nexport { applyResult };');
-  assert.equal(await rejectionService.applyResult(rejectionJob, missingImage, output, checks(missingImage), true), null);
+  liveRow = noDescription;
+  assert.equal(await rejectionService.applyResult(rejectionJob, noDescription, output, checks(noDescription), true), null);
   assert.equal(rejected[0].status, 'rejected');
-  assert.match(rejected[0].rejectionNotes, /mặt sau/);
+  assert.match(rejected[0].rejectionNotes, /Chưa có mô tả/);
   assert.equal(saved.outcome, 'auto_rejected');
   assert.equal(saved.status, 'completed');
   liveRow = noDescription;
   await rejectionService.applyResult(rejectionJob, noDescription, output, checks(noDescription), true);
   assert.match(rejected[1].rejectionNotes, /Chưa có mô tả/);
   const beforePreview = rejected.length;
-  assert.equal((await rejectionService.applyResult({ ...rejectionJob, preview: true }, missingImage, output, checks(missingImage), true)).outcome, 'preview');
+  assert.equal((await rejectionService.applyResult({ ...rejectionJob, preview: true }, noDescription, output, checks(noDescription), true)).outcome, 'preview');
   assert.equal(rejected.length, beforePreview);
   assert.equal((await rejectionService.applyResult(rejectionJob, row, { ...output, missingData: ['Lỗi gọi AI'] }, checks(row), true)).status, 'manual');
   assert.equal(rejected.length, beforePreview, 'Lỗi mô hình hoặc thiếu dữ liệu AI không phải căn cứ tự từ chối.');
-  liveRow = missingImage;
+  liveRow = noDescription;
   for (const revoke of [
     () => { liveConfig = null; },
     () => { liveConfig = { configuredBy: 'admin', policy }; },
     () => { liveConfig = { configuredBy: 'admin', policy: rejectionPolicy }; adminActive = false; },
     () => { adminActive = true; liveHash = 'da-thay-doi'; },
     () => { liveHash = 'ban-goc'; liveRow = row; },
-    () => { liveRow = { ...missingImage, status: 'rejected' }; },
+    () => { liveRow = { ...noDescription, status: 'rejected' }; },
   ]) {
     revoke();
-    await assert.rejects(rejectionService.applyResult(rejectionJob, missingImage, output, checks(missingImage), true), error => error.statusCode === 409);
+    await assert.rejects(rejectionService.applyResult(rejectionJob, noDescription, output, checks(noDescription), true), error => error.statusCode === 409);
     assert.equal(rejected.length, beforePreview, 'Tắt quyền, đổi dữ liệu hoặc hồ sơ đã xử lý phải chặn ghi từ chối.');
   }
-  console.log('Đạt: quyền tự từ chối mặc định tắt; văn bản không cấp quyền; bật mới từ chối khi thiếu ảnh/mô tả; hộ chiếu đúng loại; preview và lỗi AI không từ chối; kiểm tra lại quyền Admin, công tắc, dữ liệu và trạng thái trước khi ghi.');
+  console.log('Đạt: quyền tự từ chối mặc định tắt; văn bản không cấp quyền; bật mới từ chối khi thiếu mô tả; preview và lỗi AI không từ chối; kiểm tra lại quyền Admin, công tắc, dữ liệu và trạng thái trước khi ghi.');
   console.log('Đạt: chỉ kiểm tra ảnh đã nộp và mô tả phù hợp; không bắt phân tích ảnh; trích dẫn có dấu ngoặc kép/xuống dòng hợp lệ, bằng chứng bịa bị chặn; thiếu ảnh, sai mô tả và hồ sơ kết thúc không tự duyệt.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
