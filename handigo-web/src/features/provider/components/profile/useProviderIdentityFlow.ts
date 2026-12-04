@@ -33,10 +33,16 @@ export function useProviderIdentityFlow({
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState(false);
   const [identityError, setIdentityError] = useToastFeedback<string>("", "error");
 
-  function openIdentityModal() {
-    setIdentityForm(toIdentityForm(profile?.provider.identityDocument));
+  async function openIdentityModal() {
     setIdentityError("");
-    setIsIdentityModalOpen(true);
+    try {
+      const identity = profile?.provider.identityDocument;
+      const number = identity ? await providerProfileApi.getIdentityNumber() : null;
+      setIdentityForm({ ...toIdentityForm(identity), documentNumber: number || "" });
+      setIsIdentityModalOpen(true);
+    } catch {
+      setIdentityError("Không thể tải số giấy tờ. Vui lòng thử lại.");
+    }
   }
 
   async function handleIdentityFileUpload(

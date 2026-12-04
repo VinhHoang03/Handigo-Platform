@@ -1,5 +1,6 @@
 import { Document, Schema, model, Types } from "mongoose";
 import { baseFields, IBaseDocument } from "./common";
+import { hideIdentityNumber } from "../utils/identityDocumentNumber";
 
 export type Gender = "male" | "female" | "other";
 export type IdentityDocumentType = "cccd" | "passport";
@@ -24,6 +25,8 @@ export interface IProviderServiceArea {
 export interface IIdentityDocument {
   type?: IdentityDocumentType;
   documentNumber?: string;
+  encryptedDocumentNumber?: string;
+  numberLast3?: string;
   numberLast4?: string;
   fullName?: string;
   issuedPlace?: string;
@@ -124,7 +127,9 @@ const ProviderServiceAreaSchema = new Schema<IProviderServiceArea>(
 const IdentityDocumentSchema = new Schema<IIdentityDocument>(
   {
     type: { type: String, enum: ["cccd", "passport"] },
-    documentNumber: { type: String, trim: true, maxlength: 50 },
+    documentNumber: { type: String, trim: true, maxlength: 50, select: false },
+    encryptedDocumentNumber: { type: String, select: false },
+    numberLast3: { type: String, maxlength: 3 },
     numberLast4: { type: String, trim: true, maxlength: 4 },
     fullName: { type: String, trim: true },
     issuedPlace: { type: String, trim: true, maxlength: 200 },
@@ -150,7 +155,7 @@ const IdentityDocumentSchema = new Schema<IIdentityDocument>(
       default: "manual",
     },
     providerReferenceId: { type: String, trim: true },
-    ocrResult: { type: Schema.Types.Mixed },
+    ocrResult: { type: Schema.Types.Mixed, select: false },
     consentAcceptedAt: { type: Date },
     submittedAt: { type: Date },
     verifiedAt: { type: Date },
@@ -158,7 +163,7 @@ const IdentityDocumentSchema = new Schema<IIdentityDocument>(
     reviewedAt: { type: Date, default: null },
     rejectionReason: { type: String, default: null },
   },
-  { _id: false },
+  { _id: false, toJSON: { transform: hideIdentityNumber } },
 );
 
 const ProviderCertificateSchema = new Schema<IProviderCertificate>(

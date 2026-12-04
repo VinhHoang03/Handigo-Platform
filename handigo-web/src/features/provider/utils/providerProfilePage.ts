@@ -134,7 +134,7 @@ export const toProfessionalForm = (
 
 export const toIdentityForm = (identity?: IdentityDocument): IdentityForm => ({
   type: identity?.type || "cccd",
-  documentNumber: identity?.documentNumber || identity?.numberLast4 || "",
+  documentNumber: "",
   fullName: identity?.fullName || "",
   issuedPlace: identity?.issuedPlace || "",
   issuedAt: toDateInput(identity?.issuedAt),

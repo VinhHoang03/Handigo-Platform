@@ -78,7 +78,7 @@ export interface ProviderApplicationAssetUpload {
 export interface ProviderApplicationIdentityDocument {
   type: IdentityDocumentType;
   documentNumber: string;
-  numberLast4?: string;
+  numberLast3?: string;
   fullName: string;
   issuedPlace?: string;
   issuedAt?: string;
@@ -103,6 +103,7 @@ export interface ProviderApplicationCertificate {
   id?: string;
   title: string;
   certificateNumber?: string;
+  certificateNumberLast3?: string;
   decisionNumber?: string;
   practiceScopes?: CertificatePracticeScope[];
   trainingInstitution?: string;
@@ -130,8 +131,9 @@ export interface ProviderApplicationPayload {
 }
 
 export interface ProviderApplication
-  extends Omit<ProviderApplicationPayload, 'serviceIds' | 'applicationType'> {
+  extends Omit<ProviderApplicationPayload, 'serviceIds' | 'applicationType' | 'identityDocument'> {
   _id: string;
+  identityDocument?: Omit<ProviderApplicationIdentityDocument, 'documentNumber'> & { documentNumber?: string };
   applicationType: 'initial' | 'service_addition';
   status: 'draft' | 'pending' | 'resubmitted' | 'approved' | 'rejected';
   serviceIds: Array<string | Service>;

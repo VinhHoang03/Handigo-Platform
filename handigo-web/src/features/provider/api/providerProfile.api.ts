@@ -13,6 +13,8 @@ const data = <T>(response: { data: { data: T } }) => response.data.data;
 export const providerProfileApi = {
   getProfile: async () =>
     data<ProviderProfileResponse>(await api.get('/providers/me')),
+  getIdentityNumber: async () =>
+    data<{ documentNumber: string | null }>(await api.get('/providers/me/identity-number')).documentNumber,
 
   updateProfile: async (payload: UpdateProviderProfilePayload) =>
     data<ProviderProfileResponse>(await api.patch('/providers/me', payload)),

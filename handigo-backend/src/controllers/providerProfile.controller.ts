@@ -12,6 +12,15 @@ import {
 
 const getUserId = (req: Request) => requireAuthenticatedUser(req).id;
 
+export const getMyIdentityNumber = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const data = await providerProfileService.getMyProfileIdentityNumber(getUserId(req));
+    return res.set("Cache-Control", "no-store").json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const getMyProfile = async (
   req: Request,
   res: Response,

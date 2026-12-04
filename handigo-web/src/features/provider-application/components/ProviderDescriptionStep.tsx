@@ -43,6 +43,7 @@ export function ProviderDescriptionStep({
     uploadCertificate,
   } = useProviderDescriptionUploads(onChange, onUploadAsset, form.certificates);
   const identity = form.identityDocument;
+  const documentNumber = identity.documentNumber.trim();
   const dateErrors = getProviderApplicationDateErrors(form);
   const today = todayDate();
 
@@ -136,7 +137,9 @@ export function ProviderDescriptionStep({
         </p>
         <p>
           <b>Giấy tờ:</b>{" "}
-          {identity.documentNumber.trim() || "Chưa nhập số giấy tờ"}
+          {documentNumber.length > 3
+            ? `•••• ${documentNumber.slice(-3)}`
+            : (documentNumber ? "••••" : "Chưa nhập số giấy tờ")}
         </p>
         <p>
           <b>Chứng chỉ:</b> {filledCertificates.length} mục
