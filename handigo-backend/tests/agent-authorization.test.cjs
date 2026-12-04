@@ -115,6 +115,13 @@ test('API agent và AI quản trị dùng role từ database, không tin role tr
     './admin-ai.validation': { featureSchema: z.string() },
   }).default);
   app.use('/ai', load('ai/ai.routes.ts', mocks).default);
+  app.use('/system-configs', load('routes/systemConfig.routes.ts', {
+    ...mocks,
+    '../controllers/systemConfig.controller': controllers,
+    '../controllers/adminKnowledge.controller': controllers,
+    '../middlewares/knowledgeUpload.middleware': { uploadKnowledgeFile: pass },
+    '../middlewares/rateLimit.middleware': { ocrRateLimit: pass },
+  }).default);
   const server = await new Promise(resolve => { const current = app.listen(0, '127.0.0.1', () => resolve(current)); });
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -124,9 +131,14 @@ test('API agent và AI quản trị dùng role từ database, không tin role tr
     ['provider', '/ai/sessions/latest', 403], ['provider', '/ai/admin/configs', 403],
     ['admin', '/ai/sessions/latest', 403], ['admin', '/ai/admin/configs', 200],
     ['pending', '/ai/sessions/latest', 200], ['pending', '/ai/admin/configs', 403],
+    [null, '/system-configs/ai-knowledge/documents', 401],
+    ['customer', '/system-configs/ai-knowledge/documents', 403],
+    ['admin', '/system-configs/ai-knowledge/documents', 200],
+    ['customer', '/system-configs/ai-knowledge/preview', 403, 'POST'],
+    ['admin', '/system-configs/ai-knowledge/preview', 200, 'POST'],
   ];
-  for (const [actor, route, status] of cases) {
-    const response = await fetch(base + route, { headers: actor ? { Authorization: `Bearer ${actor}` } : {} });
+  for (const [actor, route, status, method] of cases) {
+    const response = await fetch(base + route, { method, headers: actor ? { Authorization: `Bearer ${actor}` } : {} });
     assert.equal(response.status, status, `${actor}: ${route}`);
     if (status === 200) assert.equal((await response.json()).role, actor === 'admin' ? 'ADMIN' : 'CUSTOMER');
     else await response.text();

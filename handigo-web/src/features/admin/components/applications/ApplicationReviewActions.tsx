@@ -48,11 +48,16 @@ export function ApplicationReviewActions({ applicationType, busy, onApprove, onR
             </label>
           )}
           <label className="block">
-            <span className="mb-2 block text-sm font-bold text-on-surface">Ghi chú chi tiết (bắt buộc)</span>
+            <span className="mb-2 block text-sm font-bold text-on-surface">Hướng dẫn bổ sung cho người nộp (bắt buộc)</span>
             <FloatingTextarea id="application-rejection-notes" label="" value={notes} rows={4} maxLength={2000} onValueChange={setNotes} />
           </label>
         </div>
       )}
+      <p className="text-sm text-on-surface-variant">
+        {rejecting
+          ? "Lý do từ chối và hướng dẫn bổ sung sẽ được gửi qua email cho người nộp hồ sơ."
+          : "Handigo gửi email kết quả sau khi hồ sơ được phê duyệt hoặc từ chối."}
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {!rejecting ? (
           <>

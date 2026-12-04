@@ -1,5 +1,6 @@
 import { AiKnowledgeChunk as Chunks, AiKnowledgeDocument as Documents, AiKnowledgeVersion as Versions } from "../../../models/aiKnowledge.model";
-import { knowledgeSourceSchema } from "../ingestion/chunker";
+import { knowledgeSourceSchema, type KnowledgeSourceTopic } from "../ingestion/chunker";
+import { knowledgeTopics } from "../customer-knowledge";
 import { knowledgeHash, type KnowledgeConfig } from "../knowledge.config";
 import type { EmbeddingProvider } from "../embeddings/embedding-provider";
 import { withAgentTimeout } from "../../agent/timeout";
@@ -47,18 +48,20 @@ export async function knowledgeIndexesContain(config: KnowledgeConfig, versionId
   return [vectors, texts].every((rows) => rows.length === ids.length && ids.every((id) => rows.some((row) => row._id === id)));
 }
 
-export async function retrieveAtlasKnowledge(query: string, topic: string | undefined, config: KnowledgeConfig, provider: EmbeddingProvider, signal: AbortSignal) {
+export async function retrieveAtlasKnowledge(query: string, topic: KnowledgeSourceTopic | undefined, config: KnowledgeConfig, provider: EmbeddingProvider, signal: AbortSignal) {
   if (provider.generation !== config.generation) throw new Error("Thế hệ embedding truy vấn không khớp.");
   await requireKnowledgeIndexes(config);
   const [vector] = await provider.embed([query], "query", signal);
-  const filter = { generation: config.generation, scope: "CUSTOMER_PUBLIC", ...(topic ? { topic } : {}) };
+  const filter = { generation: config.generation, scope: "CUSTOMER_PUBLIC" };
+  const topics = topic ? [topic] : [...knowledgeTopics];
   const [semantic, lexical] = await withAgentTimeout(Promise.all([
     Chunks.aggregate<{ _id: string; score: number }>([{ $vectorSearch: { index: config.vectorIndex, path: "embedding", queryVector: vector,
-      numCandidates: 300, limit: 30, filter } }, { $project: { _id: 1, score: { $meta: "vectorSearchScore" } } }])
+      numCandidates: 300, limit: 30, filter: { ...filter, topic: { $in: topics } } } }, { $project: { _id: 1, score: { $meta: "vectorSearchScore" } } }])
       .option({ maxTimeMS: config.timeoutMs }),
     Chunks.aggregate<{ _id: string; score: number }>([{ $search: { index: config.textIndex, compound: {
       must: [{ text: { query, path: "text", matchCriteria: "all" } }],
-      filter: Object.entries(filter).map(([path, value]) => ({ equals: { path, value } })),
+      filter: [...Object.entries(filter).map(([path, value]) => ({ equals: { path, value } })),
+        { in: { path: "topic", value: topics } }],
     } } }, { $limit: 30 }, { $project: { _id: 1, score: { $meta: "searchScore" } } }]).option({ maxTimeMS: config.timeoutMs }),
   ]), signal, config.timeoutMs);
   const scores = new Map<string, number>();
@@ -85,7 +88,7 @@ export async function retrieveAtlasKnowledge(query: string, topic: string | unde
     const parsed = knowledgeSourceSchema.safeParse(version?.source);
     if (!version || !version.approvedBy || !parsed.success || knowledgeHash(JSON.stringify(parsed.data)) !== version.checksum
       || knowledgeHash(`${chunk.documentId}:${version.checksum}`) !== version._id
-      || knowledgeHash(parsed.data.sourceKey) !== chunk.documentId || topic && parsed.data.topic !== topic
+      || knowledgeHash(parsed.data.sourceKey) !== chunk.documentId || !topics.includes(parsed.data.topic)
       || Date.parse(parsed.data.effectiveFrom) > Date.now()
       || parsed.data.effectiveUntil && Date.parse(parsed.data.effectiveUntil) <= Date.now()
       || chunk.text !== parsed.data.content.slice(chunk.start, chunk.end) || chunk.checksum !== knowledgeHash(chunk.text)) continue;

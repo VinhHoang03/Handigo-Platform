@@ -11,13 +11,13 @@ const applicationId = '507f1f77bcf86cd799439012';
 const userId = '507f1f77bcf86cd799439013';
 const serviceId = '507f1f77bcf86cd799439014';
 
-function loadSource(relativePath, modules) {
+function loadSource(relativePath, modules, env = {}) {
   const file = path.join(__dirname, relativePath);
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
   }).outputText;
   const exports = {};
-  vm.runInNewContext(code, { exports, require: (name) => {
+  vm.runInNewContext(code, { exports, URL, process: { env }, require: (name) => {
     if (!(name in modules)) throw new Error(`Module chưa được giả lập: ${name}`);
     return modules[name];
   } }, { filename: file });
@@ -64,6 +64,7 @@ function setup(applicationType = 'initial', status = 'pending', failCommit = fal
     Service: { updateMany: async () => ({ matchedCount: application.serviceIds.length }) },
   };
   const notifications = [];
+  const emails = [];
   const modules = {
     mongoose: { __esModule: true, default: { startSession: async () => session }, Types },
     '../models/user.model': { __esModule: true, default: models.User },
@@ -85,9 +86,17 @@ function setup(applicationType = 'initial', status = 'pending', failCommit = fal
       },
       emitRealtimeNotification() { events.push('emit'); },
     },
+    './providerApplicationEmail.service': {
+      async enqueueProviderApplicationEmail(ownerApplication, decision, actionUrl, options) {
+        assert.equal(ownerApplication, application);
+        assert.equal(options, session);
+        emails.push({ decision, actionUrl });
+        events.push('enqueue-email');
+      },
+    },
   };
   const exports = loadSource('../src/services/providerApplication.service.ts', modules);
-  return { review: exports.reviewApplication, list: exports.getApplications, models, application, events, userUpdates, notifications, provider };
+  return { review: exports.reviewApplication, list: exports.getApplications, models, application, events, userUpdates, notifications, emails, provider };
 }
 
 test('Danh sách ưu tiên hồ sơ cần duyệt trước khi phân trang và giữ thứ tự khi lấy chi tiết', async () => {
@@ -195,6 +204,55 @@ test('Hồ sơ đã xét duyệt không được duyệt lại hoặc tạo thô
   await assert.rejects(context.review(adminId, applicationId, { status: 'approved' }),
     (error) => error.statusCode === 400);
   assert.equal(context.notifications.length, 0);
+  assert.equal(context.emails.length, 0);
+});
+
+for (const source of ['manual', 'ai']) {
+  for (const status of ['approved', 'rejected']) {
+    test(`Xét duyệt ${source} với kết quả ${status} đưa đúng một email vào giao dịch`, async () => {
+      const context = setup();
+      const decision = status === 'approved' ? { status } : {
+        status, rejectionReason: 'Ảnh giấy tờ bị mờ', rejectionNotes: 'Chụp lại ảnh đủ sáng.',
+      };
+      const automation = source === 'ai' ? {
+        assessmentId: adminId, beforeWrite: async () => { context.events.push('guard'); },
+      } : undefined;
+      await context.review(adminId, applicationId, decision, automation);
+      assert.equal(context.application.reviewSource, source);
+      assert.equal(context.emails.length, 1);
+      assert.equal(context.emails[0].decision, decision);
+      assert.equal(context.emails[0].actionUrl, context.notifications[0].data.actionUrl);
+      assert.ok(context.events.indexOf('enqueue-email') < context.events.indexOf('commit'));
+    });
+  }
+}
+
+test('Email từ chối có lý do và hướng dẫn, xử lý văn bản an toàn và liên kết về hồ sơ', () => {
+  const { buildProviderApplicationEmail } = loadSource('../src/utils/providerApplicationEmail.ts', {}, {
+    FRONTEND_URL: 'https://handigo.example.test',
+  });
+  const email = buildProviderApplicationEmail({
+    applicationId, applicationType: 'initial', status: 'rejected', fullName: '<img src=x>',
+    rejectionReason: 'Thiếu ảnh & giấy tờ', rejectionNotes: '<b>Chụp lại</b>',
+    actionUrl: `/register-provider?applicationId=${applicationId}`,
+  });
+  assert.match(email.subject, /đã bị từ chối/);
+  assert.match(email.text, /Thiếu ảnh & giấy tờ/);
+  assert.match(email.text, /Chụp lại/);
+  assert.match(email.html, /&lt;b&gt;Chụp lại&lt;\/b&gt;/);
+  assert.doesNotMatch(email.html, /<img/);
+  assert.match(email.html, /https:\/\/handigo\.example\.test\/register-provider/);
+});
+
+test('Email duyệt hồ sơ mới hướng dẫn đăng nhập lại và email bổ sung chỉ hướng dẫn xem dịch vụ', () => {
+  const { buildProviderApplicationEmail } = loadSource('../src/utils/providerApplicationEmail.ts', {});
+  const input = { applicationId, status: 'approved', fullName: 'Người nộp', actionUrl: '/provider/profile' };
+  const onboarding = buildProviderApplicationEmail({ ...input, applicationType: 'initial' });
+  const addition = buildProviderApplicationEmail({ ...input, applicationType: 'service_addition' });
+  assert.match(onboarding.subject, /đã được phê duyệt/);
+  assert.match(onboarding.text, /đăng nhập lại/);
+  assert.match(addition.text, /dịch vụ được duyệt đã được thêm/);
+  assert.doesNotMatch(addition.text, /đăng nhập lại/);
 });
 
 test('Hook của model hoãn thông báo xét duyệt, thông báo thông thường vẫn phát như cũ', async () => {
