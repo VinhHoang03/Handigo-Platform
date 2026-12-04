@@ -45,8 +45,8 @@ void main() {
             expect(content.expand((chunk) => chunk).toList(), bytes);
             if (providerAsset) {
               expect(Map.fromEntries(form.fields), {
-                'purpose': 'identity',
-                'documentKind': 'cccd_front',
+                'purpose': 'certificate',
+                'documentKind': 'certificate',
               });
             } else {
               expect(Map.fromEntries(form.fields), {
@@ -71,8 +71,8 @@ void main() {
       final url = providerAsset
           ? await api.uploadProviderApplicationAsset(
               file,
-              purpose: 'identity',
-              documentKind: 'cccd_front',
+              purpose: 'certificate',
+              documentKind: 'certificate',
             )
           : await api.uploadOrderAttachment(file, purpose: 'order_problem');
       expect(url, 'https://example.com/anh.png');

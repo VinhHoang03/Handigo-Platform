@@ -6,13 +6,14 @@ import {
 } from "@/features/content/api/news.api";
 import { getErrorMessage } from "@/utils/apiError";
 import { useNavigate } from "react-router-dom";
+import type { NewsStatusFilter } from "./news-status-filter";
 
 /** Quản lý danh sách, bộ lọc và thao tác xóa bài viết. */
 export function useAdminNewsController() {
   const navigate = useNavigate();
   const [articles, setArticles] = useState<NewsArticleRecord[]>([]);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"all" | "draft" | "published">("all");
+  const [status, setStatus] = useState<NewsStatusFilter>("all");
   const [deleteTarget, setDeleteTarget] = useState<NewsArticleRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);

@@ -41,14 +41,6 @@ const cleanIdentity = (
     throw new Error('Vui lòng nhập đầy đủ thông tin giấy tờ định danh.');
   }
 
-  if (clean.type === 'cccd' && !clean.frontImageUrl) {
-    throw new Error('Vui lòng tải ảnh CCCD trước khi gửi hồ sơ.');
-  }
-
-  if (clean.type === 'passport' && !clean.passportImageUrl) {
-    throw new Error('Vui lòng tải ảnh hộ chiếu trước khi gửi hồ sơ.');
-  }
-
   return clean;
 };
 

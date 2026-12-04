@@ -84,7 +84,7 @@ export function IdentityDetail({ application }: { application: ProviderApplicati
         </p>
       </div>
 
-      <div className="rounded-lg bg-surface-container-low p-4">
+      {assets.length > 0 && <div className="rounded-lg bg-surface-container-low p-4">
         <p className="mb-3 text-sm text-on-surface-variant">
           Ảnh giấy tờ được ẩn để bảo vệ thông tin cá nhân. Chỉ tải xuống khi cần
           kiểm tra.
@@ -98,7 +98,7 @@ export function IdentityDetail({ application }: { application: ProviderApplicati
             />
           ))}
         </div>
-      </div>
+      </div>}
     </section>
   );
 }

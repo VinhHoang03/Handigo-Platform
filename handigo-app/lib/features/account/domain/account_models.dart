@@ -258,6 +258,41 @@ class SupportItem {
   final String? category, createdAt;
 }
 
+class ComplaintAgainstMe {
+  const ComplaintAgainstMe({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.status,
+    required this.evidenceUrls,
+    required this.canRespond,
+    this.orderCode,
+    this.responseDueAt,
+    this.responseNote,
+    this.penaltyType,
+  });
+  factory ComplaintAgainstMe.fromJson(Map<String, dynamic> json) =>
+      ComplaintAgainstMe(
+        id: _id(json),
+        title: '${json['title'] ?? ''}',
+        description: '${json['description'] ?? ''}',
+        status: '${json['status'] ?? ''}',
+        evidenceUrls: (json['evidenceUrls'] as List? ?? const [])
+            .map((item) => '$item')
+            .toList(),
+        canRespond: json['canRespond'] == true,
+        orderCode: (json['order'] as Map?)?['orderCode'] as String?,
+        responseDueAt: DateTime.tryParse('${json['responseDueAt']}')?.toLocal(),
+        responseNote: (json['targetResponse'] as Map?)?['note'] as String?,
+        penaltyType: (json['penalty'] as Map?)?['type'] as String?,
+      );
+  final String id, title, description, status;
+  final List<String> evidenceUrls;
+  final bool canRespond;
+  final String? orderCode, responseNote, penaltyType;
+  final DateTime? responseDueAt;
+}
+
 String _id(Map<String, dynamic> json) => '${json['_id'] ?? json['id'] ?? ''}';
 String? _valueId(dynamic value) =>
     value is Map ? '${value['_id'] ?? value['id'] ?? ''}' : value as String?;

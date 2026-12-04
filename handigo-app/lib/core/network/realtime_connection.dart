@@ -12,6 +12,7 @@ import '../../features/notifications/presentation/notification_screens.dart';
 import '../../features/chat/presentation/chat_screens.dart';
 import '../config/app_config.dart';
 import 'api_client.dart';
+import 'api_exception.dart';
 
 final realtimeConnectionProvider = Provider<RealtimeConnection?>((ref) {
   final userId = ref.watch(
@@ -178,6 +179,10 @@ class RealtimeConnection with WidgetsBindingObserver {
         'message:seen',
         'order:location',
         'providers:changed',
+        'call:incoming',
+        'call:accepted',
+        'call:signal',
+        'call:ended',
       ]) {
         socket.on(event, (data) {
           if (!_disposed) _emit(event, data);
@@ -215,13 +220,52 @@ class RealtimeConnection with WidgetsBindingObserver {
     void Function(dynamic)? ack,
   }) => _socket?.emitWithAck(event, data, ack: ack);
 
+  bool _inCall = false;
+
+  /// Giữ socket khi đang có cuộc gọi để chuyển ứng dụng xuống nền không làm rớt máy.
+  set inCall(bool value) {
+    if (_disposed || _inCall == value) return;
+    _inCall = value;
+    if (value) {
+      _active = true;
+    } else if (!_foreground && keepAliveInBackground?.call() != true) {
+      _active = false;
+      _socket?.disconnect();
+    }
+  }
+
+  /// Gửi sự kiện và chờ phản hồi `{success, data, message}` từ máy chủ.
+  Future<dynamic> request(String event, Map<String, dynamic> data) async {
+    if (!connected) {
+      throw const ApiException('Chưa kết nối máy chủ. Vui lòng thử lại.');
+    }
+    final response = Completer<dynamic>();
+    emit(
+      event,
+      data,
+      ack: (value) {
+        if (!response.isCompleted) response.complete(value);
+      },
+    );
+    final value = await response.future.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => throw const ApiException('Máy chủ không phản hồi.'),
+    );
+    if (value is Map && value['success'] == true) return value['data'];
+    throw ApiException(
+      value is Map && value['message'] is String
+          ? value['message'] as String
+          : 'Máy chủ không phản hồi.',
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     _active =
         state == AppLifecycleState.resumed ||
         (state != AppLifecycleState.detached &&
-            keepAliveInBackground?.call() == true);
+            (_inCall || keepAliveInBackground?.call() == true));
     if (state == AppLifecycleState.resumed) {
       _scheduleRefresh();
       unawaited(connect());

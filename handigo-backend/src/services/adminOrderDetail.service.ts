@@ -12,7 +12,7 @@ export const getAdminOrderDetail = async (orderId: string) => {
   const order = await Order.findOne({ _id: orderId, isDeleted: false })
     .select("orderCode customerId providerId serviceId addressId addressSnapshot orderType scheduledAt status paymentMethod paymentStatus pricing depositAmount depositPaidAt inspectionRequired currentQuotationId quotationFinalAmount selectedOptionsSnapshot problemDescription customerAttachments completionEvidenceImages completionNote confirmation cancellation createdAt updatedAt")
     .populate("customerId", "fullName avatar phone email")
-    .populate({ path: "providerId", select: "userId", populate: { path: "userId", select: "fullName avatar phone email" } })
+    .populate({ path: "providerId", select: "userId averageRating totalFeedbacks", populate: { path: "userId", select: "fullName avatar phone email" } })
     .populate({ path: "serviceId", select: "name serviceType image coverImage", transform: serviceImageResponse })
     .populate("addressId", "fullAddress detailAddress ward district province note")
     .lean();

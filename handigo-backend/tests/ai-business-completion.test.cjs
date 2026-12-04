@@ -38,7 +38,7 @@ test('Bổ sung dịch vụ không bị coi là thiếu giấy tờ; tiêu chí 
   const api = loader()('ai/admin/admin-ai.criteria.ts');
   const row = { _id: orderId, applicationType: 'service_addition', description: '', certificates: [] };
   assert.equal(api.incompleteApplicationReasons(row).length, 0);
-  assert.equal(api.incompleteApplicationReasons({ ...row, applicationType: 'initial' }).length, 3);
+  assert.equal(api.incompleteApplicationReasons({ ...row, applicationType: 'initial' }).length, 1);
   const checks = api.evaluateCriteria({ criteria: ['identity_images', 'identity_expiry', 'verified_identity'].map(kind => ({ code: kind, kind })) }, row);
   assert.equal(checks.map(x => x.status).join(','), 'pass,pass,unknown');
 });

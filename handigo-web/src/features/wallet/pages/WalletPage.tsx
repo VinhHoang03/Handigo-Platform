@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DashboardShell } from '@/components/common/DashboardShell';
 import { walletApi } from '../api/wallet.api';
 import type { WalletOverview, WalletSummary } from '../types/wallet.types';
+import { ProviderRewardCard } from '@/features/provider/components/rewards/ProviderRewardCard';
 import { WalletAmountModal } from '../components/WalletAmountModal';
 import { WalletHeaderActions } from '../components/WalletHeaderActions';
 import { WalletStatsCards } from '../components/WalletStatsCards';
@@ -90,9 +91,18 @@ export function WalletPage({ role }: { role: WalletRole }) {
 
         <WalletStatsCards stats={stats} loading={loading} error={error && !wallet ? error : ''} onRetry={refreshAll} />
 
-        <WalletTransactionsSection key={role} ref={transactionsRef} onError={setError} pageSize={5} groupSettlements={isProvider} />
+        <div className={isProvider ? 'grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]' : undefined}>
+          {isProvider && (
+            <aside className="min-w-0 xl:order-2">
+              <ProviderRewardCard />
+            </aside>
+          )}
+          <div className="min-w-0 space-y-6">
+            <WalletTransactionsSection key={role} ref={transactionsRef} onError={setError} pageSize={5} groupSettlements={isProvider} />
 
-        <WalletWithdrawalsSection ref={withdrawalsRef} onError={setError} />
+            <WalletWithdrawalsSection ref={withdrawalsRef} onError={setError} />
+          </div>
+        </div>
       </div>
 
       <WalletAmountModal

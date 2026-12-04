@@ -80,12 +80,6 @@ export const getProviderApplicationSubmissionErrors = (form: ProviderApplication
   if (!form.description.trim()) errors.push('Nhập mô tả kinh nghiệm.');
   if (!form.identityDocument.documentNumber.trim()) errors.push('Nhập số giấy tờ định danh.');
   if (!form.identityDocument.fullName.trim()) errors.push('Nhập họ tên trên giấy tờ.');
-  if (form.identityDocument.type === 'cccd' && !form.identityDocument.frontImageUrl) {
-    errors.push('Tải ảnh mặt trước CCCD (bắt buộc).');
-  }
-  if (form.identityDocument.type === 'passport' && !form.identityDocument.passportImageUrl) {
-    errors.push('Tải ảnh hộ chiếu (bắt buộc).');
-  }
   form.certificates.forEach((certificate, index) => {
     const filled = certificate.title.trim() || certificate.certificateNumber?.trim() ||
       certificate.issuer?.trim() || certificate.issuedAt || certificate.expiresAt || certificate.imageUrls.length;

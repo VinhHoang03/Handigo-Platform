@@ -10,6 +10,8 @@ import User from "../models/user.model";
 import { disconnectUserSockets } from "../sockets/socketServer";
 import { normalizeRestrictedFeature } from "./penaltyPolicy.service";
 import { enqueueViolationEmail } from "./violationEmail.service";
+import { notifyComplaintPenalty } from "./complaintNotification.service";
+import { COMPLAINT_RESPONSE_HOURS, getComplaintResponseDueAt } from "../utils/complaintResponse";
 
 interface Query {
   page?: string | number;
@@ -75,6 +77,10 @@ const resolveSource = async (payload: CreateViolationPayload, session: ClientSes
     }
     if (report.createdViolationId) {
       throw new AppError("Báo cáo đã có bản ghi vi phạm", 400);
+    }
+    if (report.reportType === "service_quality" && !report.targetResponse &&
+      Date.now() < getComplaintResponseDueAt(report.createdAt).getTime()) {
+      throw new AppError(`Chưa thể phạt: người bị khiếu nại còn trong hạn ${COMPLAINT_RESPONSE_HOURS} giờ phản hồi.`, 409);
     }
     if (payload.userId && !new Types.ObjectId(payload.userId).equals(report.targetUserId)) {
       throw new AppError("Người dùng vi phạm không khớp với đối tượng bị báo cáo.", 400);
@@ -153,7 +159,7 @@ const applyPenalty = async (userId: string, penaltyType: PenaltyType, violationI
 };
 
 const getPenaltyEndAt = (penalty: CreateViolationPayload["penalty"]) => {
-  if (penalty.type !== "TEMPORARY_SUSPEND" || !penalty.durationDays) return null;
+  if (!["TEMPORARY_SUSPEND", "RESTRICT_ORDER_RECEIVING"].includes(penalty.type) || !penalty.durationDays) return null;
   return new Date(Date.now() + penalty.durationDays * 24 * 60 * 60 * 1000);
 };
 
@@ -238,8 +244,10 @@ export const createViolation = async (adminId: string, payload: CreateViolationP
       );
     }
 
-    return { violationId: violation._id, userId };
+    return { violationId: violation._id, userId,
+      complaint: source.relatedReportId ? source.source as unknown as Parameters<typeof notifyComplaintPenalty>[0] : null };
   });
+  if (result.complaint) await notifyComplaintPenalty(result.complaint, payload.penalty.type, payload.penalty.durationDays);
   if (["TEMPORARY_SUSPEND", "PERMANENT_BAN", "account_locked", "provider_suspended"].includes(payload.penalty.type)) {
     disconnectUserSockets(result.userId);
   }

@@ -6,6 +6,7 @@ import type {
   Complaint,
   ComplaintStatus,
   CreateViolationPayload,
+  PenaltyContext,
   Report,
   ReportStatus,
   Violation,
@@ -67,6 +68,8 @@ export const adminCasesApi = {
       }),
     ),
 
+  penaltyContext: async (id: string) =>
+    unwrap<PenaltyContext>(await api.get(`/admin/reports/${id}/penalty-context`)),
   violations: async (query: ViolationQuery) =>
     unwrap<CaseList<Violation>>(await api.get("/admin/violations", { params: query })),
   violation: async (id: string) =>

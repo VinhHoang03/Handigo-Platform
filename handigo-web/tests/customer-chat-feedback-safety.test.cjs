@@ -102,6 +102,7 @@ test('KH-21: đổi popup tạo lại trạng thái; phản hồi lịch sử c�
     '../hooks/useChatMessages': history,
     '../utils/conversationGroups': load('features/chat/utils/conversationGroups.ts', {}),
     '../store/chatUi.store': { useChatUiStore: selector => selector({ registerOpenPopup() {}, unregisterOpenPopup() {} }) },
+    '@/features/call/call.store': { useCallStore: selector => selector({ actions: null, phase: 'idle' }) },
     './MessageThread': { MessageThread: Thread },
     './MessageComposer': { MessageComposer: Composer },
     '../api/chat.api': { chatApi: {

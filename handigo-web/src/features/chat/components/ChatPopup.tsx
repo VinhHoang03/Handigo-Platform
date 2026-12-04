@@ -16,7 +16,8 @@ import { MessageThread } from './MessageThread';
 import { normalizeImageUrl } from '@/utils/imageUrl';
 import { useChatUiStore } from '../store/chatUi.store';
 import { activeOrderConversation, conversationGroupKey, sortOrderConversations } from '../utils/conversationGroups';
-import { MessageCircle, Minus, Wrench, X } from 'lucide-react';
+import { MessageCircle, Minus, Phone, Wrench, X } from 'lucide-react';
+import { useCallStore } from '@/features/call/call.store';
 
 type ChatPopupProps = { orderId?: string; conversation?: Conversation; relatedConversations?: Conversation[]; open: boolean; onClose: () => void };
 
@@ -65,6 +66,8 @@ function ChatPopupContent({ orderId, conversation: initialConversation, relatedC
   const registerOpenPopup = useChatUiStore((state) => state.registerOpenPopup);
   const unregisterOpenPopup = useChatUiStore((state) => state.unregisterOpenPopup);
   const menuRef = useRef<HTMLDivElement>(null);
+  const callActions = useCallStore((state) => state.actions);
+  const callBusy = useCallStore((state) => state.phase !== 'idle' && state.phase !== 'ended');
   useEffect(() => {
     if (!open) return;
     registerOpenPopup();
@@ -260,6 +263,9 @@ function ChatPopupContent({ orderId, conversation: initialConversation, relatedC
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {conversationId && callActions && (
+            <button type="button" disabled={callBusy} onClick={() => void callActions.start(conversationId, partnerName)} aria-label="Gọi thoại" className="rounded-full p-2 hover:bg-white/15 disabled:opacity-50"><Phone aria-hidden="true" size={20} className="block" /></button>
+          )}
           <ChatHeaderMenu
             open={menuOpen}
             menuRef={menuRef}

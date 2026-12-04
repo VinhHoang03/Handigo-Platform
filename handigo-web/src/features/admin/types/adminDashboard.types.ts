@@ -28,7 +28,7 @@ export interface AdminRecentOrders {
   items: Array<{
     _id: string;
     orderCode: string;
-    serviceId: { _id: string; name: string } | null;
+    serviceId: { _id: string; name: string; image?: string | null; coverImage?: string | null } | null;
     customerId: { _id: string; fullName: string } | null;
     pricing: { totalPaidAmount: number };
     status: string;

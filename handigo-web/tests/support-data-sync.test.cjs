@@ -291,6 +291,7 @@ test('Form vi phạm bắt buộc chọn người liên quan, hỗ trợ loại 
     '@/components/common/Toast': { useToast: () => ({ addToast() {} }), useToastFeedback: h.react.useState },
     '@/utils/apiError': { getErrorMessage: error => error.message },
     '../../api/adminCases.api': { adminCasesApi: { createViolation: async payload => sent.push(payload) } },
+    './ComplaintPenaltyLevels': { ComplaintPenaltyLevels: 'penalty-levels' },
     './case-status.constants': { PENALTY_LABELS: { WARNING: 'Cảnh cáo' } },
     '@/features/case-management/components/reportFieldOptions.constants': { REPORT_TYPES: [{ value: 'fraud', label: 'Gian lận' }, { value: 'other', label: 'Khác' }] },
   });
