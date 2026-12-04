@@ -1,0 +1,353 @@
+Handigo | Faculty Capstone Defense
+Team SE_39
+A platform for booking home services
+Source: 
+Use the comparison from Report 1. Focus on one strength and one gap relevant to Handigo.
+EXISTING SYSTEMS
+Strength
+Gap
+Source: Report 1 · Existing Systems
+Good morning or afternoon. Team SE_39 is presenting Handigo, a platform that connects customers with home service providers.
+CAPSTONE PROJECT  /  FACULTY DEFENSE
+Team SE_39  ·  Project code HDG
+Supervisor: Nguyễn Thị Hạnh
+FPT University, Da Nang  ·  Fall 2026
+Introduce the faculty supervisor and the four team members.
+OUR TEAM
+Team SE_39  ·  Supervisor Nguyễn Thị Hạnh
+Nguyễn Thái Hoàng Vinh
+Team Leader
+DC
+Phạm Đình Chánh
+Team Member
+DT
+Trần Đức Trung
+Nguyễn Ngọc Anh Tuấn
+Introduce the agenda. The appendix contains the detailed database diagrams for reference during Q&A.
+TABLE OF CONTENTS
+Product Background
+Project Management
+Software Requirements
+Software Design
+Testing
+Demo
+Conclusion
+Questions and Answers
+PRODUCT
+BACKGROUND
+01 / PRODUCT BACKGROUND
+From a repair request to service tracking and sign-off.
+Open with an air conditioner that is no longer cooling well. The customer knows the symptoms and when they are available, but may be unsure what to book.
+THE HOME SERVICE BOOKING PROBLEM
+Describe the challenges documented in Report 1 as qualitative observations.
+Source: Report 1 · Product Background
+Customers often arrange repairs across several channels
+Finding the right service
+Customers know what is wrong with the appliance, but may be unsure whether it needs cleaning or an inspection.
+Agreeing on availability and cost
+For an unclear fault, customers need to know the inspection fee and when they will receive a quote.
+Tracking work and resolving issues
+Schedules, progress, conversations and photos should stay with the order.
+THE SERVICE OPERATIONS PROBLEM
+Explain how a shared order record helps all three roles.
+Each role needs different information from the same order
+Customer
+Check the appointment, estimated price, assigned provider and job status.
+Service Provider
+Accept suitable jobs, review the reported issue and submit completion photos.
+Administrator
+Verify profiles and review order status, messages and evidence when a complaint is filed.
+A broad repair and maintenance catalog with appointment booking and job tracking.
+The documented flow starts with a service category. Customers who only know the symptoms may be unsure which one to select.
+Customers choose a time slot and see service options and pricing before confirming.
+The documented flow suits standardized tasks. Handigo also supports quotes issued after an on-site inspection.
+THE HANDIGO SOLUTION
+Explain the fixed-price and inspection-based paths. Distinguish photos of the initial condition from completion evidence.
+Source: Report 1 · Project Scope
+Handigo manages the full lifecycle of a service order
+Problem
+How Handigo addresses it
+Unclear which service to book
+The assistant clarifies the request, checks the catalog and prepares a preview for the customer to confirm.
+Fault needs an on-site diagnosis
+The customer books an inspection. The provider submits a quote after checking the issue.
+Hard to coordinate during the job
+Both sides can follow status updates, share location and message within the order.
+A dispute needs evidence
+An administrator can review order details and the attached photos.
+PROJECT
+MANAGEMENT
+02 / PROJECT MANAGEMENT
+Scrum, sprint milestones and work tracking.
+Introduce how the team organized and tracked the project.
+SCRUM PROCESS
+The plan sets two weeks per sprint. The team builds an increment from the Sprint Backlog, reviews the outcome and identifies improvements.
+Source: Report 2 · Project Management Plan
+Each sprint produces an increment the team can review
+Build and Update
+Planning
+Set a sprint goal and choose the work required to meet it.
+Tracking
+Update work daily and meet as a team each week.
+Review
+Compare the increment with the goal and identify improvements.
+NINE-SPRINT PLAN
+The December 6 milestone is a planned date. Use the phases to explain the sequence from foundational work to integration.
+Source: Report 2 and the original Handigo deck
+Three phases from foundation to integration
+Authentication, accounts, service catalog and design documentation.
+Orders, dispatch, location tracking, payments and wallets.
+Chat, complaints, integration, testing and acceptance.
+TASK AND DEFECT TRACKING
+Google Sheets tracks planned work. The test documentation lists Jira for defects and Postman for API testing.
+Source: Report 2 · Report 5 Test Documentation
+The team tracks sprint progress and links defects to retests
+Track tasks, owners and status by sprint.
+Review changes through pull requests and retain the source history.
+Test Reports
+Link test cases, reported defects and retest results.
+SOURCE CODE MANAGEMENT
+Present the branching convention shown in the project materials.
+Source: Handigo defense deck and Report 2
+Changes pass through an integration branch before release
+feat/* branch
+develop branch
+Integration Checks
+main branch
+Review before merging
+Team members review changes and the affected workflows.
+Document management
+The team keeps report versions in Google Drive for review and acceptance.
+PROJECT DELIVERABLES
+Name the three deliverables and transition to architecture. Follow the technology stack documented in Report 4.
+Web and mobile clients share the same backend
+React Web App
+Browser-based interface, including the administration screens.
+Flutter Mobile App
+Customers book and track services. Providers manage their assigned orders.
+Express Backend
+APIs, business rules, real-time events and third-party integrations.
+SOFTWARE
+REQUIREMENTS
+03 / SOFTWARE REQUIREMENTS
+System actors, use cases and business data.
+Move from the product scope to the permissions and actions of each actor.
+SYSTEM ACTORS
+Explain that a customer can apply to become a service provider and must be approved by an administrator.
+Source: Report 3 · Software Requirements
+Three actors take part in the service lifecycle
+Find and book services, track orders, pay, rate the service and submit complaints.
+Submit a profile, accept work, manage appointments, inspect, quote and upload completion photos.
+Approve profiles, manage the catalog, monitor transactions and handle cases.
+USE CASE OVERVIEW
+Read each row by actor. The following slides show the supporting use case diagrams. The appendix covers the data model.
+Source: Report 3 and Handigo use case diagrams
+The service order connects actions across all three roles
+Actor
+Start
+During the Job
+Completion and Review
+Choose a service, time and address
+Track the order and send messages
+Pay, rate or file a complaint
+Receive and accept a job offer
+Update progress and quote if needed
+Upload completion photos
+Approve profiles and manage settings
+Monitor activity
+Review supporting evidence
+USE CASES · ACCOUNTS
+Use the two original diagrams to describe authentication and role-based account management.
+Source: Handigo diagrams · Report 3
+Authentication
+Account Management
+USE CASES · CATALOG AND ORDERS
+Walk through booking, accepting or declining orders and permitted status transitions.
+Services and Categories
+Booking and Order Management
+USE CASES · PAYMENTS AND COMMUNICATION
+Explain that payments and wallets follow order rules. Messages and feedback attach to the relevant user or order.
+Payments and Finance
+Feedback and Communication
+USE CASES · SYSTEM OPERATIONS
+Name the main administrator actions, including system settings and notifications.
+Configuration
+Manage content and operational settings.
+Notifications
+View and manage system notifications.
+Monitoring
+View operational data with administrator permissions.
+DATABASE DESIGN · MONGODB
+This is a domain overview. The four appendix slides show the detailed MongoDB collections.
+Source: Report 4 · Detailed diagrams in the appendix
+The service order links the main business records
+Accounts and Profiles
+Service Order
+Payments and Wallets
+Completion and Ratings
+Data Group
+Key Records
+Before Booking
+Accounts, provider profiles, addresses, services and categories
+During the Job
+Orders, assignments, location, messages and transactions
+After Completion
+Completion photos, reviews, complaints and administration records
+SOFTWARE
+DESIGN
+04 / SOFTWARE DESIGN
+Architecture, packages and the AI assistant.
+Explain how the web and mobile clients share a backend before introducing the AI assistant.
+SYSTEM ARCHITECTURE
+Report 4 describes a three-tier architecture. REST handles business actions and Socket.IO delivers real-time events.
+Source: Handigo architecture diagram · Report 4
+Presentation Layer
+React web and Flutter mobile apps.
+Application Layer
+Express runs business rules. Socket.IO synchronizes events.
+Data and Integrations
+MongoDB Atlas, PayOS, Cloudinary and AI services.
+PACKAGE DIAGRAMS · WEB AND BACKEND
+The web app groups code by pages and features. The backend separates API entry points, business logic and data access.
+Source: Handigo package diagrams · Report 4
+PACKAGE DIAGRAM · MOBILE APP
+The mobile app is organized by feature. Presentation and data share domain models, and core supports networking and shared functions.
+Screens, UI state and interactions.
+Business models for each feature.
+Data and Core
+API access, networking and shared utilities.
+AI APPLICATIONS IN HANDIGO
+Introduce the three AI applications. In the demo, focus on booking and customer confirmation.
+Source: Report 4 and the Handigo demo script
+AI helps prepare information for review before submission
+Service Booking
+The assistant clarifies the request and prepares an order preview.
+Inspection Quotes
+Providers can dictate a draft quote, review it and then submit it.
+Document OCR
+Extracts document fields for provider applications. Administrators review the completed application.
+INPUTS TO THE AI ASSISTANT
+In the demo, the photo is attached for the provider to review. The assistant retrieves catalog, availability and discount information through the backend.
+The assistant combines a customer request with booking data
+Customer Request
+“The air conditioner in my bedroom is not cooling well. I would like it cleaned tomorrow morning.”
+Data to Check
+Service, quantity, availability, saved address, discount and payment method.
+Output
+An editable preview. The provider can view the attached photo within the order.
+AI BOOKING WORKFLOW
+Demonstrate changing the appointment from 9 to 10 a.m. and reviewing it before confirming. The backend validates the request and permissions.
+Customers can edit the request before creating the order
+Describe the Request
+Clarify Details
+Look Up Data
+Preview and Edit
+Confirm
+After confirmation, the backend checks permissions, booking data and eligibility before saving the order.
+Demo Example
+Change the time, review the price and payment method, then confirm the order.
+ORDER ASSIGNMENT AND TRACKING
+A provider can accept or decline a request. The system can continue matching if the offer is declined or expires.
+Source: Report 3 and the Handigo demo script
+Handigo sends the new order to an eligible service provider
+Create Order
+Check Area and Schedule
+Send Offer
+Provider Accepts
+Track and Message
+After Acceptance
+Customers can track status, view the shared location and message the provider.
+When an Issue Is Reported
+Administrators can open the case and review the relevant order records.
+PRICING PATHS AND POST-SERVICE REVIEW
+Payment steps depend on the service and payment method. The inspection path illustrates how Handigo handles an undiagnosed fault.
+The service type determines when the final price is agreed
+Path
+Main Workflow
+Fixed Price
+Review the estimated price → confirm → perform the service → sign off
+Inspection Required
+Book an inspection → examine the issue → send a quote → customer responds
+Post-Service Review
+Keep statuses, messages and photos available for dispute review
+TESTING
+05 / TESTING
+Scope, process and results documented in Report 5.
+Introduce the test sources and identify failed and unclassified cases.
+TEST DOCUMENTATION
+Report 5 describes test levels, case types and tools. Functional and unit results are reported in separate spreadsheets.
+Source: Report 5 · Test Documentation
+Testing prioritizes workflows that cross roles and integrations
+Scope
+Authentication, accounts, services, orders, payments, communication, notifications and dashboards.
+Strategy
+Test valid flows, invalid inputs, boundary cases and role permissions.
+Tools and Test Levels
+Postman, Jira and GitHub. Unit, integration, system and acceptance testing.
+TEST WORKFLOW
+When retesting, prioritize the workflow across all three roles and regressions in affected modules. Present the Round 1 figures from the summary.
+Source: Report 5 · Test Workflow
+The team tracks defects from reporting through retesting
+Design Cases
+Run Tests
+Log Defects
+Fix and Review
+Retest and Update
+Functional Tests
+Compare behavior against requirements and verify each role.
+Unit Tests
+Check functions, business rules and boundary cases.
+TEST RESULTS · REPORT 5
+Round 1 records 615 functional cases: 494 passed and 121 failed. Unit Test Statistics lists 838 cases: 820 passed and 10 failed. Eight cases in OG-TC65 and QV-TC85 have no recorded status. Both sheets were updated on November 28, 2026.
+Source: Report 5 · Test Statistics and Unit Test Statistics
+494 of 615 functional tests passed in Round 1
+Metric
+Functional Tests
+Unit Tests
+Reported Cases
+Passed
+Failed
+No Recorded Status
+Pass Rate out of All Cases
+The eight unit cases without a recorded status belong to OG-TC65 and QV-TC85.
+HANDIGO DEMO
+Open a session for each role. Create an air conditioner cleaning order live. Use prepared orders if dispatch or a status transition takes too long. Use the PayOS test environment.
+Screenshots: Report 6 · Software User Guides
+Demo scenario: Book an air conditioner cleaning service
+Use the assistant, edit the appointment time and create the order.
+Accept the job offer, update progress and submit completion photos.
+Open a customer no-show case and review the supporting evidence.
+Home Screen
+Location Tracking
+Provider's Order
+CONCLUSION
+07 / CONCLUSION
+Project outcomes, limitations and next steps.
+Summarize the outcomes, limitations and next steps before taking questions.
+PROJECT SUMMARY
+Recap the order lifecycle, customer confirmation and access to evidence. State the testing results and priorities for improvement.
+Handigo connects service booking with post-service review
+Outcome
+Three roles share one workflow for booking, tracking, payments, completion and case handling.
+Limitations
+121 functional cases failed in Round 1. AI, location tracking and payments rely on external integrations.
+Next Steps
+Prioritize fixes and retests for critical defects, then expand cross-role regression testing.
+Invite the panel to ask questions. Refer to the appendix for detailed data relationships.
+QUESTIONS & ANSWERS
+Thank the panel for their time and feedback on Handigo.
+THANK YOU
+Team SE_39  ·  Capstone Project
+APPENDIX · ACCOUNTS AND CATALOG
+Authentication and Accounts
+APPENDIX · ORDERS AND FINANCE
+Booking and Assignment
+Payments, Wallets and Rewards
+APPENDIX · COMMUNICATION AND COMPLAINTS
+Real-Time Chat and Feedback
+Complaints and Violations
+APPENDIX · SYSTEM AND AI
+Dashboards and System Management
+AI Collections
+Use these slides for questions about the data model. The detailed diagrams come from the original Handigo defense deck.
+Source: Original Handigo database diagrams

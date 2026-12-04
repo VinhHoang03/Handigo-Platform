@@ -1,7 +1,9 @@
 import { FileText } from "lucide-react";
 import type { ProviderApplicationCertificate } from "../types/providerApplication.types";
 import { DownloadButton } from "./ProviderApplicationIdentityDetail";
-import { formatDate, isImageUrl } from "./providerApplicationHistoryHelpers";
+import { isImageUrl } from "./providerApplicationHistoryHelpers";
+import { certificateProfessionalFields } from "./providerDescriptionStepHelpers";
+import { CertificatePracticeScopeList } from "./CertificatePracticeScopeList";
 
 export function CertificateDetail({
   certificate,
@@ -21,14 +23,12 @@ export function CertificateDetail({
         <p>
           <b>Đơn vị cấp:</b> {certificate.issuer || "Chưa cập nhật"}
         </p>
-        <p>
-          <b>Ngày cấp:</b> {formatDate(certificate.issuedAt)}
-        </p>
-        <p>
-          <b>Ngày hết hạn:</b> {formatDate(certificate.expiresAt)}
-        </p>
+        {certificateProfessionalFields.map(({ key, label }) => certificate[key] && (
+          <p key={key}><b>{label}:</b> {certificate[key]}</p>
+        ))}
       </div>
 
+      <CertificatePracticeScopeList certificate={certificate} />
       <div className="grid gap-3 sm:grid-cols-2">
         {certificate.imageUrls.map((url) => (
           <div key={url} className="rounded-lg bg-surface-container-low p-3">

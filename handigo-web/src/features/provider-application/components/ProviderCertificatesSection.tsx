@@ -1,28 +1,24 @@
 import { Plus, Trash2, UploadCloud } from "lucide-react";
 import { FloatingInput } from "@/components/common/FloatingField";
-import type { DateFieldErrors } from "../utils/providerApplicationValidation";
 import type { ProviderApplicationCertificate } from "../types/providerApplication.types";
 import { UploadedAsset } from "./ProviderApplicationUploadControls";
+import { certificateProfessionalFields, getCertificatePracticeScopes } from "./providerDescriptionStepHelpers";
 
 type ProviderCertificatesSectionProps = {
   certificates: ProviderApplicationCertificate[];
   uploadingKey: string;
-  dateErrors: DateFieldErrors[];
-  today: string;
   onAddCertificate: () => void;
   onRemoveCertificate: (index: number) => void;
   onUpdateCertificate: (
     index: number,
     value: Partial<ProviderApplicationCertificate>,
   ) => void;
-  onUploadCertificate: (index: number, file: File) => void;
+  onUploadCertificate: (index: number, file: File, replace?: boolean) => void;
 };
 
 export function ProviderCertificatesSection({
   certificates,
   uploadingKey,
-  dateErrors,
-  today,
   onAddCertificate,
   onRemoveCertificate,
   onUpdateCertificate,
@@ -40,6 +36,7 @@ export function ProviderCertificatesSection({
         <button
           type="button"
           className="btn-secondary min-h-10 px-3 py-2"
+          disabled={Boolean(uploadingKey)}
           onClick={onAddCertificate}
         >
           <Plus size={18} /> Thêm chứng chỉ
@@ -54,6 +51,10 @@ export function ProviderCertificatesSection({
         <div className="space-y-4">
           {certificates.map((certificate, index) => {
             const key = `certificate-${index}`;
+            const hasFiles = certificate.imageUrls.length > 0;
+            const scopes = getCertificatePracticeScopes(certificate);
+            const updateScopes = (practiceScopes: typeof scopes) =>
+              onUpdateCertificate(index, { practiceScopes, practiceField: "", practiceGrade: "" });
             return (
               <div
                 key={index}
@@ -64,6 +65,7 @@ export function ProviderCertificatesSection({
                   <button
                     type="button"
                     className="inline-flex items-center gap-1 text-sm font-bold text-error hover:underline"
+                    disabled={Boolean(uploadingKey)}
                     onClick={() => onRemoveCertificate(index)}
                   >
                     <Trash2 size={16} /> Xóa
@@ -75,13 +77,14 @@ export function ProviderCertificatesSection({
                     <p className="text-xs font-bold uppercase text-on-surface-variant">
                       Ảnh hoặc tài liệu chứng chỉ
                     </p>
+                    <div className="flex flex-wrap gap-2">
                     <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-on-primary transition hover:bg-primary/90">
                       <UploadCloud size={17} />
-                      {uploadingKey === key ? "Đang tải và OCR..." : "Tải lên"}
+                      {uploadingKey === key ? "Đang tải và OCR..." : hasFiles ? "Thêm tệp" : "Tải lên"}
                       <input
                         type="file"
                         accept="image/*,.pdf,.doc,.docx"
-                        disabled={uploadingKey === key}
+                        disabled={Boolean(uploadingKey)}
                         className="sr-only"
                         onChange={(event) => {
                           const file = event.target.files?.[0];
@@ -90,6 +93,23 @@ export function ProviderCertificatesSection({
                         }}
                       />
                     </label>
+                    {hasFiles && (
+                      <label className="btn-secondary min-h-10 cursor-pointer px-3 py-2 text-sm">
+                        Thay chứng chỉ
+                        <input
+                          type="file"
+                          accept="image/*,.pdf,.doc,.docx"
+                          disabled={Boolean(uploadingKey)}
+                          className="sr-only"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            event.currentTarget.value = "";
+                            if (file) onUploadCertificate(index, file, true);
+                          }}
+                        />
+                      </label>
+                    )}
+                    </div>
                   </div>
                   {certificate.imageUrls.length > 0 ? (
                     <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
@@ -140,28 +160,59 @@ export function ProviderCertificatesSection({
                       onUpdateCertificate(index, { issuer })
                     }
                   />
-                  <FloatingInput
-                    id={`application-certificate-issued-at-${index}`}
-                    label="Ngày cấp"
-                    type="date"
-                    value={certificate.issuedAt || ""}
-                    max={today}
-                    error={dateErrors[index]?.issuedAt}
-                    onValueChange={(issuedAt) =>
-                      onUpdateCertificate(index, { issuedAt })
-                    }
-                  />
-                  <FloatingInput
-                    id={`application-certificate-expires-at-${index}`}
-                    label="Ngày hết hạn"
-                    type="date"
-                    value={certificate.expiresAt || ""}
-                    min={certificate.issuedAt || today}
-                    error={dateErrors[index]?.expiresAt}
-                    onValueChange={(expiresAt) =>
-                      onUpdateCertificate(index, { expiresAt })
-                    }
-                  />
+                  {certificateProfessionalFields.map(({ key: field, label, maxLength }) => (
+                    <FloatingInput
+                      key={field}
+                      id={`application-certificate-${field}-${index}`}
+                      label={label}
+                      value={certificate[field] || ""}
+                      maxLength={maxLength}
+                      onValueChange={(value) => onUpdateCertificate(index, { [field]: value })}
+                    />
+                  ))}
+                </div>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-semibold">Nội dung được phép hành nghề</h4>
+                    <button
+                      type="button"
+                      className="btn-secondary min-h-10 px-3 py-2 text-sm"
+                      disabled={scopes.length >= 50}
+                      onClick={() => updateScopes([...scopes, { field: "" }])}
+                    >
+                      <Plus size={16} /> Thêm lĩnh vực
+                    </button>
+                  </div>
+                  {scopes.map((scope, scopeIndex) => (
+                    <div key={scopeIndex} className="space-y-2 rounded-lg border border-outline-variant/50 p-3">
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        {([
+                          { field: "field", label: "Lĩnh vực hành nghề", maxLength: 500 },
+                          { field: "grade", label: "Hạng", maxLength: 50 },
+                          { field: "validFrom", label: "Có hiệu lực từ", type: "date" },
+                          { field: "validUntil", label: "Có hiệu lực đến", type: "date", min: scope.validFrom },
+                        ] as const).map(({ field, label, ...inputProps }) => (
+                          <FloatingInput
+                            key={field}
+                            id={`application-certificate-${index}-scope-${scopeIndex}-${field}`}
+                            label={label}
+                            value={scope[field] || ""}
+                            onValueChange={(value) => updateScopes(scopes.map((item, itemIndex) =>
+                              itemIndex === scopeIndex ? { ...item, [field]: value } : item,
+                            ))}
+                            {...inputProps}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-sm font-bold text-error"
+                        onClick={() => updateScopes(scopes.filter((_, itemIndex) => itemIndex !== scopeIndex))}
+                      >
+                        <Trash2 size={16} /> Xóa lĩnh vực
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             );

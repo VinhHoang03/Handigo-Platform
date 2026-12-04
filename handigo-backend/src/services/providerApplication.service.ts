@@ -47,6 +47,13 @@ type IdentityDocumentPayload = {
 type CertificatePayload = {
   title: string;
   certificateNumber?: string;
+  decisionNumber?: string;
+  practiceScopes?: IProviderCertificate["practiceScopes"];
+  trainingInstitution?: string;
+  trainingMode?: string;
+  professionalQualification?: string;
+  practiceField?: string;
+  practiceGrade?: string;
   issuer?: string;
   issuedAt?: string;
   expiresAt?: string;
@@ -197,6 +204,13 @@ const buildPendingCertificates = (
   certificates.map((certificate) => ({
     title: certificate.title,
     certificateNumber: certificate.certificateNumber,
+    decisionNumber: certificate.decisionNumber,
+    practiceScopes: certificate.practiceScopes,
+    trainingInstitution: certificate.trainingInstitution,
+    trainingMode: certificate.trainingMode,
+    professionalQualification: certificate.professionalQualification,
+    practiceField: certificate.practiceField,
+    practiceGrade: certificate.practiceGrade,
     issuer: certificate.issuer,
     issuedAt: toDate(certificate.issuedAt),
     expiresAt: toDate(certificate.expiresAt),
@@ -245,7 +259,14 @@ const buildDraftCertificates = (
       Boolean(
         certificate.title ||
           certificate.certificateNumber ||
+          certificate.decisionNumber ||
+          certificate.practiceScopes?.length ||
           certificate.issuer ||
+          certificate.trainingInstitution ||
+          certificate.trainingMode ||
+          certificate.professionalQualification ||
+          certificate.practiceField ||
+          certificate.practiceGrade ||
           certificate.issuedAt ||
           certificate.expiresAt ||
           certificate.imageUrls?.length,
@@ -254,6 +275,13 @@ const buildDraftCertificates = (
     .map((certificate) => ({
       title: certificate.title || "",
       certificateNumber: certificate.certificateNumber,
+      decisionNumber: certificate.decisionNumber,
+      practiceScopes: certificate.practiceScopes,
+      trainingInstitution: certificate.trainingInstitution,
+      trainingMode: certificate.trainingMode,
+      professionalQualification: certificate.professionalQualification,
+      practiceField: certificate.practiceField,
+      practiceGrade: certificate.practiceGrade,
       issuer: certificate.issuer,
       issuedAt: toDate(certificate.issuedAt),
       expiresAt: toDate(certificate.expiresAt),
@@ -308,6 +336,13 @@ const approveCertificates = (
   certificates.map((certificate) => ({
     title: certificate.title,
     certificateNumber: certificate.certificateNumber,
+    decisionNumber: certificate.decisionNumber,
+    practiceScopes: certificate.practiceScopes,
+    trainingInstitution: certificate.trainingInstitution,
+    trainingMode: certificate.trainingMode,
+    professionalQualification: certificate.professionalQualification,
+    practiceField: certificate.practiceField,
+    practiceGrade: certificate.practiceGrade,
     issuer: certificate.issuer,
     issuedAt: certificate.issuedAt,
     expiresAt: certificate.expiresAt,

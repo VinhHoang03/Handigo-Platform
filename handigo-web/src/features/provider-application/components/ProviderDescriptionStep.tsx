@@ -41,7 +41,7 @@ export function ProviderDescriptionStep({
     uploadingKey,
     uploadIdentity,
     uploadCertificate,
-  } = useProviderDescriptionUploads(onChange, onUploadAsset);
+  } = useProviderDescriptionUploads(onChange, onUploadAsset, form.certificates);
   const identity = form.identityDocument;
   const dateErrors = getProviderApplicationDateErrors(form);
   const today = todayDate();
@@ -107,8 +107,6 @@ export function ProviderDescriptionStep({
       <ProviderCertificatesSection
         certificates={form.certificates}
         uploadingKey={uploadingKey}
-        dateErrors={dateErrors.certificates}
-        today={today}
         onAddCertificate={() =>
           onChange((current) => ({
             ...current,
@@ -124,8 +122,8 @@ export function ProviderDescriptionStep({
           }))
         }
         onUpdateCertificate={updateCertificate}
-        onUploadCertificate={(index, file) =>
-          void uploadCertificate(index, file)
+        onUploadCertificate={(index, file, replace) =>
+          void uploadCertificate(index, file, replace)
         }
       />
 

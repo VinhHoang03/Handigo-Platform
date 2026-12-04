@@ -50,10 +50,34 @@ export interface IIdentityDocument {
   rejectionReason?: string | null;
 }
 
+export interface ICertificatePracticeScope {
+  field: string;
+  grade?: string;
+  validFrom?: string;
+  validUntil?: string;
+}
+
+export const CertificatePracticeScopeSchema = new Schema<ICertificatePracticeScope>(
+  {
+    field: { type: String, trim: true, maxlength: 500 },
+    grade: { type: String, trim: true, maxlength: 50 },
+    validFrom: { type: String },
+    validUntil: { type: String },
+  },
+  { _id: false },
+);
+
 export interface IProviderCertificate {
   _id?: Types.ObjectId;
   title: string;
   certificateNumber?: string;
+  decisionNumber?: string;
+  practiceScopes?: ICertificatePracticeScope[];
+  trainingInstitution?: string;
+  trainingMode?: string;
+  professionalQualification?: string;
+  practiceField?: string;
+  practiceGrade?: string;
   issuer?: string;
   issuedAt?: Date;
   expiresAt?: Date;
@@ -141,6 +165,13 @@ const ProviderCertificateSchema = new Schema<IProviderCertificate>(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
     certificateNumber: { type: String, trim: true, maxlength: 100 },
+    decisionNumber: { type: String, trim: true, maxlength: 100 },
+    practiceScopes: { type: [CertificatePracticeScopeSchema], default: undefined },
+    trainingInstitution: { type: String, trim: true, maxlength: 200 },
+    trainingMode: { type: String, trim: true, maxlength: 100 },
+    professionalQualification: { type: String, trim: true, maxlength: 300 },
+    practiceField: { type: String, trim: true, maxlength: 500 },
+    practiceGrade: { type: String, trim: true, maxlength: 50 },
     issuer: { type: String, trim: true, maxlength: 200 },
     issuedAt: { type: Date },
     expiresAt: { type: Date },

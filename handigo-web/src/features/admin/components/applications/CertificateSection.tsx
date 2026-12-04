@@ -1,6 +1,7 @@
 import type { ApplicationCertificate } from "../../types/admin.types";
 import { AssetPreview } from "./AssetPreview";
-import { formatDate } from "./application-detail.utils";
+import { certificateProfessionalFields } from "@/features/provider-application/components/providerDescriptionStepHelpers";
+import { CertificatePracticeScopeList } from "@/features/provider-application/components/CertificatePracticeScopeList";
 
 export function CertificateSection({ certificates = [] }: { certificates?: ApplicationCertificate[] }) {
   if (!certificates.length) {
@@ -20,9 +21,15 @@ export function CertificateSection({ certificates = [] }: { certificates?: Appli
             <p className="font-bold">{certificate.title}</p>
             <p className="text-sm text-on-surface-variant">
               {certificate.certificateNumber ? `Số ${certificate.certificateNumber} · ` : ""}
-              {certificate.issuer || "Chưa cập nhật đơn vị cấp"} · Ngày cấp {formatDate(certificate.issuedAt)} · Hết hạn {formatDate(certificate.expiresAt)}
+              {certificate.issuer || "Chưa cập nhật đơn vị cấp"}
             </p>
+            {certificateProfessionalFields.map(({ key, label }) => certificate[key] && (
+              <p key={key} className="text-sm text-on-surface-variant">
+                <b>{label}:</b> {certificate[key]}
+              </p>
+            ))}
           </div>
+          <CertificatePracticeScopeList certificate={certificate} />
           {certificate.description && (
             <p className="rounded-lg bg-surface-container-low p-3 text-sm">{certificate.description}</p>
           )}

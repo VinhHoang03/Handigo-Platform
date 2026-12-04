@@ -1,3 +1,5 @@
+import type { CertificatePracticeScope } from "@/features/provider-application/types/providerApplication.types";
+
 export interface Pagination { page: number; limit: number; total: number; totalPages: number }
 export interface AdminUser {
   _id: string; fullName: string; email: string; phone?: string; avatar?: string;
@@ -44,6 +46,13 @@ export interface ApplicationCertificate {
   id?: string;
   title: string;
   certificateNumber?: string;
+  decisionNumber?: string;
+  practiceScopes?: CertificatePracticeScope[];
+  trainingInstitution?: string;
+  trainingMode?: string;
+  professionalQualification?: string;
+  practiceField?: string;
+  practiceGrade?: string;
   issuer?: string;
   issuedAt?: string;
   expiresAt?: string;

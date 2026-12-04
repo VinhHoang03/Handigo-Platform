@@ -1,6 +1,7 @@
 import { Document, Schema, model, Types } from "mongoose";
 import { baseFields, IBaseDocument } from "./common";
 import type { IIdentityDocument, IProviderCertificate } from "./provider.model";
+import { CertificatePracticeScopeSchema } from "./provider.model";
 
 export type ProviderApplicationStatus =
   | "draft"
@@ -88,6 +89,13 @@ const ProviderCertificateSchema = new Schema<IProviderCertificate>(
   {
     title: { type: String, trim: true, maxlength: 200 },
     certificateNumber: { type: String, trim: true, maxlength: 100 },
+    decisionNumber: { type: String, trim: true, maxlength: 100 },
+    practiceScopes: { type: [CertificatePracticeScopeSchema], default: undefined },
+    trainingInstitution: { type: String, trim: true, maxlength: 200 },
+    trainingMode: { type: String, trim: true, maxlength: 100 },
+    professionalQualification: { type: String, trim: true, maxlength: 300 },
+    practiceField: { type: String, trim: true, maxlength: 500 },
+    practiceGrade: { type: String, trim: true, maxlength: 50 },
     issuer: { type: String, trim: true, maxlength: 200 },
     issuedAt: { type: Date },
     expiresAt: { type: Date },

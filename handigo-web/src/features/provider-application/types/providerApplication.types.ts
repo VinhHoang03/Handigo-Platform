@@ -37,6 +37,13 @@ export type OcrDocumentKind =
   | 'passport'
   | 'certificate';
 
+export interface CertificatePracticeScope {
+  field: string;
+  grade?: string;
+  validFrom?: string;
+  validUntil?: string;
+}
+
 export interface ProviderApplicationOcrSuggestion {
   documentNumber?: string;
   fullName?: string;
@@ -48,6 +55,13 @@ export interface ProviderApplicationOcrSuggestion {
   placeOfResidence?: string;
   title?: string;
   certificateNumber?: string;
+  decisionNumber?: string;
+  practiceScopes?: CertificatePracticeScope[];
+  trainingInstitution?: string;
+  trainingMode?: string;
+  professionalQualification?: string;
+  practiceField?: string;
+  practiceGrade?: string;
   issuer?: string;
   issuedAt?: string;
   expiresAt?: string;
@@ -89,6 +103,13 @@ export interface ProviderApplicationCertificate {
   id?: string;
   title: string;
   certificateNumber?: string;
+  decisionNumber?: string;
+  practiceScopes?: CertificatePracticeScope[];
+  trainingInstitution?: string;
+  trainingMode?: string;
+  professionalQualification?: string;
+  practiceField?: string;
+  practiceGrade?: string;
   issuer?: string;
   issuedAt?: string;
   expiresAt?: string;
