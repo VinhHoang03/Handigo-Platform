@@ -216,7 +216,6 @@ class _ProviderOnboardingScreenState
         description.text.trim().isEmpty ||
         fullName.text.trim().isEmpty ||
         documentNumber.text.trim().isEmpty ||
-        !_identityImagesComplete ||
         !certificatesValid) {
       _message('Vui lòng hoàn thiện đầy đủ thông tin hồ sơ.');
       return;
@@ -329,7 +328,7 @@ class _ProviderOnboardingScreenState
           ocrWarnings = warnings.whereType<String>().toList();
         }
         identityProcess = _IdentityProcess.idle;
-        if (!ignoreCurrentOcr && _identityImagesComplete) {
+        if (!ignoreCurrentOcr && _identityScanned) {
           flowDirection = 1;
           identityReviewPage = 1;
         }
@@ -400,12 +399,11 @@ class _ProviderOnboardingScreenState
   bool _isValidOptionalDate(String value) =>
       value.trim().isEmpty || _apiDate(value) != null;
 
-  bool get _identityImagesComplete => documentType == 'passport'
-      ? passportUrl != null
-      : frontUrl != null && backUrl != null;
+  bool get _identityScanned => documentType == 'passport'
+      ? passportName != null
+      : frontName != null && backName != null;
 
   bool get _identityInformationComplete =>
-      _identityImagesComplete &&
       fullName.text.trim().isNotEmpty &&
       documentNumber.text.trim().isNotEmpty;
 
@@ -450,7 +448,7 @@ class _ProviderOnboardingScreenState
                 : '',
           ),
         );
-        certificateUrls.add(result.url);
+        certificateUrls.add(result.url!);
         certificateNames.add(file.name);
       });
     } catch (error) {
@@ -722,32 +720,14 @@ class _ProviderOnboardingScreenState
     }
     if (profilePage == 0) {
       if (identityReviewPage == 0) {
-        if (!_identityImagesComplete) {
-          _message(
-            documentType == 'passport'
-                ? 'Vui lòng tải ảnh hộ chiếu để tiếp tục.'
-                : 'Vui lòng tải đủ mặt trước và mặt sau CCCD để tiếp tục.',
-          );
-        } else {
-          setState(() {
-            flowDirection = 1;
-            identityReviewPage = 1;
-          });
-        }
+        setState(() {
+          flowDirection = 1;
+          identityReviewPage = 1;
+        });
         return;
       }
       if (identityReviewPage == 1) {
-        if (!_identityImagesComplete) {
-          setState(() {
-            flowDirection = -1;
-            identityReviewPage = 0;
-          });
-          _message(
-            documentType == 'passport'
-                ? 'Vui lòng tải ảnh hộ chiếu trước.'
-                : 'Vui lòng tải đủ mặt trước và mặt sau CCCD trước.',
-          );
-        } else if (fullName.text.trim().isEmpty ||
+        if (fullName.text.trim().isEmpty ||
             documentNumber.text.trim().isEmpty) {
           _message('Vui lòng nhập họ tên và số giấy tờ.');
         } else if (!_isValidOptionalDate(dateOfBirth.text)) {
@@ -1045,15 +1025,9 @@ class _ProviderOnboardingScreenState
       setState(() {
         flowDirection = 1;
         profilePage = 0;
-        identityReviewPage = _identityImagesComplete ? 1 : 0;
+        identityReviewPage = 1;
       });
-      _message(
-        _identityImagesComplete
-            ? 'Vui lòng kiểm tra và hoàn tất thông tin giấy tờ trước.'
-            : documentType == 'passport'
-            ? 'Vui lòng tải ảnh hộ chiếu trước.'
-            : 'Vui lòng tải đủ hai mặt CCCD trước.',
-      );
+      _message('Vui lòng kiểm tra và hoàn tất thông tin giấy tờ trước.');
       return;
     }
     if (targetPage > 0 && !identityReviewCompleted) {
@@ -1086,8 +1060,8 @@ class _ProviderOnboardingScreenState
     if (identityReviewPage == 1) return _personalInformationStep();
     if (identityReviewPage == 2) return _documentInformationStep();
     final hasUploadedDocument = documentType == 'passport'
-        ? passportUrl != null
-        : frontUrl != null || backUrl != null;
+        ? passportName != null
+        : frontName != null || backName != null;
     final canEnterDocumentDetails =
         hasUploadedDocument || (ignoreCurrentOcr && activeDocumentName != null);
     return _page(
@@ -1110,7 +1084,7 @@ class _ProviderOnboardingScreenState
           _DocumentSlot(
             icon: Icons.badge_outlined,
             title: 'Trang hộ chiếu',
-            uploaded: passportUrl != null,
+            uploaded: passportName != null,
             fileName: passportName,
             onTap: () => _pickIdentity(true),
           )
@@ -1121,7 +1095,7 @@ class _ProviderOnboardingScreenState
                 child: _DocumentSlot(
                   icon: Icons.badge_outlined,
                   title: 'Mặt trước',
-                  uploaded: frontUrl != null,
+                  uploaded: frontName != null,
                   fileName: frontName,
                   onTap: () => _pickIdentity(true),
                 ),
@@ -1131,7 +1105,7 @@ class _ProviderOnboardingScreenState
                 child: _DocumentSlot(
                   icon: Icons.badge_outlined,
                   title: 'Mặt sau',
-                  uploaded: backUrl != null,
+                  uploaded: backName != null,
                   fileName: backName,
                   onTap: () => _pickIdentity(false),
                 ),
@@ -1140,7 +1114,7 @@ class _ProviderOnboardingScreenState
           ),
         const SizedBox(height: 9),
         const Text(
-          'Ảnh rõ nét, đủ 4 góc. Với hộ chiếu, tải trang thông tin. OCR tự điền; bạn luôn kiểm tra và sửa.',
+          'Ảnh rõ nét, đủ 4 góc, chỉ dùng để đọc thông tin và không được lưu. OCR tự điền; bạn luôn kiểm tra và sửa.',
           style: _T.micro,
         ),
         if (canEnterDocumentDetails) ...[
@@ -1500,9 +1474,6 @@ class _ProviderOnboardingScreenState
         .where((service) => selectedServices.contains(service.id))
         .map((service) => service.name)
         .join(' · ');
-    final identityImages = documentType == 'passport'
-        ? (passportUrl == null ? 0 : 1)
-        : [frontUrl, backUrl].whereType<String>().length;
     final certificateSummary = certificateTitles
         .map((controller) => controller.text.trim())
         .where((title) => title.isNotEmpty)
@@ -1535,7 +1506,7 @@ class _ProviderOnboardingScreenState
         _SummarySection(
           title: 'Giấy tờ',
           value:
-              '${documentType == 'passport' ? 'Hộ chiếu' : 'CCCD'} · $identityImages ảnh · Đã kiểm tra thông tin\n${fullName.text} · ${documentNumber.text}',
+              '${documentType == 'passport' ? 'Hộ chiếu' : 'CCCD'} · Đã kiểm tra thông tin\n${fullName.text} · ${documentNumber.text}',
           onEdit: () => setState(() {
             flowDirection = -1;
             returnToSummary = true;
@@ -2218,7 +2189,7 @@ class _DocumentSlot extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              uploaded ? (fileName ?? 'Đã tải lên') : 'Chạm để tải',
+              uploaded ? (fileName ?? 'Đã quét') : 'Chạm để quét',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: _T.micro,
@@ -2263,7 +2234,7 @@ class _UploadProgressCard extends StatelessWidget {
       ),
       const SizedBox(height: 16),
       const _Hint(
-        'Đã lưu ảnh xong, OCR sẽ bắt đầu đọc thông tin và chỉ dùng trong hồ sơ này.',
+        'Ảnh chỉ dùng để OCR đọc thông tin và không được lưu lại.',
       ),
     ],
   );
@@ -2326,7 +2297,7 @@ class _FileRow extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const Text('Đã tải lên', style: _T.micro),
+              const Text('Đã chọn', style: _T.micro),
             ],
           ),
         ),

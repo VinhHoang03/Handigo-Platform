@@ -15,6 +15,7 @@ import User from "../models/user.model";
 import { reviewCustomerNoShowReport } from "./customerNoShow.service";
 import { getAdminNoShowDetails } from "./customerNoShowVerification.service";
 import { getServiceQualityReportContext } from "./reportQuality.service";
+import { notifyComplaintStatus, notifyComplaintTarget } from "./complaintNotification.service";
 import { withTransactionRetry } from "../utils/transaction";
 import { createReportSchema, addReportEvidenceSchema, requestReportEvidenceSchema, reviewReportSchema } from "../validations/report.validator";
 
@@ -263,6 +264,11 @@ export const createReport = async (
     })
     : (await create())[0]._id;
 
+  if (payload.reportType === "service_quality") {
+    await notifyComplaintTarget({ _id: reportId, reportType: payload.reportType, title: payload.title,
+      reporterId: new Types.ObjectId(reporterId), targetUserId: target.targetUserId });
+  }
+
   return Report.findById(reportId).populate(await populateReportForUser(reporterId));
 };
 
@@ -431,6 +437,7 @@ export const reviewReport = async (
     if (automated?.afterWrite) await automated.afterWrite(session);
     if (assisted?.afterWrite) await assisted.afterWrite(session);
   });
+  if (payload.status !== report.status) await notifyComplaintStatus(report, payload.status);
   return getAdminReportById(reportId);
 };
 
@@ -497,7 +504,7 @@ export const requestReportEvidence = async (adminId: string, reportId: string, r
   assertObjectId(reportId, "Report id");
   const parsed = requestReportEvidenceSchema.safeParse({ requestedEvidenceNote });
   if (!parsed.success) throw new AppError(parsed.error.issues[0].message, 400);
-  await withReportTransaction(async (session) => {
+  const updated = await withReportTransaction(async (session) => {
     if (automated) await automated.beforeWrite(session);
     if (assisted) await assisted.beforeWrite(session);
     const report = await lockReport(reportId, session);
@@ -512,6 +519,8 @@ export const requestReportEvidence = async (adminId: string, reportId: string, r
     await report.save({ session });
     if (automated?.afterWrite) await automated.afterWrite(session);
     if (assisted?.afterWrite) await assisted.afterWrite(session);
+    return report;
   });
+  await notifyComplaintStatus(updated, "evidence_requested");
   return getAdminReportById(reportId);
 };

@@ -9,9 +9,11 @@ interface PaymentSummaryCardProps {
   order: Order;
   paymentStatus: string;
   quotation: QuotationDetail | null;
+  /** Nhúng vào thẻ khác: bỏ viền thẻ riêng, dùng nền nhạt để vẫn tách khỏi phần còn lại. */
+  embedded?: boolean;
 }
 
-export function PaymentSummaryCard({ order, paymentStatus, quotation }: PaymentSummaryCardProps) {
+export function PaymentSummaryCard({ order, paymentStatus, quotation, embedded = false }: PaymentSummaryCardProps) {
   const discount = (order.pricing?.promotionDiscountAmount || 0) + (order.pricing?.voucherDiscountAmount || 0);
   const isQuotationOrder = Boolean(order.inspectionRequired || order.serviceId?.serviceType === 'variable_price');
   const isCancelled = order.status === 'cancelled';
@@ -31,8 +33,12 @@ export function PaymentSummaryCard({ order, paymentStatus, quotation }: PaymentS
   const paymentCompleted = displayedPaymentStatus?.startsWith('Đã') ?? false;
 
   return (
-    <section className="order-3 h-full rounded-3xl border border-outline-variant/30 bg-surface-container-lowest p-md sm:p-lg md:col-span-2 lg:order-2 lg:col-span-1">
-      <CardTitle icon={Wallet} title="Thanh toán đơn hàng" />
+    <section className={embedded
+      ? 'h-full min-w-0 rounded-2xl bg-primary/5 p-4 sm:p-5'
+      : 'order-3 h-full rounded-3xl border border-outline-variant/30 bg-surface-container-lowest p-md sm:p-lg md:col-span-2 lg:order-2 lg:col-span-1'}>
+      {embedded
+        ? <h3 className="flex items-center gap-2 font-bold text-on-surface"><Wallet aria-hidden="true" size={20} className="text-primary" />Thanh toán đơn hàng</h3>
+        : <CardTitle icon={Wallet} title="Thanh toán đơn hàng" />}
       <dl className="mt-md space-y-3 text-sm">
         {displayedPaymentStatus && <FinancialRow label={isQuotationOrder && !isQuotationOnlinePaid && !repairQuotation?.directPaymentConfirmedAt ? 'Trạng thái tiền cọc' : 'Trạng thái thanh toán'} value={displayedPaymentStatus} tone={paymentCompleted ? 'success' : 'primary'} badge />}
         {isQuotationOrder && (

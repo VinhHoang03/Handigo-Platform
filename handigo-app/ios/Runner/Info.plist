@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Handigo sử dụng micro khi bạn chọn nhập yêu cầu cho trợ lý AI bằng giọng nói.</string>
+	<string>Handigo sử dụng micro khi bạn gọi thoại với khách hoặc thợ, hoặc nhập yêu cầu cho trợ lý AI bằng giọng nói.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Handigo chuyển lời nói thành nội dung để bạn kiểm tra trước khi gửi cho trợ lý AI.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

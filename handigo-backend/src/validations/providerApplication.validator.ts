@@ -106,21 +106,6 @@ const identityDocumentSchema = z
   .superRefine((payload, ctx) => {
     validateDateRange(payload, ctx);
     validateDateOfBirth(payload, ctx);
-
-    if (payload.type === "cccd" && !payload.frontImageUrl) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["frontImageUrl"],
-        message: "Ảnh mặt trước CCCD là bắt buộc",
-      });
-    }
-    if (payload.type === "passport" && !payload.passportImageUrl) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["passportImageUrl"],
-        message: "Ảnh hộ chiếu là bắt buộc",
-      });
-    }
   });
 
 const certificateSchema = z

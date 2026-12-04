@@ -51,6 +51,11 @@ export const createReportSchema = z
     "Liên kết tài nguyên không phù hợp với loại báo cáo",
   );
 
+export const respondComplaintSchema = z.object({
+  note: z.string().trim().min(10, "Nội dung phản hồi cần ít nhất 10 ký tự").max(3000),
+  images: z.array(urlSchema).max(10).optional(),
+});
+
 export const reviewReportSchema = z.object({
   status: z.enum(REPORT_STATUSES),
   reviewNote: z.string().trim().max(3000).nullable().optional(),

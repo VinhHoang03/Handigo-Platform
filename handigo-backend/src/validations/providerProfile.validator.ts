@@ -114,22 +114,6 @@ export const submitIdentitySchema = z
         message: "Ngày sinh không được sau ngày hiện tại",
       });
     }
-
-    if (payload.type === "cccd" && !payload.frontImageUrl) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["frontImageUrl"],
-        message: "Ảnh mặt trước CCCD là bắt buộc",
-      });
-    }
-
-    if (payload.type === "passport" && !payload.passportImageUrl) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["passportImageUrl"],
-        message: "Ảnh hộ chiếu là bắt buộc",
-      });
-    }
   });
 
 const certificateFields = {

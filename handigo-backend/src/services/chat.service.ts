@@ -249,7 +249,31 @@ export const authorizeChatImageUpload = async (userId: string, role: UserRole, c
   await assertConversationCanSend(conversation);
 };
 
-export const getMyConversations = async (userId: string, role: UserRole, query: Query = {}) => {
+// Cuộc gọi thoại dùng cùng điều kiện với gửi tin nhắn: đúng người tham gia và đơn còn hoạt động.
+export const getCallContext = async (userId: string, role: UserRole, conversationId: string) => {
+  await assertFeatureAllowed(userId, "chat");
+  const { conversation, participant } = await getConversationForParticipant(userId, role, conversationId);
+  await assertConversationCanSend(conversation);
+
+  const [provider, order] = await Promise.all([
+    Provider.findOne({ _id: conversation.providerId, isDeleted: false }).select("userId").lean(),
+    Order.findById(conversation.orderId).select("orderCode").lean(),
+  ]);
+  if (!provider) throw new AppError("Không tìm thấy hồ sơ nhà cung cấp", 404);
+  const peerUserId = participant.senderRole === "customer"
+    ? String(provider.userId)
+    : String(conversation.customerId);
+  const caller = await User.findById(userId).select("fullName avatar").lean();
+
+  return {
+    conversationId: String(conversation._id),
+    orderCode: order?.orderCode ?? "",
+    peerUserId,
+    caller: { id: userId, fullName: caller?.fullName ?? "Người dùng Handigo", avatar: caller?.avatar ?? null },
+  };
+};
+
+export const getMyConversations = async(userId: string, role: UserRole, query: Query = {}) => {
   assertObjectId(userId, "user id");
   const { page, limit, skip } = getPagination(query);
   const filter: Record<string, unknown> = { isDeleted: false };

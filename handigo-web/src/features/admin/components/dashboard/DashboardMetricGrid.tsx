@@ -60,12 +60,12 @@ function PeriodComparison({ metric, format, periodLabel, monthly }: {
 }) {
   const change = metric.changePercent;
   const previousLabel = monthly ? "tháng trước" : "khoảng trước";
-  const delta = metric.current - metric.previous;
+  const tone = change == null || change === 0 ? "text-on-surface-variant" : change > 0 ? "text-success" : "text-error";
   return <>
-    <p className="text-on-surface-variant" title={periodLabel}>{monthly ? "Tháng trước" : "Khoảng trước"}: {format(metric.previous)}{periodLabel && ` (${periodLabel})`}</p>
-    <p className={`font-semibold ${change == null || change === 0 ? "text-on-surface-variant" : change > 0 ? "text-success" : "text-error"}`}>
-      {change == null ? metric.current === 0 ? "Chưa phát sinh" : `Tăng ${format(delta)} · ${previousLabel} bằng 0, chưa tính được %`
-        : change === 0 ? `Không thay đổi so với ${previousLabel}` : `${change > 0 ? "Tăng" : "Giảm"} ${Math.abs(change).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}% (${format(Math.abs(delta))}) so với ${previousLabel}`}
+    <p className="text-on-surface-variant" title={periodLabel}>{monthly ? "Tháng trước" : "Khoảng trước"}: {format(metric.previous)}</p>
+    <p className={`font-semibold ${tone}`}>
+      {change == null ? metric.current === 0 ? "Chưa phát sinh" : `Mới phát sinh so với ${previousLabel}`
+        : change === 0 ? `Không đổi so với ${previousLabel}` : `${change > 0 ? "▲" : "▼"} ${Math.abs(change).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}% so với ${previousLabel}`}
     </p>
   </>;
 }
@@ -103,18 +103,17 @@ export function DashboardMetricGrid({
       <MetricCard
         icon={ClipboardList}
         label={monthly ? "Đơn tạo trong tháng" : "Đơn theo ngày chọn"}
-        path="/admin/payments"
+        path="/admin/orders"
         value={periodComparison ? chartNumber.format(periodComparison.orders.current) : '—'}
         note={periodComparison ? `Hủy ${percent(periodComparison.cancellationRate.current / 100)}` : 'Đang tải tỷ lệ hủy'}
         hint={`Đơn tạo trong kỳ ${periodLabel}`}
       >
         {periodComparison && <>
           <PeriodComparison metric={periodComparison.orders} format={(value) => `${chartNumber.format(value)} đơn`} periodLabel={previousPeriodLabel} monthly={monthly} />
-          <p className="text-on-surface-variant">{monthly ? "Tỷ lệ hủy tháng trước" : "Tỷ lệ hủy khoảng trước"}: {periodComparison.orders.previous ? percent(periodComparison.cancellationRate.previous / 100) : "Chưa có đơn"}</p>
           <p className={`font-semibold ${!periodComparison.orders.current || !periodComparison.orders.previous || periodComparison.cancellationRate.changePoints === 0 ? "text-on-surface-variant" : periodComparison.cancellationRate.changePoints > 0 ? "text-error" : "text-success"}`}>
             {!periodComparison.orders.current || !periodComparison.orders.previous ? "Chưa đủ dữ liệu so sánh tỷ lệ hủy"
-              : periodComparison.cancellationRate.changePoints === 0 ? "Tỷ lệ hủy không thay đổi"
-                : `Tỷ lệ hủy ${periodComparison.cancellationRate.changePoints > 0 ? "tăng" : "giảm"} ${Math.abs(periodComparison.cancellationRate.changePoints).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} điểm phần trăm`}
+              : periodComparison.cancellationRate.changePoints === 0 ? "Tỷ lệ hủy không đổi"
+                : `Tỷ lệ hủy ${periodComparison.cancellationRate.changePoints > 0 ? "▲" : "▼"} ${Math.abs(periodComparison.cancellationRate.changePoints).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} điểm %`}
           </p>
         </>}
       </MetricCard>

@@ -2016,6 +2016,12 @@ class ProviderAccountScreen extends ConsumerWidget {
                   onTap: () => context.push('/provider/reports'),
                 ),
                 AccountMenuItem(
+                  label: 'Khiếu nại về tôi',
+                  subtitle: 'Xem và phản hồi trong 48 giờ',
+                  iconAsset: '$accountIconPath/file.svg',
+                  onTap: () => context.push('/provider/complaints'),
+                ),
+                AccountMenuItem(
                   label: 'Đề xuất dịch vụ',
                   subtitle: 'Gửi ý tưởng dịch vụ mới cho Handigo',
                   iconAsset: '$accountIconPath/gift.svg',

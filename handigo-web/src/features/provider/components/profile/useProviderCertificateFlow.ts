@@ -59,7 +59,7 @@ export function useProviderCertificateFlow({
       );
       setCertificateForm((current) => ({
         ...current,
-        imageUrls: [...current.imageUrls, uploaded.url],
+        imageUrls: [...current.imageUrls, uploaded.url!],
       }));
     } catch (uploadError) {
       setCertificateError(

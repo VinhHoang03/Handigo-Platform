@@ -8,13 +8,6 @@ export function incompleteApplicationReasons(row: SourceRow): string[] {
   if (row.applicationType === "service_addition") return [];
   const reasons: string[] = [];
   if (typeof row.description !== "string" || !row.description.trim()) reasons.push("Chưa có mô tả kinh nghiệm và công việc đăng ký.");
-  const identity = (row.identityDocument || {}) as Record<string, unknown>;
-  if (identity.type === "passport") {
-    if (!hasRegistrationImage(identity.passportImageUrl)) reasons.push("Chưa có ảnh hộ chiếu.");
-  } else {
-    if (!hasRegistrationImage(identity.frontImageUrl)) reasons.push("Chưa có ảnh mặt trước giấy tờ tùy thân.");
-    if (!hasRegistrationImage(identity.backImageUrl)) reasons.push("Chưa có ảnh mặt sau giấy tờ tùy thân.");
-  }
   return reasons;
 }
 
@@ -41,7 +34,12 @@ export function evaluateCriteria(policy: AdminAIPolicy, row: SourceRow | null, n
     if (row) switch (rule.kind) {
       case "description_length": decide(typeof row.description === "string" && row.description.trim().length >= rule.value, `Yêu cầu mô tả tối thiểu ${rule.value} ký tự.`); break;
       case "experience_years": decide(typeof row.experienceYears === "number" && row.experienceYears >= rule.value, `Kinh nghiệm tự khai tối thiểu ${rule.value} năm; chưa xác minh kinh nghiệm thực tế.`); break;
-      case "identity_images": decide(identity.type === "passport" ? hasRegistrationImage(identity.passportImageUrl) : hasRegistrationImage(identity.frontImageUrl) && hasRegistrationImage(identity.backImageUrl), "Kiểm tra có ảnh giấy tờ; chưa xác minh tính thật của ảnh."); break;
+      case "identity_images": {
+        // Ảnh giấy tờ không còn được lưu; chỉ hồ sơ cũ còn ảnh mới đạt, còn lại để Admin kiểm tra.
+        if (identity.type === "passport" ? hasRegistrationImage(identity.passportImageUrl) : hasRegistrationImage(identity.frontImageUrl) && hasRegistrationImage(identity.backImageUrl)) decide(true, "Kiểm tra có ảnh giấy tờ; chưa xác minh tính thật của ảnh.");
+        else reason = "Hệ thống không lưu ảnh giấy tờ; cần Admin kiểm tra.";
+        break;
+      }
       case "identity_expiry": {
         const expiresAt = identity.expiresAt ? new Date(String(identity.expiresAt)) : null;
         if (expiresAt && Number.isFinite(expiresAt.getTime())) decide(expiresAt.getTime() >= now.getTime(), "Đối chiếu hạn giấy tờ đã khai báo với thời điểm đánh giá.");

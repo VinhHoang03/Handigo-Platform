@@ -12,6 +12,7 @@ import { adminCasesApi } from "../../api/adminCases.api";
 import { PENALTY_LABELS } from "./case-status.constants";
 import { REPORT_TYPES } from "@/features/case-management/components/reportFieldOptions.constants";
 import type { ViolationTargetOption } from "./violation-form-options";
+import { ComplaintPenaltyLevels } from "./ComplaintPenaltyLevels";
 
 interface ViolationFormModalProps {
   open: boolean;
@@ -71,7 +72,8 @@ export function ViolationFormModal({
       penalty: {
         type: penaltyType,
         feature: feature.trim() || undefined,
-        durationDays: durationDays ? Number(durationDays) : undefined,
+        durationDays: durationDays && ["TEMPORARY_SUSPEND", "RESTRICT_ORDER_RECEIVING"].includes(penaltyType)
+          ? Number(durationDays) : undefined,
         note: penaltyNote.trim() || undefined,
       },
     };
@@ -117,6 +119,12 @@ export function ViolationFormModal({
             {!relatedUsers.length && <span role="status" className="mt-2 block text-xs font-normal text-on-surface-variant">Không có người dùng khả dụng để chọn.</span>}
           </label>
         )}
+        {sourceType === "REPORT" && <ComplaintPenaltyLevels reportId={sourceId} disabled={busy} onApply={level => {
+          setViolationType(REPORT_TYPES.find(option => option.value === "service_quality")?.label || "other");
+          setSeverity(level.severity);
+          setPenaltyType(level.penaltyType);
+          setDurationDays(level.durationDays ? String(level.durationDays) : "");
+        }} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-3">
           <label className="block text-sm font-semibold">
@@ -194,7 +202,7 @@ export function ViolationFormModal({
             ))}
           </select>
         </label>
-        {penaltyType === "TEMPORARY_SUSPEND" && (
+        {(penaltyType === "TEMPORARY_SUSPEND" || penaltyType === "RESTRICT_ORDER_RECEIVING") && (
           <label className="block text-sm font-semibold">
             Thời hạn (ngày)
             <input
@@ -203,7 +211,7 @@ export function ViolationFormModal({
               onChange={(event) => setDurationDays(event.target.value)}
               min={1}
               max={3650}
-              required
+              required={penaltyType === "TEMPORARY_SUSPEND"}
               disabled={busy}
               className="mt-2 min-h-12 w-full rounded-xl border border-outline-variant px-3"
             />

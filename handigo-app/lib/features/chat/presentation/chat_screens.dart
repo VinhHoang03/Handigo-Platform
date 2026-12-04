@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers/app_providers.dart';
 import '../../auth/domain/app_user.dart';
+import '../../call/presentation/call_controller.dart';
 import '../../../shared/utils/media_url.dart';
 import '../../../shared/widgets/app_states.dart';
 import '../../../shared/widgets/customer_page_header.dart';
@@ -551,6 +552,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          if (_canSend == true)
+            IconButton(
+              tooltip: 'Gọi thoại',
+              onPressed: () => ref
+                  .read(callControllerProvider)
+                  ?.start(widget.conversationId, widget.title),
+              icon: const Icon(Icons.call_outlined),
+            ),
+        ],
         title: Row(
           children: [
             if (ref.watch(authControllerProvider).user?.role ==
