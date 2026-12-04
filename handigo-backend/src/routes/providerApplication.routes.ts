@@ -41,6 +41,10 @@ router.get(
   providerApplicationController.getMyApplicationById,
 );
 
+router.get("/:id/identity-number", authMiddleware, roleMiddleware("CUSTOMER", "PROVIDER"), providerApplicationController.getIdentityNumber);
+router.get("/:id/certificates/:certificateId/number", authMiddleware, roleMiddleware("CUSTOMER", "PROVIDER"), providerApplicationController.getCertificateNumber);
+router.get("/:id/edit-numbers", authMiddleware, roleMiddleware("CUSTOMER", "PROVIDER"), providerApplicationController.getMyEditNumbers);
+
 router.patch(
   "/:id/resubmit",
   authMiddleware,

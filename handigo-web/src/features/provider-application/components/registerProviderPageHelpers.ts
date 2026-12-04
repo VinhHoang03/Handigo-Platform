@@ -53,6 +53,13 @@ export const applicationToForm = (
   certificates: (application.certificates || []).map((certificate) => ({
     title: certificate.title || "",
     certificateNumber: certificate.certificateNumber || "",
+    decisionNumber: certificate.decisionNumber || "",
+    practiceScopes: certificate.practiceScopes,
+    trainingInstitution: certificate.trainingInstitution || "",
+    trainingMode: certificate.trainingMode || "",
+    professionalQualification: certificate.professionalQualification || "",
+    practiceField: certificate.practiceField || "",
+    practiceGrade: certificate.practiceGrade || "",
     issuer: certificate.issuer || "",
     issuedAt: certificate.issuedAt?.slice(0, 10) || "",
     expiresAt: certificate.expiresAt?.slice(0, 10) || "",

@@ -1,5 +1,7 @@
 import { Download } from "lucide-react";
 import type { ProviderApplication } from "../types/providerApplication.types";
+import { providerApplicationApi } from "../api/providerApplication.api";
+import { ProtectedDocumentNumber } from "./ProtectedDocumentNumber";
 import { downloadUrl, formatDate } from "./providerApplicationHistoryHelpers";
 
 export function DownloadButton({ url, label }: { url: string; label: string }) {
@@ -50,9 +52,8 @@ export function IdentityDetail({ application }: { application: ProviderApplicati
         <p>
           <b>Loại:</b> {identity.type === "passport" ? "Hộ chiếu" : "CCCD"}
         </p>
-        <p>
-          <b>Số giấy tờ:</b> {identity.documentNumber || "Chưa cập nhật"}
-        </p>
+        <ProtectedDocumentNumber key={application._id} label="Số giấy tờ" last3={identity.numberLast3}
+          loadNumber={() => providerApplicationApi.identityNumber(application._id)} />
         <p>
           <b>Họ tên:</b> {identity.fullName || "Chưa cập nhật"}
         </p>
@@ -77,10 +78,10 @@ export function IdentityDetail({ application }: { application: ProviderApplicati
           <b>Ngày cấp:</b> {formatDate(identity.issuedAt)}
         </p>
         <p>
-          <b>Nơi cấp:</b> {identity.issuedPlace || "Chưa cập nhật"}
-        </p>
-        <p>
           <b>Ngày hết hạn:</b> {formatDate(identity.expiresAt)}
+        </p>
+        <p className="break-words sm:col-span-2">
+          <b>Nơi cấp:</b> {identity.issuedPlace || "Chưa cập nhật"}
         </p>
       </div>
 

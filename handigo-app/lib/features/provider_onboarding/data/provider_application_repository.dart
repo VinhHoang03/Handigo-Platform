@@ -10,9 +10,27 @@ class ProviderApplicationRepository {
       '/provider-applications/me',
       authenticated: true,
     ))['data'];
-    return data is Map
-        ? ProviderApplication.fromJson(Map<String, dynamic>.from(data))
-        : null;
+    if (data is! Map) return null;
+    final application = Map<String, dynamic>.from(data);
+    final identity = application['identityDocument'];
+    final id = application['_id'] ?? application['id'];
+    if (id is String &&
+        identity is Map &&
+        identity['documentNumber'] == null &&
+        (application['status'] == 'draft' ||
+            application['status'] == 'rejected')) {
+      final numbers =
+          (await _api.request(
+                '/provider-applications/$id/edit-numbers',
+                authenticated: true,
+              ))['data']
+              as Map;
+      application['identityDocument'] = {
+        ...identity,
+        'documentNumber': numbers['documentNumber'],
+      };
+    }
+    return ProviderApplication.fromJson(application);
   }
 
   Future<ProviderApplication> saveDraft(Map<String, dynamic> payload) async =>
