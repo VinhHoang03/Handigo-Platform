@@ -7,6 +7,7 @@ import { ProviderApplication } from "../models/providerApplication.model";
 import { Session } from "../models/session.model";
 import { Service } from "../models/service.model";
 import { createNotificationRecord, emitRealtimeNotification } from "./notification.service";
+import { enqueueProviderApplicationEmail } from "./providerApplicationEmail.service";
 import type { AutomatedReviewContext } from "../ai/admin/admin-ai.review-context";
 
 const notifyInitialApplicationSubmitted = async (
@@ -843,6 +844,8 @@ export const reviewApplication = async (
 
       const isServiceAddition = application.applicationType === "service_addition";
       const approved = payload.status === "approved";
+      const actionUrl = approved ? "/provider/profile#application-history"
+        : isServiceAddition ? "/provider/profile" : `/register-provider?applicationId=${applicationId}`;
       reviewNotification = await createNotificationRecord({
         userId: application.userId,
         type: "SYSTEM",
@@ -856,10 +859,10 @@ export const reviewApplication = async (
           providerApplicationId: application._id,
           applicationType: application.applicationType || "initial",
           status: payload.status,
-          actionUrl: approved ? "/provider/profile#application-history"
-            : isServiceAddition ? "/provider/profile" : `/register-provider?applicationId=${applicationId}`,
+          actionUrl,
         },
       }, { session, deferRealtime: true });
+      await enqueueProviderApplicationEmail(application, payload, actionUrl, session);
 
       if (payload.status === "rejected") {
         application.rejectionReason = payload.rejectionReason || null;

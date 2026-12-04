@@ -187,6 +187,25 @@ const throwIfVisionError = (responses: any[]) => {
   }
 };
 
+export async function extractPdfPageText(buffer: Buffer, pages: number[]) {
+  const client = await getVisionClient();
+  const [result] = await client.batchAnnotateFiles({
+    requests: [{
+      inputConfig: { content: buffer, mimeType: "application/pdf" },
+      features: [{ type: "DOCUMENT_TEXT_DETECTION" }],
+      pages,
+    }],
+  }, { timeout: 45_000 });
+  const file = result.responses?.[0];
+  if (!file || file.error || file.responses?.length !== pages.length) {
+    throw new Error("OCR chưa trả đủ các trang PDF yêu cầu.");
+  }
+  throwIfVisionError(file.responses);
+  const textByPage = new Map(file.responses.map((response, index) =>
+    [response.context?.pageNumber || pages[index], getText([response])] as const));
+  return pages.map((page) => textByPage.get(page) ?? "");
+}
+
 export const extractText = async (
   buffer: Buffer,
   mimeType: string,
