@@ -7,6 +7,7 @@ import {
   Banknote,
   Bell,
   CalendarCheck,
+  ClipboardList,
   Gavel,
   Grid2X2,
   Landmark,
@@ -73,6 +74,7 @@ export const adminNavItems: DashboardNavItem[] = [
     label: "Hồ sơ xét duyệt",
     path: "/admin/provider-applications",
   },
+  { icon: ClipboardList, label: "Đơn hàng", path: "/admin/orders" },
   { icon: Star, label: "Đánh giá", path: "/admin/feedbacks" },
   { icon: Grid2X2, label: "Danh mục và dịch vụ", path: "/admin/categories" },
    {

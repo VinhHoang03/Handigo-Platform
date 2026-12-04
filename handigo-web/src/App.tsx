@@ -22,6 +22,9 @@ const ChatbotGate = lazy(() =>
     ({ ChatbotGate }) => ({ default: ChatbotGate }),
   ),
 );
+const CallLayer = lazy(() =>
+  import("./features/call/CallLayer").then(({ CallLayer }) => ({ default: CallLayer })),
+);
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 const WalletDepositResultPage = lazy(
@@ -97,6 +100,9 @@ function App() {
           <ProviderAssignmentModalGate />
           <Suspense fallback={null}>
             <ChatbotGate />
+          </Suspense>
+          <Suspense fallback={null}>
+            <CallLayer />
           </Suspense>
         </Router>
       </SystemAlertProvider>

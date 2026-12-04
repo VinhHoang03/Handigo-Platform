@@ -8,6 +8,7 @@ import {
   addReportEvidenceSchema,
   reportIdSchema,
   reportListQuerySchema,
+  respondComplaintSchema,
 } from "../validations/report.validator";
 
 const router = Router();
@@ -24,6 +25,19 @@ router.get(
   "/me",
   validate(reportListQuerySchema, "query"),
   reportController.getMyReports,
+);
+router.get(
+  "/against-me",
+  roleMiddleware("CUSTOMER", "PROVIDER"),
+  validate(reportListQuerySchema, "query"),
+  reportController.getComplaintsAgainstMe,
+);
+router.post(
+  "/:id/response",
+  roleMiddleware("CUSTOMER", "PROVIDER"),
+  validate(reportIdSchema, "params"),
+  validate(respondComplaintSchema),
+  reportController.respondToComplaint,
 );
 router.get("/:id", validate(reportIdSchema, "params"), reportController.getReportForUser);
 

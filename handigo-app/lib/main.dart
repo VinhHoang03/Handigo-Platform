@@ -5,6 +5,7 @@ import 'app/routing/app_router.dart';
 import 'app/theme/app_theme.dart';
 import 'core/network/realtime_connection.dart';
 import 'features/booking/presentation/booking_provider.dart';
+import 'features/call/presentation/call_gate.dart';
 import 'features/provider/presentation/provider_assignment_gate.dart';
 import 'features/provider/presentation/provider_location_gate.dart';
 
@@ -42,9 +43,11 @@ class HandigoApp extends ConsumerWidget {
                   viewPadding: media.viewPadding.copyWith(bottom: 0),
                 )
               : media,
-          child: ProviderLocationGate(
-            child: ProviderAssignmentGate(
-              child: child ?? const SizedBox.shrink(),
+          child: CallGate(
+            child: ProviderLocationGate(
+              child: ProviderAssignmentGate(
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );

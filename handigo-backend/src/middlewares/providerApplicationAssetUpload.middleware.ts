@@ -86,13 +86,6 @@ export const uploadProviderApplicationAsset = (
   res: Response,
   next: NextFunction,
 ) => {
-  if (!isCloudinaryConfigured) {
-    return res.status(503).json({
-      success: false,
-      message: "Dịch vụ lưu trữ ảnh chưa được cấu hình đầy đủ.",
-    });
-  }
-
   upload(req, res, async (error) => {
     if (error) {
       return res.status(400).json({ success: false, message: error.message });
@@ -122,6 +115,15 @@ export const uploadProviderApplicationAsset = (
       });
     }
 
+    // Giấy tờ tùy thân chỉ dùng để OCR, không lưu lên dịch vụ lưu trữ.
+    const storesFile = purpose !== "identity";
+    if (storesFile && !isCloudinaryConfigured) {
+      return res.status(503).json({
+        success: false,
+        message: "Dịch vụ lưu trữ ảnh chưa được cấu hình đầy đủ.",
+      });
+    }
+
     const requestedKind = String(req.body?.documentKind || "");
     try {
       const kind = ocrKinds.has(requestedKind as OcrDocumentKind)
@@ -138,15 +140,16 @@ export const uploadProviderApplicationAsset = (
         });
       }
 
-      const userId = req.user!.id;
-      res.locals.imageUrl = await withTimeout(
-        uploadBuffer(
-          req.file.buffer,
-          `handigo/provider-applications/${userId}/${folder}`,
-        ),
-        UPLOAD_TIMEOUT_MS,
-        "Tải tệp lên dịch vụ lưu trữ quá thời gian cho phép",
-      );
+      if (storesFile) {
+        res.locals.imageUrl = await withTimeout(
+          uploadBuffer(
+            req.file.buffer,
+            `handigo/provider-applications/${req.user!.id}/${folder}`,
+          ),
+          UPLOAD_TIMEOUT_MS,
+          "Tải tệp lên dịch vụ lưu trữ quá thời gian cho phép",
+        );
+      }
 
       const supportsOcr = req.file.mimetype.startsWith("image/") || req.file.mimetype === "application/pdf";
 

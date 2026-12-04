@@ -25,11 +25,6 @@ export const initialProviderApplicationForm: ProviderApplicationPayload = {
   certificates: [],
 };
 
-export const hasRequiredIdentityImage = (form: ProviderApplicationPayload) =>
-  form.identityDocument.type === "cccd"
-    ? Boolean(form.identityDocument.frontImageUrl)
-    : Boolean(form.identityDocument.passportImageUrl);
-
 const serviceId = (service: string | Service) =>
   typeof service === "string" ? service : service._id;
 

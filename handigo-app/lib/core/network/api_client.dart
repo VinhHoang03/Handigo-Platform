@@ -6,7 +6,8 @@ import 'package:image_picker/image_picker.dart';
 import 'api_exception.dart';
 
 typedef ProviderAssetUploadResult = ({
-  String url,
+  // Không có với giấy tờ tùy thân vì tệp không được lưu.
+  String? url,
   Map<String, dynamic>? ocrSuggestion,
 });
 
@@ -248,11 +249,18 @@ class ApiClient {
     XFile file, {
     required String purpose,
     required String documentKind,
-  }) async => (await uploadProviderApplicationAssetResult(
-    file,
-    purpose: purpose,
-    documentKind: documentKind,
-  )).url;
+  }) async {
+    final result = await uploadProviderApplicationAssetResult(
+      file,
+      purpose: purpose,
+      documentKind: documentKind,
+    );
+    final url = result.url;
+    if (url == null) {
+      throw const ApiException('Phản hồi tải giấy tờ không hợp lệ.');
+    }
+    return url;
+  }
 
   Future<ProviderAssetUploadResult> uploadProviderApplicationAssetResult(
     XFile file, {
@@ -274,12 +282,12 @@ class ApiClient {
         onSendProgress: onSendProgress,
       );
       final data = response.data?['data'];
-      if (data is! Map || data['url'] is! String) {
+      if (data is! Map || (purpose != 'identity' && data['url'] is! String)) {
         throw const ApiException('Phản hồi tải giấy tờ không hợp lệ.');
       }
       final suggestion = data['ocrSuggestion'];
       return (
-        url: data['url'] as String,
+        url: data['url'] as String?,
         ocrSuggestion: suggestion is Map
             ? Map<String, dynamic>.from(suggestion)
             : null,

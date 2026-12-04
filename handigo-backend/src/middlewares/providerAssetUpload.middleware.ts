@@ -125,8 +125,11 @@ export const uploadProviderAssetImage = (
         });
       }
 
-      const folder = `handigo/${folderPrefix}/${provider._id.toString()}`;
-      res.locals.imageUrl = await uploadBuffer(req.file.buffer, folder);
+      // Giấy tờ tùy thân chỉ dùng để OCR, không lưu lên dịch vụ lưu trữ.
+      if (purpose !== "identity") {
+        const folder = `handigo/${folderPrefix}/${provider._id.toString()}`;
+        res.locals.imageUrl = await uploadBuffer(req.file.buffer, folder);
+      }
 
       const supportsOcr =
         req.file.mimetype.startsWith("image/") ||

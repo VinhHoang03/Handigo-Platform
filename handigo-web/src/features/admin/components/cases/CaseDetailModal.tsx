@@ -96,6 +96,16 @@ export function CaseDetailModal({
             {selected.kind === "report" && selected.item.noShowDetails && <NoShowReviewDetails details={selected.item.noShowDetails} report={selected.item} />}
             {selected.kind !== "violation" && !(selected.kind === "report" && selected.item.noShowDetails?.evidence.length) && <section><h3 className="mb-3 font-bold">Bằng chứng</h3><EvidenceLinks urls={detailEvidence} files={selected.item.evidenceFiles} /></section>}
             {selected.kind === "report" && selected.item.evidenceFiles.some(file => file.note) && <section className="space-y-2 text-sm"><h3 className="font-bold">Ghi chú bằng chứng</h3>{selected.item.evidenceFiles.filter(file => file.note).map((file, index) => <p key={`${file.url}-${index}`}><b>{file.uploadedBy?.fullName || file.fileName || "Bằng chứng"}:</b> {file.note}</p>)}</section>}
+            {selected.kind === "report" && selected.item.reportType === "service_quality" && (
+              <section className="space-y-2 rounded-xl border border-outline-variant p-4 text-sm">
+                <h3 className="font-bold">Phản hồi của bên bị khiếu nại</h3>
+                {selected.item.targetResponse ? <>
+                  <p className="whitespace-pre-wrap">{selected.item.targetResponse.note}</p>
+                  {selected.item.targetResponse.images.length > 0 && <EvidenceLinks urls={selected.item.targetResponse.images} />}
+                  <p className="text-xs text-on-surface-variant">{caseDateTime.format(new Date(selected.item.targetResponse.respondedAt))}</p>
+                </> : <p className="text-on-surface-variant">Chưa phản hồi. Hạn: {caseDateTime.format(new Date(new Date(selected.item.createdAt).getTime() + 48 * 60 * 60 * 1000))}</p>}
+              </section>
+            )}
             {selected.kind === "report" && selected.item.requestedEvidenceNote && (
               <section className="rounded-xl bg-warning-container p-4 text-sm text-on-warning-container">
                 <b>Nội dung yêu cầu bổ sung:</b>

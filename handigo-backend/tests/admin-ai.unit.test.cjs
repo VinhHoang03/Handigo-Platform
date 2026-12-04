@@ -188,7 +188,7 @@ test('Ký tự biên, thiếu mô tả, kinh nghiệm và hạn giấy tờ', ()
   for (const [description, expected] of [['123456789', 'fail'], ['1234567890', 'pass'], [undefined, 'fail']]) assert.equal(evaluateCriteria(policy, { _id: 'a', description })[0].status, expected);
   const rules = policySchema.parse({ criteria: ['identity_expiry', 'certificate_expiry', 'verified_identity', 'identity_images', 'certificate_presence', 'experience_years'].map(kind => ({ code: kind, kind, description: 'Kiểm tra giấy tờ và kinh nghiệm', required: true, value: 2 })) });
   const checks = evaluateCriteria(rules, { _id: 'a', identityDocument: { expiresAt: '2020-01-01', verificationStatus: 'verified', provider: 'didit' }, certificates: [{ expiresAt: 'không phải ngày' }], experienceYears: 1 }, new Date('2026-10-31'));
-  assert.deepEqual(checks.map(item => item.status), ['fail', 'unknown', 'unknown', 'fail', 'fail', 'fail']);
+  assert.deepEqual(checks.map(item => item.status), ['fail', 'unknown', 'unknown', 'unknown', 'fail', 'fail']);
   assert.equal(evaluateCriteria(rules, { _id: 'a' })[0].status, 'unknown');
 });
 test('Hạn giấy tờ hợp lệ và đủ ảnh hộ chiếu/chứng chỉ', () => {

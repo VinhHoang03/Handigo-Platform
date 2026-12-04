@@ -200,9 +200,9 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
     assert.equal(await Provider.countDocuments(), 1); assert.equal((await Provider.findOne()).serviceIds.length, 1); assert.equal((await User.findById(f.customer._id)).role, 'PROVIDER');
   });
   await clean();
-  await t.test('Đăng ký ban đầu thật sự thiếu giấy tờ vẫn chỉ tự từ chối khi Admin đã bật lựa chọn', async st => {
+  await t.test('Đăng ký ban đầu thật sự thiếu mô tả vẫn chỉ tự từ chối khi Admin đã bật lựa chọn', async st => {
     const f = await fixture();
-    await ProviderApplication.updateOne({ _id: f.application._id }, { $unset: { 'identityDocument.backImageUrl': '' } });
+    await ProviderApplication.updateOne({ _id: f.application._id }, { $set: { description: '   ' } });
     await configure('provider_application', f.admin._id, { ...service.defaults('provider_application'), autoRejectIncompleteApplications: true });
     st.mock.method(provider, 'generateAdminAI', async () => { throw Error('Không cần gọi AI khi thiếu trường bắt buộc'); });
     const job = await service.enqueueAssessment(input(f), String(f.admin._id)); await service.processNextAssessment();

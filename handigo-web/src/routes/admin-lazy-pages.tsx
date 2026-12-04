@@ -52,6 +52,9 @@ export const AdminServiceSuggestionsPage = lazy(
 export const AdminFeedbackPage = lazy(
   () => import("@/features/feedback/pages/AdminFeedbackPage"),
 );
+export const AdminOrdersPage = lazy(
+  () => import("@/features/admin/pages/AdminOrdersPage"),
+);
 export const NotificationsPage = lazy(
   () => import("@/features/notification/pages/NotificationsPage"),
 );

@@ -181,9 +181,9 @@ test('Hướng dẫn chỉ rõ thông tin thiếu và chứng chỉ chưa đầy
     description: '', experienceYears: 2, serviceIds: [], 
     identityDocument: { type: 'cccd', documentNumber: '', fullName: '' }, certificates: [],
   };
-  assert.equal(getProviderApplicationSubmissionErrors(form).length, 5);
+  assert.equal(getProviderApplicationSubmissionErrors(form).length, 4);
   Object.assign(form, { description: 'Có kinh nghiệm', serviceIds: ['dich-vu'] });
-  Object.assign(form.identityDocument, { documentNumber: '123', fullName: 'Nguyễn An', frontImageUrl: 'anh' });
+  Object.assign(form.identityDocument, { documentNumber: '123', fullName: 'Nguyễn An' });
   assert.equal(getProviderApplicationSubmissionErrors(form).length, 0);
   form.certificates.push({ title: 'Chứng chỉ', imageUrls: [] });
   assert.match(getProviderApplicationSubmissionErrors(form)[0], /Tải tệp chứng chỉ 1/);

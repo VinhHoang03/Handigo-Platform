@@ -169,6 +169,8 @@ test('Luồng vi phạm và email với transaction MongoDB thật', { timeout: 
       f.payload.sourceType = 'COMPLAINT';
       await assert.rejects(createViolation(String(f.admin._id), f.payload), error => error.statusCode === 404);
       await Report.updateOne({ _id: f.report._id }, { reportType: 'service_quality' }, { runValidators: true });
+      await assert.rejects(createViolation(String(f.admin._id), f.payload), error => error.statusCode === 409);
+      await Report.updateOne({ _id: f.report._id }, { targetResponse: { note: 'Đã giải trình sự việc', images: [], respondedAt: new Date() } }, { runValidators: true });
       const result = await createViolation(String(f.admin._id), f.payload);
       assert.equal(result.sourceType, 'REPORT');
       assert.equal(await ViolationEmail.countDocuments({ violationId: result._id }), 1);

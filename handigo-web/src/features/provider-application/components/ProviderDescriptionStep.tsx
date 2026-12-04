@@ -72,10 +72,6 @@ export function ProviderDescriptionStep({
     }));
   };
 
-  const hasIdentityImage =
-    identity.type === "cccd"
-      ? Boolean(identity.frontImageUrl)
-      : Boolean(identity.passportImageUrl);
   const filledCertificates = form.certificates.filter(
     (certificate) => certificate.title.trim() || certificate.imageUrls.length,
   );
@@ -87,7 +83,7 @@ export function ProviderDescriptionStep({
           Giới thiệu và hồ sơ xác thực
         </h2>
         <p className="mt-1 text-on-surface-variant">
-          Tải giấy tờ để hệ thống tự điền thông tin, sau đó kiểm tra trước khi
+          Quét giấy tờ để hệ thống tự điền thông tin, sau đó kiểm tra trước khi
           gửi.
         </p>
       </div>
@@ -142,7 +138,7 @@ export function ProviderDescriptionStep({
         </p>
         <p>
           <b>Giấy tờ:</b>{" "}
-          {hasIdentityImage ? "Đã tải ảnh để admin duyệt" : "Chưa tải ảnh"}
+          {identity.documentNumber.trim() || "Chưa nhập số giấy tờ"}
         </p>
         <p>
           <b>Chứng chỉ:</b> {filledCertificates.length} mục

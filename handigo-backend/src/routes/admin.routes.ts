@@ -11,6 +11,7 @@ import { roleMiddleware } from "../middlewares/role.middleware";
 import { validate } from "../middlewares/validate.middleware";
 import {
   adminEntityIdParamSchema,
+  adminOrderListQuerySchema,
   adminUserListQuerySchema,
   providerApplicationIdParamSchema,
   providerApplicationListQuerySchema,
@@ -53,6 +54,8 @@ import { getModerationReport } from "../controllers/feedback.controller";
 const router = Router();
 
 router.use(authMiddleware, roleMiddleware("ADMIN"));
+router.get("/orders", validate(adminOrderListQuerySchema, "query"), adminController.getOrders);
+router.get("/orders/facets", validate(adminOrderListQuerySchema, "query"), adminController.getOrderFacets);
 router.get("/orders/:id", validate(adminEntityIdParamSchema, "params"), adminController.getOrderDetail);
 
 router.get("/services", serviceController.listServices);
@@ -223,6 +226,7 @@ router.patch(
   adminController.reviewProviderApplication,
 );
 
+router.get("/reports/:id/penalty-context", validate(reportIdSchema, "params"), reportController.getPenaltyContext);
 router.patch("/reports/:id/request-evidence", validate(reportIdSchema, "params"), validate(requestReportEvidenceSchema), reportController.requestReportEvidence);
 
 export default router;

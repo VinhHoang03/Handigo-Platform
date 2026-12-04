@@ -46,24 +46,28 @@ const order = { _id: 'order1', orderCode: 'DH01', customerId: { fullName: 'Khác
 
 test('Modal gộp đánh giá và phản hồi cạnh tiến độ, chỉ có sao, thời gian, nội dung và ảnh đánh giá/phản hồi', () => {
   const html = renderDetail({ feedback, order, quotation: null });
-  for (const value of ['DH01', 'Khách A', 'Thợ A', '0900000000', '0900000001', 'Đã thanh toán', 'Theo dõi tiến độ', 'Đã tạo đơn hàng', 'Thợ A đã nhận đơn', 'Đang thực hiện', 'Hoàn thành', 'Đánh giá và phản hồi', '2/5', '27/10/2026', '28/10/2026', 'Cần cải thiện', 'Thợ đã tiếp nhận', 'danh-gia.jpg', 'phan-hoi.jpg']) {
+  for (const value of ['DH01', 'Khách A', 'Thợ A', '0900000000', '0900000001', 'Đã thanh toán', 'Theo dõi tiến độ', 'Đã tạo đơn hàng', 'Thợ A đã nhận đơn', 'Đang thực hiện', 'Hoàn thành', 'Khách đánh giá đơn này', '2/5', '27/10/2026', '28/10/2026', 'Cần cải thiện', 'Thợ đã tiếp nhận', 'danh-gia.jpg', 'phan-hoi.jpg']) {
     assert.ok(html.includes(value), `Thiếu thông tin: ${value}`);
   }
-  assert.equal((html.match(/Đánh giá và phản hồi/g) || []).length, 1);
+  assert.equal((html.match(/Khách đánh giá đơn này/g) || []).length, 1);
   for (const value of ['Xác nhận hoàn thành', 'Thợ xác nhận', 'Khách hàng xác nhận', 'hoan-thanh.jpg', 'Bằng chứng hoàn thành', 'Thời gian đánh giá']) assert.ok(!html.includes(value));
 });
 
-test('Thông tin và mô tả đơn nằm ở tóm tắt, phần khách chỉ giữ thông tin liên hệ', () => {
-  const html = renderDetail({ feedback, order: { ...order, scheduledAt: '2026-11-01T01:10:00Z', problemDescription: 'Máy lạnh cần vệ sinh', customerAttachments: ['https://example.com/mo-ta.jpg'] }, quotation: null });
-  const header = html.match(/<header\b[^>]*>(.*?)<\/header>/s)?.[1];
-  const customer = html.match(/<section class="order-1\b[^>]*>(.*?)<\/section>/s)?.[1];
-  const provider = html.match(/<section class="order-2\b[^>]*>(.*?)<\/section>/s)?.[1];
-  assert(header && customer && provider);
-  for (const value of ['DH01', 'Vệ sinh nhà', 'Thời gian đặt lịch', '01/11/2026', 'Mô tả yêu cầu', 'Máy lạnh cần vệ sinh', 'mo-ta.jpg', 'lucide-clock']) assert.ok(header.includes(value));
-  for (const value of ['DH01', 'Vệ sinh nhà', 'Thời gian đặt lịch', 'Mã đơn hàng', 'Loại dịch vụ', 'Máy lạnh cần vệ sinh', 'mo-ta.jpg']) assert.ok(!customer.includes(value));
+test('Thông tin và mô tả đơn nằm ở thẻ đơn hàng, thẻ khách chỉ giữ thông tin liên hệ, thẻ thợ có điểm trung bình', () => {
+  const html = renderDetail({ feedback, order: { ...order, scheduledAt: '2026-11-01T01:10:00Z', problemDescription: 'Máy lạnh cần vệ sinh', customerAttachments: ['https://example.com/mo-ta.jpg'],
+    providerId: { averageRating: 4.8, totalFeedbacks: 12, userId: { fullName: 'Thợ A', phone: '0900000001' } } }, quotation: null });
+  const header = html.match(/<header[^>]*>(.*?)<\/header>/s)?.[1];
+  const info = html.match(/<section class="min-w-0 rounded-3xl[^>]*>(.*?)<\/section>/s)?.[1];
+  const [customer, provider] = [...html.matchAll(/<section class="min-w-0 p-4 sm:p-6">(.*?)<\/section>/gs)].map(match => match[1]);
+  assert(header && info && customer && provider);
+  for (const value of ['DH01', 'Vệ sinh nhà', 'Lịch thực hiện', '01/11/2026', 'lucide-clock']) assert.ok(header.includes(value));
+  for (const value of ['Yêu cầu của khách', 'Máy lạnh cần vệ sinh', 'mo-ta.jpg', 'Thanh toán đơn hàng']) assert.ok(info.includes(value) || html.includes(value));
+  for (const value of ['DH01', 'Vệ sinh nhà', 'Lịch thực hiện', 'Mã đơn hàng', 'Loại dịch vụ', 'Máy lạnh cần vệ sinh', 'mo-ta.jpg']) assert.ok(!customer.includes(value));
   for (const value of ['Khách A', '0900000000', 'Địa chỉ đơn hàng']) assert.ok(customer.includes(value));
   assert.ok(provider.includes('0900000001'));
   assert.ok(provider.includes('lucide-phone'));
+  assert.ok(provider.includes('4,8'));
+  assert.ok(provider.includes('12 đánh giá'));
 });
 
 test('Đơn hoặc liên kết không còn tồn tại vẫn hiển thị modal và đánh giá', () => {
@@ -82,7 +86,7 @@ test('Chi tiết đơn chưa có đánh giá vẫn có ô rỗng rõ ràng và k
   const html = renderDetail({ feedback: null, order: { ...order, status: 'in_progress', statusHistory: [], confirmation: null }, quotation: null }, { byOrder: true });
   assert.ok(html.includes('Chi tiết đơn hàng'));
   assert.ok(html.includes('Đang thực hiện'));
-  assert.ok(html.includes('Đánh giá và phản hồi'));
+  assert.ok(html.includes('Khách đánh giá đơn này'));
   assert.ok(html.includes('Đơn hàng chưa có đánh giá.'));
   assert.ok(!html.includes('Xác nhận hoàn thành'));
 });

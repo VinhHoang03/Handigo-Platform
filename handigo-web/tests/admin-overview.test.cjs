@@ -78,9 +78,24 @@ test('Tổng quan bỏ đơn cần chú ý và cảnh báo chất lượng, gi�
   assert.ok(!html.includes('Đơn cần chú ý'));
   assert.ok(!html.includes('Cảnh báo chất lượng'));
   assert.ok(!html.includes('So sánh với kỳ trước'));
-  assert.ok(html.indexOf('Hỗ trợ chưa phản hồi') < html.indexOf('Hồ sơ chờ xét duyệt'));
+  // Thứ tự hàng đợi cố định theo mức ưu tiên, không đổi theo số lượng.
+  const order = ['Yêu cầu rút chờ duyệt', 'Báo cáo chất lượng chưa giải quyết', 'Hồ sơ chờ xét duyệt', 'Hỗ trợ chưa phản hồi', 'Đề xuất chờ duyệt'].map(label => html.indexOf(label));
+  assert.ok(order.every(index => index >= 0));
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  // Hàng đợi nằm trên chỉ số hệ thống và có tổng số việc.
+  assert.ok(html.indexOf('Cần xử lý') < html.indexOf('Chỉ số hệ thống'));
+  assert.match(html, /Cần xử lý<span> · (<!-- -->)?6(<!-- -->)? việc/);
   assert.ok(html.includes('bg-warning-container'));
+  assert.ok(!html.includes('Không còn việc tồn đọng'));
   for (const route of ['/admin/support', '/admin/withdrawals', '/admin/cases?reportType=service_quality']) assert.ok(html.includes(`href="${route}"`));
+});
+
+test('Hàng đợi báo rõ khi không còn việc tồn đọng', () => {
+  const empty = { ...data, pendingWork: { applications: 0, support: 0, complaints: 0, suggestions: 0, withdrawals: 0, withdrawalAmount: 0 } };
+  const { DashboardInsights } = loader(empty)('DashboardInsights');
+  const html = render(React.createElement(DashboardInsights));
+  assert.ok(html.includes('Không còn việc tồn đọng'));
+  assert.ok(!html.includes('Cần xử lý</span>'));
 });
 
 test('Thẻ phí nền tảng dẫn đến báo cáo doanh thu ngay trong Tổng quan', () => {
@@ -100,7 +115,7 @@ test('Thẻ phí nền tảng dẫn đến báo cáo doanh thu ngay trong Tổng
   const revenueCard = html.match(/<a[^>]*href="#admin-revenue"[^>]*>[\s\S]*?<\/a>/)[0];
   assert.ok(revenueCard.includes('Tháng trước:'));
   assert.ok(revenueCard.includes('479.000'));
-  assert.match(revenueCard, /Tăng 106,5% \(510\.200[^)]*\) so với tháng trước/);
+  assert.match(revenueCard, /▲ 106,5% so với tháng trước/);
   assert.equal((revenueCard.match(/lucide-arrow-up-right/g) || []).length, 1);
 });
 

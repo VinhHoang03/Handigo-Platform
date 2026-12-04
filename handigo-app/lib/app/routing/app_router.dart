@@ -14,6 +14,7 @@ import '../../features/notifications/presentation/notification_screens.dart';
 import '../../features/chat/presentation/chat_screens.dart';
 import '../../features/account/presentation/account_screens.dart';
 import '../../features/account/presentation/customer_withdrawals.dart';
+import '../../features/account/presentation/provider_complaints_screen.dart';
 import '../../features/provider_onboarding/presentation/provider_onboarding_screens.dart';
 import '../../features/provider/presentation/provider_screens.dart';
 import '../../features/provider/presentation/provider_order_detail_screen.dart';
@@ -374,6 +375,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/provider/support',
                 builder: (_, __) => const SupportScreen(),
+              ),
+              GoRoute(
+                path: '/provider/complaints',
+                builder: (_, __) => const ProviderComplaintsScreen(),
               ),
               GoRoute(
                 path: '/provider/reports',
