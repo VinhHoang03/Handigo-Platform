@@ -66,6 +66,7 @@ export function ApplicationDetail({
           application.certificates.map((certificate, index) => (
             <CertificateDetail
               key={certificate._id || certificate.id || index}
+              applicationId={application._id}
               certificate={certificate}
             />
           ))

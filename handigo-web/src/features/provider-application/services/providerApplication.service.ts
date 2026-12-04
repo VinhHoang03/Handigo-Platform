@@ -6,6 +6,7 @@ import type {
   ProviderApplicationDraftPayload,
 } from '../types/providerApplication.types';
 import { hasProviderApplicationDateErrors } from '../utils/providerApplicationValidation';
+import { getCertificatePracticeScopes } from '../components/providerDescriptionStepHelpers';
 
 const optional = (value?: string) => {
   const trimmed = value?.trim();
@@ -44,11 +45,26 @@ const cleanIdentity = (
   return clean;
 };
 
+const cleanPracticeScopes = (scopes: ProviderApplicationCertificate["practiceScopes"]) =>
+  scopes?.map(({ field, grade, validFrom, validUntil }) => ({
+    field: field.trim(),
+    grade: optional(grade),
+    validFrom: optional(validFrom),
+    validUntil: optional(validUntil),
+  })).filter(({ field, grade, validFrom, validUntil }) => field || grade || validFrom || validUntil);
+
 const hasCertificateDraftData = (certificate: ProviderApplicationCertificate) =>
   Boolean(
     certificate.title.trim() ||
       optional(certificate.certificateNumber) ||
+      optional(certificate.decisionNumber) ||
+      cleanPracticeScopes(certificate.practiceScopes)?.length ||
       optional(certificate.issuer) ||
+      optional(certificate.trainingInstitution) ||
+      optional(certificate.trainingMode) ||
+      optional(certificate.professionalQualification) ||
+      optional(certificate.practiceField) ||
+      optional(certificate.practiceGrade) ||
       optional(certificate.issuedAt) ||
       optional(certificate.expiresAt) ||
       certificate.imageUrls.length,
@@ -61,9 +77,14 @@ const cleanCertificates = (
     const clean: ProviderApplicationCertificate = {
       title: certificate.title.trim(),
       certificateNumber: optional(certificate.certificateNumber),
+      practiceScopes: cleanPracticeScopes(certificate.practiceScopes ??
+        getCertificatePracticeScopes(certificate).filter((scope) => scope.field.trim())),
+      trainingInstitution: optional(certificate.trainingInstitution),
+      trainingMode: optional(certificate.trainingMode),
+      professionalQualification: optional(certificate.professionalQualification),
+      practiceField: optional(certificate.practiceField),
+      practiceGrade: optional(certificate.practiceGrade),
       issuer: optional(certificate.issuer),
-      issuedAt: optional(certificate.issuedAt),
-      expiresAt: optional(certificate.expiresAt),
       imageUrls: certificate.imageUrls,
     };
 
@@ -110,6 +131,13 @@ const cleanDraft = (payload: ProviderApplicationDraftPayload): ProviderApplicati
       ...certificate,
       title: certificate.title.trim(),
       certificateNumber: optional(certificate.certificateNumber),
+      decisionNumber: optional(certificate.decisionNumber),
+      practiceScopes: cleanPracticeScopes(certificate.practiceScopes),
+      trainingInstitution: optional(certificate.trainingInstitution),
+      trainingMode: optional(certificate.trainingMode),
+      professionalQualification: optional(certificate.professionalQualification),
+      practiceField: optional(certificate.practiceField),
+      practiceGrade: optional(certificate.practiceGrade),
       issuer: optional(certificate.issuer),
       issuedAt: optional(certificate.issuedAt),
       expiresAt: optional(certificate.expiresAt),

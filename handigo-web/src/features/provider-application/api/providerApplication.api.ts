@@ -51,6 +51,25 @@ export const providerApplicationApi = {
     normalizeApplication(
       data<ProviderApplication>(await api.get(`/provider-applications/${id}`)),
     ),
+  identityNumber: async (id: string) =>
+    data<{ documentNumber: string | null }>(await api.get(`/provider-applications/${id}/identity-number`)).documentNumber,
+  certificateNumber: async (id: string, certificateId: string) =>
+    data<{ certificateNumber: string | null }>(await api.get(`/provider-applications/${id}/certificates/${certificateId}/number`)).certificateNumber,
+  withEditNumbers: async (application: ProviderApplication): Promise<ProviderApplication> => {
+    const numbers = data<{ documentNumber: string | null; certificates: { id: string; certificateNumber?: string }[] }>(
+      await api.get(`/provider-applications/${application._id}/edit-numbers`),
+    );
+    const byId = new Map(numbers.certificates.map((item) => [item.id, item.certificateNumber]));
+    return {
+      ...application,
+      identityDocument: application.identityDocument && {
+        ...application.identityDocument, documentNumber: numbers.documentNumber || "",
+      },
+      certificates: application.certificates.map((certificate) => ({
+        ...certificate, certificateNumber: byId.get(certificate._id || certificate.id || ""),
+      })),
+    };
+  },
   resubmit: async (id: string, payload: ProviderApplicationPayload) =>
     normalizeApplication(
       data<ProviderApplication>(

@@ -3,6 +3,7 @@ import {
   createCertificate,
   deleteCertificate,
   getMyProfile,
+  getMyIdentityNumber,
   getFeaturedProviders,
   getNearbyProviders,
   getPublicProviderProfile,
@@ -27,6 +28,7 @@ router.get("/me/rewards", getMyProviderRewardWeek);
 router.get("/me/rewards/history", getMyProviderRewardHistory);
 router.patch("/me", updateMyProfile);
 router.post("/me/identity", submitIdentity);
+router.get("/me/identity-number", getMyIdentityNumber);
 router.post("/me/certificates", createCertificate);
 router.patch("/me/certificates/:certificateId", updateCertificate);
 router.delete("/me/certificates/:certificateId", deleteCertificate);

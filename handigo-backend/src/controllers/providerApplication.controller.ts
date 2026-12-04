@@ -1,9 +1,42 @@
 import { Request, Response } from "express";
-import { requireAuthenticatedUser } from "../middlewares/authContext";
+import { requireAuthenticatedUser, requireRequestUser } from "../middlewares/authContext";
 import * as providerApplicationService from "../services/providerApplication.service";
 import { sendControllerError } from "../utils/controllerError";
 
 const getUserId = (req: Request) => requireAuthenticatedUser(req).id;
+
+export const getIdentityNumber = async (req: Request, res: Response) => {
+  try {
+    const data = await providerApplicationService.getApplicationIdentityNumber(
+      String(req.params.id), requireRequestUser(req),
+    );
+    return res.set("Cache-Control", "no-store").json({ success: true, data });
+  } catch (error: unknown) {
+    return sendControllerError(res, error);
+  }
+};
+
+export const getCertificateNumber = async (req: Request, res: Response) => {
+  try {
+    const data = await providerApplicationService.getApplicationCertificateNumber(
+      String(req.params.id), String(req.params.certificateId), requireRequestUser(req),
+    );
+    return res.set("Cache-Control", "no-store").json({ success: true, data });
+  } catch (error: unknown) {
+    return sendControllerError(res, error);
+  }
+};
+
+export const getMyEditNumbers = async (req: Request, res: Response) => {
+  try {
+    const data = await providerApplicationService.getMyApplicationEditNumbers(
+      String(req.params.id), getUserId(req),
+    );
+    return res.set("Cache-Control", "no-store").json({ success: true, data });
+  } catch (error: unknown) {
+    return sendControllerError(res, error);
+  }
+};
 
 export const createApplication = async (req: Request, res: Response) => {
   try {

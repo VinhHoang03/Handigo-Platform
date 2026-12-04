@@ -9,6 +9,10 @@ import { Service } from "../models/service.model";
 import { createNotificationRecord, emitRealtimeNotification } from "./notification.service";
 import { enqueueProviderApplicationEmail } from "./providerApplicationEmail.service";
 import type { AutomatedReviewContext } from "../ai/admin/admin-ai.review-context";
+import { identityNumberLast3, identityNumberProjection, includeIdentityNumber, protectIdentityNumber, readIdentityNumber } from "../utils/identityDocumentNumber";
+import { createLogger } from "../utils/logger";
+
+const identityAccessLogger = createLogger("ProviderApplicationIdentity");
 
 const notifyInitialApplicationSubmitted = async (
   userId: string,
@@ -47,6 +51,13 @@ type IdentityDocumentPayload = {
 type CertificatePayload = {
   title: string;
   certificateNumber?: string;
+  decisionNumber?: string;
+  practiceScopes?: IProviderCertificate["practiceScopes"];
+  trainingInstitution?: string;
+  trainingMode?: string;
+  professionalQualification?: string;
+  practiceField?: string;
+  practiceGrade?: string;
   issuer?: string;
   issuedAt?: string;
   expiresAt?: string;
@@ -158,17 +169,11 @@ const toDate = (value?: string | Date) => {
   return Number.isNaN(date.getTime()) ? undefined : date;
 };
 
-const toDocumentLast4 = (documentNumber?: string) => {
-  const digits = String(documentNumber || "").replace(/\D/g, "");
-  return digits.length >= 4 ? digits.slice(-4) : undefined;
-};
-
 const buildPendingIdentityDocument = (
   payload: IdentityDocumentPayload,
 ): IIdentityDocument => ({
   type: payload.type,
-  documentNumber: payload.documentNumber,
-  numberLast4: toDocumentLast4(payload.documentNumber),
+  ...protectIdentityNumber(payload.documentNumber),
   fullName: payload.fullName,
   issuedPlace: payload.issuedPlace,
   issuedAt: toDate(payload.issuedAt),
@@ -197,6 +202,13 @@ const buildPendingCertificates = (
   certificates.map((certificate) => ({
     title: certificate.title,
     certificateNumber: certificate.certificateNumber,
+    decisionNumber: certificate.decisionNumber,
+    practiceScopes: certificate.practiceScopes,
+    trainingInstitution: certificate.trainingInstitution,
+    trainingMode: certificate.trainingMode,
+    professionalQualification: certificate.professionalQualification,
+    practiceField: certificate.practiceField,
+    practiceGrade: certificate.practiceGrade,
     issuer: certificate.issuer,
     issuedAt: toDate(certificate.issuedAt),
     expiresAt: toDate(certificate.expiresAt),
@@ -215,8 +227,7 @@ const buildDraftIdentityDocument = (
 
   return {
     type: payload.type || "cccd",
-    documentNumber: payload.documentNumber,
-    numberLast4: toDocumentLast4(payload.documentNumber),
+    ...protectIdentityNumber(payload.documentNumber),
     fullName: payload.fullName,
     issuedPlace: payload.issuedPlace,
     issuedAt: toDate(payload.issuedAt),
@@ -245,7 +256,14 @@ const buildDraftCertificates = (
       Boolean(
         certificate.title ||
           certificate.certificateNumber ||
+          certificate.decisionNumber ||
+          certificate.practiceScopes?.length ||
           certificate.issuer ||
+          certificate.trainingInstitution ||
+          certificate.trainingMode ||
+          certificate.professionalQualification ||
+          certificate.practiceField ||
+          certificate.practiceGrade ||
           certificate.issuedAt ||
           certificate.expiresAt ||
           certificate.imageUrls?.length,
@@ -254,6 +272,13 @@ const buildDraftCertificates = (
     .map((certificate) => ({
       title: certificate.title || "",
       certificateNumber: certificate.certificateNumber,
+      decisionNumber: certificate.decisionNumber,
+      practiceScopes: certificate.practiceScopes,
+      trainingInstitution: certificate.trainingInstitution,
+      trainingMode: certificate.trainingMode,
+      professionalQualification: certificate.professionalQualification,
+      practiceField: certificate.practiceField,
+      practiceGrade: certificate.practiceGrade,
       issuer: certificate.issuer,
       issuedAt: toDate(certificate.issuedAt),
       expiresAt: toDate(certificate.expiresAt),
@@ -273,8 +298,9 @@ const approveIdentityDocument = (
 
   return {
     type: identity.type,
-    documentNumber: identity.documentNumber,
-    numberLast4: identity.numberLast4,
+    ...(identity.encryptedDocumentNumber
+      ? { encryptedDocumentNumber: identity.encryptedDocumentNumber, numberLast3: identityNumberLast3(identity) }
+      : { numberLast3: identityNumberLast3(identity), ...protectIdentityNumber(identity.documentNumber) }),
     fullName: identity.fullName,
     issuedPlace: identity.issuedPlace,
     issuedAt: identity.issuedAt,
@@ -291,7 +317,6 @@ const approveIdentityDocument = (
     verificationStatus: "verified",
     provider: "manual",
     providerReferenceId: identity.providerReferenceId,
-    ocrResult: identity.ocrResult,
     consentAcceptedAt: identity.consentAcceptedAt,
     submittedAt: identity.submittedAt,
     verifiedAt: new Date(),
@@ -308,6 +333,13 @@ const approveCertificates = (
   certificates.map((certificate) => ({
     title: certificate.title,
     certificateNumber: certificate.certificateNumber,
+    decisionNumber: certificate.decisionNumber,
+    practiceScopes: certificate.practiceScopes,
+    trainingInstitution: certificate.trainingInstitution,
+    trainingMode: certificate.trainingMode,
+    professionalQualification: certificate.professionalQualification,
+    practiceField: certificate.practiceField,
+    practiceGrade: certificate.practiceGrade,
     issuer: certificate.issuer,
     issuedAt: certificate.issuedAt,
     expiresAt: certificate.expiresAt,
@@ -607,6 +639,67 @@ export const getMyApplicationById = async (
   return application;
 };
 
+export const getApplicationIdentityNumber = async (
+  applicationId: string,
+  actor: { id: string; role: string },
+) => {
+  assertObjectId(applicationId, "hồ sơ đăng ký");
+  const application = await ProviderApplication.findOne({
+    _id: applicationId,
+    isDeleted: false,
+    ...(actor.role === "ADMIN" ? {} : { userId: actor.id }),
+  }).select(identityNumberProjection);
+
+  if (!application) throw new AppError("Không tìm thấy hồ sơ đăng ký nhà cung cấp", 404);
+  const documentNumber = readIdentityNumber(application.identityDocument);
+  if (documentNumber) {
+    identityAccessLogger.info("Đã truy cập số giấy tờ trong hồ sơ thợ.", {
+      actorId: actor.id, applicationId,
+    });
+  }
+  return { documentNumber };
+};
+
+export const getApplicationCertificateNumber = async (
+  applicationId: string,
+  certificateId: string,
+  actor: { id: string; role: string },
+) => {
+  assertObjectId(applicationId, "hồ sơ đăng ký");
+  assertObjectId(certificateId, "chứng chỉ");
+  const certificateObjectId = new Types.ObjectId(certificateId);
+  const application = await ProviderApplication.findOne({
+    _id: applicationId,
+    isDeleted: false,
+    ...(actor.role === "ADMIN" ? {} : { userId: actor.id }),
+  }).select("certificates._id certificates.certificateNumber");
+  const certificate = application?.certificates.find((item) => item._id?.equals(certificateObjectId));
+  if (!certificate) throw new AppError("Không tìm thấy chứng chỉ trong hồ sơ.", 404);
+  if (certificate.certificateNumber) {
+    identityAccessLogger.info("Đã truy cập số chứng chỉ trong hồ sơ thợ.", {
+      actorId: actor.id, applicationId, certificateId,
+    });
+  }
+  return { certificateNumber: certificate.certificateNumber || null };
+};
+
+export const getMyApplicationEditNumbers = async (applicationId: string, userId: string) => {
+  assertObjectId(applicationId, "hồ sơ đăng ký");
+  const application = await ProviderApplication.findOne({
+    _id: applicationId,
+    userId,
+    status: { $in: ["draft", "rejected"] },
+    isDeleted: false,
+  }).select(`${identityNumberProjection} certificates._id certificates.certificateNumber`);
+  if (!application) throw new AppError("Không tìm thấy hồ sơ có thể chỉnh sửa.", 404);
+  return {
+    documentNumber: readIdentityNumber(application.identityDocument),
+    certificates: application.certificates.map(({ _id, certificateNumber }) => ({
+      id: String(_id), certificateNumber,
+    })),
+  };
+};
+
 export const resubmitApplication = async (
   userId: string,
   applicationId: string,
@@ -821,7 +914,7 @@ export const reviewApplication = async (
       const application = await ProviderApplication.findOne({
         _id: applicationId,
         isDeleted: false,
-      }).session(session);
+      }).select(includeIdentityNumber).session(session);
 
       if (!application) {
         throw new AppError("Không tìm thấy hồ sơ đăng ký nhà cung cấp", 404);

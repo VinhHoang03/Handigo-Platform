@@ -32,7 +32,11 @@ export function readProviderApplicationDraft(key: string, sourceVersion: string 
 
 export function writeProviderApplicationDraft(key: string, draft: LocalDraft) {
   try {
-    sessionStorage.setItem(key, JSON.stringify(draft));
+    const { form } = draft;
+    sessionStorage.setItem(key, JSON.stringify({
+      ...draft,
+      form: { ...form, identityDocument: { ...form.identityDocument, documentNumber: "" } },
+    }));
     return true;
   } catch {
     return false;
