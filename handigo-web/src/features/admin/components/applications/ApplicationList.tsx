@@ -39,7 +39,7 @@ export function ApplicationList({
                   {item.userId?.email || "Không còn thông tin tài khoản"}
                 </p>
               </div>
-              <div className="shrink-0 [&>span]:px-2 [&>span]:py-0.5 [&>span]:text-[11px]">
+              <div className="shrink-0 [&>span]:px-2 [&>span]:py-0.5 [&>span]:text-xs">
                 <StatusBadge value={item.status} />
               </div>
             </div>
@@ -65,7 +65,7 @@ export function ApplicationList({
             <div className="mt-auto flex w-full items-center justify-between gap-2 border-t border-outline-variant/30 pt-2">
               <span
                 title={isServiceAddition ? "Loại hồ sơ: Bổ sung dịch vụ" : "Loại hồ sơ: Đăng ký nhà cung cấp"}
-                className="min-w-0 truncate rounded-md bg-surface-container-low px-2 py-1 text-[11px] font-medium leading-4 text-on-surface-variant"
+                className="min-w-0 truncate rounded-md bg-surface-container-low px-2 py-1 text-xs font-medium leading-4 text-on-surface-variant"
               >
                 {isServiceAddition ? "Loại hồ sơ: Bổ sung dịch vụ" : "Loại hồ sơ: Đăng ký mới"}
               </span>

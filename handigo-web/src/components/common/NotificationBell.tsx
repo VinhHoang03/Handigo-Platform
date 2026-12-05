@@ -63,7 +63,7 @@ function AccountNotificationBell({ role }: { role?: AppRole }) {
       <Link
         to={feed.notificationPath}
         aria-label="Thông báo"
-        className="hidden rounded-full p-2 text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary sm:inline-flex"
+        className={`rounded-full p-2 text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary ${role === "ADMIN" ? "inline-flex" : "hidden sm:inline-flex"}`}
       >
         <Bell aria-hidden="true" size={24} />
       </Link>

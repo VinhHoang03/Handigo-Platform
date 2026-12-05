@@ -48,7 +48,7 @@ export default function AdminNewsPage() {
           />
         </div>
 
-        <AsyncState loading={news.isLoading} skeleton={<TableSkeleton columns={newsTableColumns.length + 1} />}>
+        <AsyncState loading={news.isLoading} error={news.loadError} onRetry={() => void news.load()} skeleton={<TableSkeleton columns={newsTableColumns.length + 1} />}>
           <DataTable
             columns={[
               ...newsTableColumns,
@@ -86,7 +86,7 @@ export default function AdminNewsPage() {
               hasNoArticles ? (
                 <div className="flex flex-col items-center gap-3 p-10 text-center">
                   <p className="font-semibold text-on-surface">Chưa có bài viết nào</p>
-                  <p className="max-w-sm text-sm text-on-surface-variant">
+                  <p className="max-w-[24rem] text-sm text-on-surface-variant">
                     Tạo bài đầu tiên để đăng thông báo, mẹo và cập nhật tới khách hàng.
                   </p>
                   <button

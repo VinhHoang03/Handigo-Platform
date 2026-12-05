@@ -14,11 +14,11 @@ export function RevenueProviderRanking({ range, providers }: { range: RevenueQue
     {data && <ChartCard title="Bảng xếp hạng doanh thu theo thợ" description="Top 5 theo thu nhập ròng được ghi nhận trong khoảng đã chọn. Điểm và số đơn hoàn tất là lũy kế hồ sơ."
       isEmpty={!data.topProvidersByRevenue.length}>
         <ol className="divide-y divide-outline-variant/30">
-          {data.topProvidersByRevenue.map((item, index) => <li key={item.providerId} className="flex flex-wrap items-center gap-3 py-4 first:pt-0">
-            <span aria-label={`Hạng ${index + 1}`} className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-white ${index === 0 ? 'bg-primary' : index === 1 ? 'bg-emerald-500' : 'bg-amber-500'}`}>{index + 1}</span>
-            <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{item.fullName || 'Thợ chưa có tên'}</p><p className="mt-1 text-xs text-on-surface-variant">Mã thợ: {item.providerId.slice(-6).toUpperCase()}</p></div>
-            <div className="text-right"><p className="text-sm font-semibold">{item.averageRating.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} <span aria-label="sao" className="text-amber-500">★</span></p><p className="mt-1 text-xs text-on-surface-variant">{item.completedOrders} đơn hoàn tất</p></div>
-            <strong className="min-w-28 text-right text-sm text-emerald-700">{chartMoney.format(item.revenue)}</strong>
+          {data.topProvidersByRevenue.map((item, index) => <li key={item.providerId} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-4 first:pt-0 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+            <span aria-label={`Hạng ${index + 1}`} className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-white ${index === 0 ? 'bg-primary' : index === 1 ? 'bg-success' : 'bg-warning'}`}>{index + 1}</span>
+            <div className="min-w-0"><p className="break-words text-sm font-semibold">{item.fullName || 'Thợ chưa có tên'}</p><p className="mt-1 text-xs text-on-surface-variant">Mã thợ: {item.providerId.slice(-6).toUpperCase()}</p></div>
+            <div className="text-right"><p className="text-sm font-semibold">{item.averageRating.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} <span aria-label="sao" className="text-warning">★</span></p><p className="mt-1 text-xs text-on-surface-variant">{item.completedOrders} đơn hoàn tất</p></div>
+            <strong className="col-start-2 text-sm text-success sm:col-start-auto sm:min-w-28 sm:text-right">{chartMoney.format(item.revenue)}</strong>
           </li>)}
         </ol>
         <Link to="/admin/users" className="mt-3 inline-block text-xs font-medium text-primary hover:underline">Quản lý người dùng & thợ →</Link>

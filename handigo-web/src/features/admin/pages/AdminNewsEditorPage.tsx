@@ -36,7 +36,7 @@ function NewsEditor({ userId, articleId }: { userId: string; articleId?: string 
         <div className="min-w-0">
           <Link to="/admin/news" className={`-ml-2 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-primary hover:bg-primary/5 ${focusRing}`}><ArrowLeft size={18} aria-hidden="true" />Danh sách tin tức</Link>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-on-surface">{articleId ? "Chỉnh sửa bài viết" : "Soạn bài viết mới"}</h1>
+            <h1 className="font-headline-md text-headline-md font-bold text-on-surface">{articleId ? "Chỉnh sửa bài viết" : "Soạn bài viết mới"}</h1>
             {ready && <span className={`rounded-full px-3 py-1 text-xs font-bold ${published ? toneChipClasses.success : toneChipClasses.neutral}`}>{published ? "Đã xuất bản" : "Bản nháp"}</span>}
           </div>
         </div>

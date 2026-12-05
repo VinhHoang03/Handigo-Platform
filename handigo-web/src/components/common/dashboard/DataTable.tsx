@@ -46,7 +46,7 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   return (
     // Bảng cuộn ngang trong khung riêng của nó — trang không bao giờ cuộn ngang.
-    <div className="overflow-x-auto rounded-2xl border border-outline-variant/40 bg-surface-container-lowest">
+    <div className="data-table overflow-x-auto rounded-2xl border border-outline-variant/40 bg-surface-container-lowest">
       <table className={`w-full text-left ${minWidthClassName}`}>
         <thead className="bg-surface-container-low text-sm">
           <tr>
@@ -82,8 +82,8 @@ export function DataTable<T>({
                     }`}
                   >
                     {columns.map((column) => (
-                      <td key={column.key} className={`p-4 ${column.className || ""}`}>
-                        {column.render(row)}
+                      <td key={column.key} data-label={typeof column.header === "string" ? column.header : undefined} className={`p-4 ${column.className || ""}`}>
+                        <div className="data-cell">{column.render(row)}</div>
                       </td>
                     ))}
                   </tr>

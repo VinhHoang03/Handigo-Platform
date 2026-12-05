@@ -66,10 +66,15 @@ export const buildOrderTableColumns = (): Array<DataTableColumn<AdminOrderListIt
     },
   },
   {
-    key: "provider",
-    header: "Thợ",
-    className: "whitespace-nowrap text-sm",
-    render: (order) => order.providerId?.userId?.fullName || "Chưa có thợ",
+    key: "people",
+    header: "Khách / Thợ",
+    className: "max-w-[14rem] text-sm",
+    render: (order) => (
+      <>
+        <p className="font-semibold">{order.customerId?.fullName || "Khách không còn khả dụng"}</p>
+        <p className="mt-1 text-xs text-on-surface-variant">Thợ: {order.providerId?.userId?.fullName || "Chưa có thợ"}</p>
+      </>
+    ),
   },
   {
     key: "amount",

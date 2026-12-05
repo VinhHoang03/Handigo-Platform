@@ -28,7 +28,9 @@ export default function AdminSystemConfigsPage() {
   const { addToast } = useToast();
   const [items, setItems] = useState<ConfigItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useToastFeedback<string>("", "error");
+  const [, setError] = useToastFeedback<string>("", "error");
+  // Chỉ lỗi tải danh sách mới thay bảng; lỗi thao tác không xóa dữ liệu đang xem.
+  const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
   const [activeGroup, setActiveGroup] = useState<SystemConfigSection>("all");
   const [editing, setEditing] = useState<ConfigItem | null>(null);
@@ -40,13 +42,14 @@ export default function AdminSystemConfigsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setError(""); setLoadError("");
     try {
       const query: SystemConfigQuery = {};
       const configs = await systemConfigApi.list(query);
       setItems(mergeConfigItems(configs));
     } catch (err) {
-      setError(getErrorMessage(err));
+      const loadMessage = getErrorMessage(err);
+      setError(loadMessage); setLoadError(loadMessage);
     } finally {
       setLoading(false);
     }
@@ -150,7 +153,7 @@ export default function AdminSystemConfigsPage() {
             <GroupSidebar activeGroup={activeGroup} items={items} onChange={setActiveGroup} />
             {activeGroup === "knowledge" ? <KnowledgeSettings /> : (
               <div className="min-w-0">
-                <AsyncState loading={loading} error={error} empty={false} onRetry={load}>
+                <AsyncState loading={loading} error={loadError} empty={false} onRetry={load}>
                   <ConfigList items={visibleItems} onEdit={openEdit} />
                 </AsyncState>
               </div>

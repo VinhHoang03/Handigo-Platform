@@ -17,7 +17,7 @@ export const caseTableColumns: Array<DataTableColumn<CaseRow>> = [
   {
     key: "case",
     header: "Hồ sơ",
-    className: "w-[40%] min-w-[360px]",
+    className: "w-[32%] min-w-[220px]",
     render: (item) => {
       const title = "violationType" in item ? item.violationType : item.title;
       return (
@@ -30,7 +30,7 @@ export const caseTableColumns: Array<DataTableColumn<CaseRow>> = [
   {
     key: "source",
     header: "Nguồn / đối tượng",
-    className: "min-w-[200px] whitespace-normal break-words text-sm",
+    className: "min-w-[140px] whitespace-normal break-words text-sm",
     render: (item) =>
       "violationType" in item
         ? VIOLATION_SOURCE_LABELS[item.sourceType]

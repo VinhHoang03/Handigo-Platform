@@ -59,7 +59,11 @@ export function useRegisterProviderFormSync({
     const timer = window.setTimeout(() => {
       const editable = !loadedApplication || ["draft", "rejected"].includes(loadedApplication.status);
       const draft = editable ? readProviderApplicationDraft(draftKey, sourceVersion) : null;
-      setForm(draft || (loadedApplication ? applicationToForm(loadedApplication) : initialProviderApplicationForm));
+      const serverForm = loadedApplication ? applicationToForm(loadedApplication) : initialProviderApplicationForm;
+      setForm(draft ? {
+        ...draft,
+        identityDocument: { ...draft.identityDocument, documentNumber: serverForm.identityDocument.documentNumber },
+      } : serverForm);
       if (draft?.onboardingStep && [1, 2, 3].includes(draft.onboardingStep)) {
         setStep(Math.min(draft.onboardingStep, 2) as 1 | 2);
       }

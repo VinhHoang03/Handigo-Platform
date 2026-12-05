@@ -12,6 +12,7 @@ import {
   Provider,
 } from "../models/provider.model";
 import { AppError } from "../utils/appError";
+import { identityNumberLast3, identityNumberProjection, protectIdentityNumber, readIdentityNumber } from "../utils/identityDocumentNumber";
 import { Service } from "../models/service.model";
 import { Address } from "../models/address.model";
 import { Feedback } from "../models/feedback.model";
@@ -52,12 +53,6 @@ const assertObjectId = (id: string, fieldName: string) => {
 };
 
 const toDate = (value?: string) => (value ? new Date(value) : undefined);
-
-const toDocumentLast4 = (documentNumber?: string, numberLast4?: string) => {
-  if (numberLast4) return numberLast4;
-  const digits = documentNumber?.replace(/\D/g, "") || "";
-  return digits.length >= 4 ? digits.slice(-4) : undefined;
-};
 
 const getProviderForUser = async (userId: string) => {
   assertObjectId(userId, "user id");
@@ -105,8 +100,7 @@ const formatIdentityDocument = (identity?: IIdentityDocument) => {
 
   return {
     type: identity.type,
-    documentNumber: identity.documentNumber,
-    numberLast4: identity.numberLast4,
+    numberLast3: identityNumberLast3(identity),
     fullName: identity.fullName,
     issuedPlace: identity.issuedPlace,
     issuedAt: identity.issuedAt,
@@ -669,8 +663,8 @@ export const submitMyIdentityDocument = async (
 
   provider.identityDocument = {
     type: payload.type,
-    documentNumber: payload.documentNumber,
-    numberLast4: toDocumentLast4(payload.documentNumber, payload.numberLast4),
+    numberLast3: payload.numberLast4?.slice(-3),
+    ...protectIdentityNumber(payload.documentNumber),
     fullName: payload.fullName,
     issuedPlace: payload.issuedPlace,
     issuedAt: toDate(payload.issuedAt),
@@ -699,6 +693,12 @@ export const submitMyIdentityDocument = async (
   await provider.populate(servicePopulate);
 
   return formatProviderProfile(provider);
+};
+
+export const getMyProfileIdentityNumber = async (userId: string) => {
+  const provider = await Provider.findOne({ userId, isDeleted: false })
+    .select(identityNumberProjection);
+  return { documentNumber: readIdentityNumber(provider?.identityDocument) };
 };
 
 export const createMyCertificate = async (

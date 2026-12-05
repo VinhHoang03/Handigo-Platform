@@ -56,7 +56,7 @@ export function AdminOrderInfoSection({ order, quotation, status }: {
             })}
           </ul>
         </div> : serviceQuantity > 1 && <p className="text-sm"><span className="text-on-surface-variant">Số lượng: </span><span className="font-semibold">{serviceQuantity}</span></p>}
-        <div className="max-w-sm"><AdminEvidenceImages images={order.customerAttachments} label="Ảnh mô tả yêu cầu" /></div>
+        <div className="max-w-[24rem]"><AdminEvidenceImages images={order.customerAttachments} label="Ảnh mô tả yêu cầu" /></div>
       </div>
       <PaymentSummaryCard embedded order={order} paymentStatus={getPaymentStatusLabel(order)} quotation={quotation} />
     </div>

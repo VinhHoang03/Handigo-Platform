@@ -1,34 +1,42 @@
 import { FileText } from "lucide-react";
 import type { ProviderApplicationCertificate } from "../types/providerApplication.types";
 import { DownloadButton } from "./ProviderApplicationIdentityDetail";
-import { formatDate, isImageUrl } from "./providerApplicationHistoryHelpers";
+import { isImageUrl } from "./providerApplicationHistoryHelpers";
+import { certificateProfessionalFields } from "./providerDescriptionStepHelpers";
+import { CertificatePracticeScopeList } from "./CertificatePracticeScopeList";
+import { ProtectedDocumentNumber } from "./ProtectedDocumentNumber";
+import { providerApplicationApi } from "../api/providerApplication.api";
 
-export function CertificateDetail({
+export function CertificateMetadata({
   certificate,
+  loadNumber,
 }: {
   certificate: ProviderApplicationCertificate;
+  loadNumber?: () => Promise<string | null>;
 }) {
   return (
-    <div className="space-y-3 rounded-xl border border-outline-variant/40 p-4">
-      <div className="grid gap-2 text-sm sm:grid-cols-2">
-        <p>
-          <b>Tên:</b> {certificate.title}
-        </p>
-        <p>
-          <b>Số chứng chỉ:</b>{" "}
-          {certificate.certificateNumber || "Chưa cập nhật"}
-        </p>
-        <p>
-          <b>Đơn vị cấp:</b> {certificate.issuer || "Chưa cập nhật"}
-        </p>
-        <p>
-          <b>Ngày cấp:</b> {formatDate(certificate.issuedAt)}
-        </p>
-        <p>
-          <b>Ngày hết hạn:</b> {formatDate(certificate.expiresAt)}
-        </p>
-      </div>
+    <div className="grid items-baseline gap-x-5 gap-y-2 break-words text-sm sm:grid-cols-2">
+      <p className="min-w-0"><b>Tên chứng chỉ:</b> {certificate.title || "Chưa cập nhật"}</p>
+      <ProtectedDocumentNumber label="Số chứng chỉ" last3={certificate.certificateNumberLast3} loadNumber={loadNumber} />
+      <p className="min-w-0"><b>Đơn vị cấp:</b> {certificate.issuer || "Chưa cập nhật"}</p>
+      {certificateProfessionalFields.map(({ key, label }) => certificate[key] && (
+        <p key={key} className="min-w-0"><b>{label}:</b> {certificate[key]}</p>
+      ))}
+    </div>
+  );
+}
 
+export function CertificateDetail({ applicationId, certificate }: {
+  applicationId: string;
+  certificate: ProviderApplicationCertificate;
+}) {
+  const certificateId = certificate._id || certificate.id;
+  return (
+    <div className="space-y-3 rounded-xl border border-outline-variant/40 p-4">
+      <CertificateMetadata certificate={certificate} loadNumber={certificateId && certificate.certificateNumberLast3 !== undefined
+        ? () => providerApplicationApi.certificateNumber(applicationId, certificateId)
+        : undefined} />
+      <CertificatePracticeScopeList certificate={certificate} />
       <div className="grid gap-3 sm:grid-cols-2">
         {certificate.imageUrls.map((url) => (
           <div key={url} className="rounded-lg bg-surface-container-low p-3">

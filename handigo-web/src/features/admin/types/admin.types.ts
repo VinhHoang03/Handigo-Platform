@@ -1,3 +1,5 @@
+import type { CertificatePracticeScope } from "@/features/provider-application/types/providerApplication.types";
+
 export interface Pagination { page: number; limit: number; total: number; totalPages: number }
 export interface AdminUser {
   _id: string; fullName: string; email: string; phone?: string; avatar?: string;
@@ -19,8 +21,7 @@ export type VerificationStatus = 'unsubmitted' | 'pending' | 'verified' | 'rejec
 export type CertificateStatus = 'pending' | 'approved' | 'rejected';
 export interface ApplicationIdentityDocument {
   type?: IdentityDocumentType;
-  documentNumber?: string;
-  numberLast4?: string;
+  numberLast3?: string;
   fullName?: string;
   issuedPlace?: string;
   issuedAt?: string;
@@ -43,7 +44,14 @@ export interface ApplicationCertificate {
   _id?: string;
   id?: string;
   title: string;
-  certificateNumber?: string;
+  certificateNumberLast3?: string;
+  decisionNumber?: string;
+  practiceScopes?: CertificatePracticeScope[];
+  trainingInstitution?: string;
+  trainingMode?: string;
+  professionalQualification?: string;
+  practiceField?: string;
+  practiceGrade?: string;
   issuer?: string;
   issuedAt?: string;
   expiresAt?: string;

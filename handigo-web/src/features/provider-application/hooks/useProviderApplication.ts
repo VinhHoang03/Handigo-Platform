@@ -1,6 +1,7 @@
 import { useToastFeedback } from "@/components/common/Toast";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { providerApplicationService } from '../services/providerApplication.service';
+import { providerApplicationApi } from '../api/providerApplication.api';
 import type {
   Category,
   ProviderApplication,
@@ -34,10 +35,13 @@ export function useProviderApplication(applicationId?: string | null) {
           ? providerApplicationService.loadDetail(applicationId)
           : providerApplicationService.loadMine(),
       ]);
+      const editableApplication = applicationValue && ['draft', 'rejected'].includes(applicationValue.status)
+        ? await providerApplicationApi.withEditNumbers(applicationValue)
+        : applicationValue;
       if (version !== loadVersion.current) return;
       setCategories(categoryValue);
       setApplication(applicationValue);
-      setLoadedApplication(applicationValue);
+      setLoadedApplication(editableApplication);
     } catch {
       if (version === loadVersion.current) {
         setLoadError('Không thể tải dịch vụ hoặc hồ sơ. Vui lòng thử lại.');

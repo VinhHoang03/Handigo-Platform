@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/utils/apiError';
 import { useToastFeedback } from "@/components/common/Toast";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { feedbackService } from '../services/feedback.service';
@@ -27,7 +28,7 @@ export function useOrderFeedback(orderId: string) {
       const value = await feedbackService.loadOrderContext(orderId);
       if (isCurrent()) setContext(value);
     } catch (requestError) {
-      if (isCurrent()) setError(requestError instanceof Error ? requestError.message : 'Không thể tải đánh giá.');
+      if (isCurrent()) setError(getErrorMessage(requestError, 'Không thể tải đánh giá.'));
     } finally {
       if (isCurrent()) setLoading(false);
     }
@@ -83,7 +84,7 @@ export function useFeedbackList(mode: 'provider' | 'admin', query: FeedbackQuery
         onLoaded?.(value);
       }
     } catch (requestError) {
-      if (revision === requestRevision.current) setError(requestError instanceof Error ? requestError.message : 'Không thể tải danh sách đánh giá.');
+      if (revision === requestRevision.current) setError(getErrorMessage(requestError, 'Không thể tải danh sách đánh giá.'));
     } finally {
       if (revision === requestRevision.current) setLoading(false);
     }

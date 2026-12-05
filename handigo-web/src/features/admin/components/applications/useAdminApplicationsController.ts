@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { getErrorMessage } from "@/utils/apiError";
 import { useToast } from "@/components/common/Toast";
 import type { Category } from "@/features/provider-application/types/providerApplication.types";
 import { adminApi } from "../../api/admin.api";
@@ -92,7 +93,7 @@ export function useAdminApplicationsController() {
       addToast(status === "approved" ? "Đã phê duyệt hồ sơ thành công" : "Đã từ chối hồ sơ", "success");
       await load();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Lỗi khi duyệt hồ sơ. Vui lòng thử lại.";
+      const message = getErrorMessage(err, "Lỗi khi duyệt hồ sơ. Vui lòng thử lại.");
       addToast(message, "error");
     } finally {
       setBusy(false);

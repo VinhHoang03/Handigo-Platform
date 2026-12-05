@@ -12,7 +12,7 @@ export function AdminFeedbackPanel({ feedback, embedded = false }: { feedback: F
         Khách đánh giá đơn này
       </h3>
       {feedback && <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold" aria-label={`${feedback.rating} trên 5 sao`}>
-        <Star size={14} fill="currentColor" aria-hidden="true" className="text-amber-500" />
+        <Star size={14} fill="currentColor" aria-hidden="true" className="text-warning" />
         {feedback.rating.toLocaleString('vi-VN')}/5
       </span>}
     </div>

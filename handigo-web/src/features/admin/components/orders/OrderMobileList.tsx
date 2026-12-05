@@ -27,6 +27,7 @@ export function OrderMobileList({ items, onOpen }: { items: AdminOrderListItem[]
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{order.serviceId?.name || "Dịch vụ không còn tồn tại"}</span>
                   <span className="mt-1 block font-mono text-xs text-on-surface-variant">{order.orderCode}</span>
+                  <span className="mt-1 block text-xs text-on-surface-variant">Khách: {order.customerId?.fullName || "Không còn khả dụng"}</span>
                   <span className="mt-1 block text-xs text-on-surface-variant">Thợ: {order.providerId?.userId?.fullName || "Chưa có thợ"}</span>
                 </span>
                 <ChevronRight size={18} aria-hidden="true" className="mt-1 shrink-0 text-on-surface-variant" />
