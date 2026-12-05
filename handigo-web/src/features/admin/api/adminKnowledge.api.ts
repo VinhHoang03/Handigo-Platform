@@ -47,7 +47,10 @@ export const adminKnowledgeApi = {
     data.append("title", title);
     data.append("topic", topic);
     if (documentId) data.append("documentId", documentId);
-    return unwrap<KnowledgePreview>(await api.post(`${base}/preview`, data, { timeout: 90_000 }));
+    return unwrap<KnowledgePreview>(await api.post(`${base}/preview`, data, {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 90_000,
+    }));
   },
   publish: async (previewId: string) =>
     unwrap<{ id: string }>(await api.post(`${base}/publish`, { previewId })),
