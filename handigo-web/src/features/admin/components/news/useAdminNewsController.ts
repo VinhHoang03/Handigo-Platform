@@ -18,15 +18,17 @@ export function useAdminNewsController() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useToastFeedback<string>("", "error");
+  const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useToastFeedback<string>("", "success");
 
   const load = useCallback(async () => {
     setIsLoading(true);
-    setError("");
+    setError(""); setLoadError("");
     try {
       setArticles(await newsApi.listAdmin());
-    } catch (loadError) {
-      setError(getErrorMessage(loadError, "Không thể tải danh sách bài viết."));
+    } catch (failure) {
+      const message = getErrorMessage(failure, "Không thể tải danh sách bài viết.");
+      setError(message); setLoadError(message);
     } finally {
       setIsLoading(false);
     }
@@ -90,6 +92,7 @@ export function useAdminNewsController() {
     isLoading,
     isSaving,
     error,
+    loadError,
     notice,
     load,
     openCreate,

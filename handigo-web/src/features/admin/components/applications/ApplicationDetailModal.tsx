@@ -81,6 +81,7 @@ export function ApplicationDetailModal({ application, busy, onApprove, onReject,
           {(application.status === "pending" || application.status === "resubmitted") && (
             <ApplicationReviewActions
               applicationType={application.applicationType}
+              applicantName={application.userId?.fullName || "người nộp hồ sơ"}
               busy={busy}
               onApprove={onApprove}
               onReject={onReject}

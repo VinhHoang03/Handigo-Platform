@@ -40,7 +40,7 @@ function render(order, quotation = null, paymentStatus = 'Chưa thanh toán') {
 function value(html, label) {
   const match = html.match(new RegExp(`<dt[^>]*>${label}</dt><dd[^>]*>(.*?)</dd>`));
   assert.ok(match, `Thiếu dòng ${label}`);
-  return match[1].replace(/\s/g, '');
+  return match[1].replace(/<[^>]+>/g, '').replace(/\s/g, '');
 }
 
 test('Đơn tiền mặt: hiển thị thông tin thanh toán, không hiển thị thu nhập', () => {

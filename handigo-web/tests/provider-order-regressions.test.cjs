@@ -69,6 +69,7 @@ function fixture() {
     '@/components/common/Toast': { useToast: () => ({ addToast: (...args) => toasts.push(args) }),
       useToastFeedback: initial => react.useState(initial) },
     '@/features/booking/api/booking.api': { bookingApi },
+    '@/realtime/authenticatedSocket': { createAuthenticatedSocket: () => ({ socket: { on() {} }, dispose() {} }) },
     '../api/providerOrder.api': { providerOrderApi: api },
   };
   function load(file) {

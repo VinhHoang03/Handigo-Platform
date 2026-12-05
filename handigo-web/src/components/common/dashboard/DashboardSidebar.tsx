@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   dashboardHomePath,
@@ -43,6 +43,12 @@ export function DashboardSidebar({
       setTooltip({ label, top: bounds.top + bounds.height / 2 });
     }
   };
+  // Mục đang mở phải nhìn thấy được khi màn hình thấp, thanh điều hướng có cuộn.
+  // Chỉ làm một lần khi mở trang, để chuyển mục không làm mất vị trí cuộn.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (isAdmin) navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [isAdmin]);
   const homePath = dashboardHomePath[role];
   const subtitle = dashboardSubtitle[role];
   const sidebarTopClass = role === "PROVIDER" ? "top-6" : "top-28";
@@ -61,7 +67,7 @@ export function DashboardSidebar({
           setIsProviderExpanded(false);
         }
       }}
-      className={`fixed hidden flex-col gap-5 overflow-hidden border border-outline-variant/30 shadow-[0_14px_40px_rgba(19,27,46,0.08)] transition-[width,padding] duration-300 ease-out motion-reduce:transition-none lg:flex ${isAdmin ? `inset-y-0 left-0 z-[75] border-y-0 border-l-0 ${isCollapsed ? "w-20 p-3" : "w-72 p-5"}` : `bottom-6 left-4 z-40 rounded-2xl xl:left-6 ${sidebarTopClass} ${isCollapsed ? "w-20 p-3" : "w-72 p-5"}`} ${sidebarSurfaceClass}`}
+      className={`fixed hidden flex-col ${isAdmin ? "gap-2" : "gap-5"} overflow-hidden border border-outline-variant/30 shadow-[0_14px_40px_rgba(19,27,46,0.08)] transition-[width,padding] duration-300 ease-out motion-reduce:transition-none lg:flex ${isAdmin ? `inset-y-0 left-0 z-[75] border-y-0 border-l-0 ${isCollapsed ? "w-20 p-3" : "w-72 px-4 py-3"}` : `bottom-6 left-4 z-40 rounded-2xl xl:left-6 ${sidebarTopClass} ${isCollapsed ? "w-20 p-3" : "w-72 p-5"}`} ${sidebarSurfaceClass}`}
     >
       <div className="mb-1 flex min-h-12 shrink-0 items-center justify-between gap-2">
         {(!isCollapsed || isProvider) && <Link
@@ -76,7 +82,7 @@ export function DashboardSidebar({
               <h1>
                 <BrandLogoArtwork className="h-11 w-40" />
               </h1>
-              <p className="mt-1 text-center text-[10px] font-medium uppercase tracking-[0.12em] text-on-surface-variant">
+              <p className="mt-1 text-center text-label-sm font-medium text-on-surface-variant">
                 {subtitle}
               </p>
             </div>
@@ -97,13 +103,17 @@ export function DashboardSidebar({
         )}
       </div>
 
-      <nav id={isAdmin ? "admin-sidebar-navigation" : undefined} onScroll={() => setTooltip(null)} className={`flex min-h-0 flex-grow flex-col gap-1.5 overflow-y-auto ${isAdmin ? "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""} ${isCollapsed ? "" : "pr-1"}`}>
-        {navItems.map((item) => {
+      <nav ref={navRef} style={isAdmin ? { overflowAnchor: "none" } : undefined} id={isAdmin ? "admin-sidebar-navigation" : undefined} onScroll={() => setTooltip(null)} className={`flex min-h-0 flex-grow flex-col overflow-y-auto ${isAdmin ? "gap-0.5 [scrollbar-width:thin]" : "gap-1.5"} ${isCollapsed ? "" : "pr-1"}`}>
+        {navItems.map((item, index) => {
+          const startsGroup = Boolean(item.group) && item.group !== navItems[index - 1]?.group;
           const active = isNavItemActive(location.pathname, item);
           const accessibleLabel = getDashboardNavLabel(item);
           return (
+            <Fragment key={item.label}>
+            {startsGroup && (isCollapsed
+              ? index > 0 && <hr className="mx-2 my-1 shrink-0 border-outline-variant/50" />
+              : <p className={`shrink-0 px-4 text-label-sm text-on-surface-variant ${index > 0 ? "pt-2" : ""}`}>{item.group}</p>)}
             <Link
-              key={item.label}
               to={item.path}
               aria-label={accessibleLabel}
               title={!isCollapsed && item.pendingCount && item.pendingCount > 0 ? accessibleLabel : undefined}
@@ -114,14 +124,14 @@ export function DashboardSidebar({
               onBlur={() => setTooltip(null)}
               onClick={() => setTooltip(null)}
               onKeyDown={(event) => { if (event.key === "Escape") setTooltip(null); }}
-              className={`flex min-h-12 shrink-0 items-center rounded-xl py-3 transition-colors ${isCollapsed ? "justify-center gap-0 px-0" : "gap-3 px-4"} ${
+              className={`flex shrink-0 items-center rounded-xl transition-colors ${isAdmin ? "min-h-10 py-1.5" : "min-h-12 py-3"} ${isCollapsed ? "justify-center gap-0 px-0" : "gap-3 px-4"} ${
                 active
                   ? "bg-primary font-semibold text-on-primary shadow-[0_8px_18px_rgba(53,37,205,0.18)]"
                   : "text-on-surface-variant hover:bg-surface-container-low hover:text-primary"
               }`}
             >
               <span className="relative inline-flex shrink-0">
-                <item.icon aria-hidden="true" size={24} />
+                <item.icon aria-hidden="true" size={isAdmin ? 20 : 24} />
                 {isCollapsed && <NavPendingBadge count={item.pendingCount} compact stale={item.pendingStale} />}
               </span>
               <span className={`flex min-w-0 items-center overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-200 ease-out motion-reduce:transition-none ${isCollapsed ? "max-w-0 -translate-x-2 opacity-0" : "max-w-48 flex-1 translate-x-0 opacity-100 delay-100"}`}>
@@ -129,6 +139,7 @@ export function DashboardSidebar({
                 <NavPendingBadge count={item.pendingCount} stale={item.pendingStale} />
               </span>
             </Link>
+            </Fragment>
           );
         })}
       </nav>

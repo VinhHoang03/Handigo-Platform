@@ -17,7 +17,14 @@ function load(file, modules = {}, globals = {}) {
   vm.runInNewContext(code, {
     exports, Error, URL: { createObjectURL: (file) => `blob:${file.name}`, revokeObjectURL() {} },
     ...globals,
-    require: (name) => name in modules ? modules[name] : require(name),
+    // Module nội bộ không được giả lập thì nạp từ mã nguồn thật.
+    require: (name) => {
+      if (name in modules) return modules[name];
+      if (!name.startsWith('.') && !name.startsWith('@/')) return require(name);
+      const base = name.startsWith('@/') ? name.slice(2) : path.posix.join(path.posix.dirname(file), name);
+      const target = [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((item) => fs.existsSync(path.join(__dirname, '../src', item)));
+      return load(target || base, modules, globals);
+    },
   }, { filename });
   return exports;
 }
@@ -294,6 +301,7 @@ function feedbackForm(images = []) {
     '@/components/common/Toast': { useToast: () => ({ addToast: (message) => toasts.push(message) }) },
     '@/components/common/FloatingField': { FloatingTextarea: 'textarea' },
     '@/components/common/RatingStars': { RatingStars: 'stars' },
+    '@/utils/apiError': { getErrorMessage: (cause, fallback) => cause?.message || fallback },
   });
   const render = () => {
     runtime.reset();

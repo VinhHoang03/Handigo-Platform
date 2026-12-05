@@ -30,25 +30,25 @@ export function ServiceSuggestionReviewModal({
       {suggestion && (
         <div className="space-y-5">
           <dl className="space-y-4">
-            <div className="rounded-lg border border-black p-4">
+            <div className="rounded-lg border border-outline-variant/40 p-4">
               <dt className="text-sm font-bold text-on-surface-variant">Tên người dùng</dt>
               <dd className="mt-1 text-on-surface">{getSuggestionProviderName(suggestion)}</dd>
             </div>
-            <div className="rounded-lg border border-black p-4">
+            <div className="rounded-lg border border-outline-variant/40 p-4">
               <dt className="text-sm font-bold text-on-surface-variant">{suggestion.suggestionType === "service" ? "Tên dịch vụ" : "Tên danh mục"}</dt>
               <dd className="mt-1 break-words text-on-surface">{getSuggestionName(suggestion)}</dd>
             </div>
-            {suggestion.suggestionType === "service" && <div className="rounded-lg border border-black p-4">
+            {suggestion.suggestionType === "service" && <div className="rounded-lg border border-outline-variant/40 p-4">
               <dt className="text-sm font-bold text-on-surface-variant">Danh mục đề xuất</dt>
               <dd className="mt-1 text-on-surface">{categoryName || "Chưa chọn danh mục"}</dd>
             </div>}
-            <div className="rounded-lg border border-black p-4">
+            <div className="rounded-lg border border-outline-variant/40 p-4">
               <dt className="text-sm font-bold text-on-surface-variant">Mô tả</dt>
               <dd className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-on-surface">{suggestion.description || "Chưa có mô tả."}</dd>
             </div>
           </dl>
 
-          {suggestion.adminNote && <div className="rounded-lg border border-black bg-surface-container-low p-4">
+          {suggestion.adminNote && <div className="rounded-lg border border-outline-variant/40 bg-surface-container-low p-4">
             <p className="text-sm font-bold text-on-surface-variant">Phản hồi gần nhất</p>
             <p className="mt-1 whitespace-pre-line break-words text-sm">{suggestion.adminNote}</p>
           </div>}
@@ -61,7 +61,7 @@ export function ServiceSuggestionReviewModal({
               <span className="mb-2 block text-sm font-bold">Nội dung phản hồi</span>
               <textarea autoFocus required maxLength={2000} rows={4} value={adminNote} disabled={isSaving}
                 onChange={(event) => onAdminNoteChange(event.target.value)}
-                className="w-full rounded-lg border border-black bg-surface-container-lowest px-3 py-2"
+                className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2"
                 placeholder="Nhập phản hồi gửi đến người đề xuất." />
             </label>
             <div className="flex justify-end gap-3">

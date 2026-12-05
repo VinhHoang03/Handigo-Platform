@@ -19,7 +19,7 @@ export const DashboardContent = memo(function DashboardContent({ snapshot }: { s
   const { range, orders, providers } = snapshot;
   const monthly = previousRevenueRange(range).monthly;
   return <ReducedChartMotionContext.Provider value={true}>
-    <DashboardInsights fromDate={range.fromDate} toDate={range.toDate} summary={insights => <DashboardMetricGrid
+    <DashboardInsights refreshToken={snapshot} fromDate={range.fromDate} toDate={range.toDate} summary={insights => <DashboardMetricGrid
       monthly={monthly}
       periodComparison={insights?.comparison}
       ratingStats={insights?.quality.ratingStats}
@@ -28,6 +28,6 @@ export const DashboardContent = memo(function DashboardContent({ snapshot }: { s
       providers={providers}
     />} />
     <DashboardCharts orders={orders} query={{ ...range, topLimit: 5 }} />
-    <DashboardRevenueSection range={range} providers={providers} />
+    <DashboardRevenueSection refreshToken={snapshot} range={range} providers={providers} />
   </ReducedChartMotionContext.Provider>;
 });

@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/common/FormSelect";
 import { AdminPageTitle, AdminRefreshButton } from "@/features/admin/components/shared/AdminPageHeader";
 import { useToast, useToastFeedback } from "@/components/common/Toast";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -30,7 +31,9 @@ export default function AdminWalletsPage() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useToastFeedback<string>("", "error");
+  const [, setError] = useToastFeedback<string>("", "error");
+  // Chỉ lỗi tải danh sách mới thay bảng; lỗi thao tác không xóa dữ liệu đang xem.
+  const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useToastFeedback<string>("", "error");
   const [direction, setDirection] = useState<"in" | "out">("in");
   const [amount, setAmount] = useState("");
@@ -39,12 +42,13 @@ export default function AdminWalletsPage() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
+      setError(""); setLoadError("");
       const result = await adminOperationsApi.wallets(query);
       setItems(result.items);
       setTotalPages(result.pagination.totalPages || 1);
     } catch (requestError) {
-      setError(getErrorMessage(requestError, "Không thể tải danh sách ví."));
+      const loadMessage = getErrorMessage(requestError, "Không thể tải danh sách ví.");
+      setError(loadMessage); setLoadError(loadMessage);
     } finally {
       setLoading(false);
     }
@@ -79,8 +83,7 @@ export default function AdminWalletsPage() {
     setQuery((current) => ({ ...current, page: 1, search: searchInput.trim() || undefined }));
   };
 
-  const adjust = async (event: FormEvent) => {
-    event.preventDefault();
+  const adjust = async () => {
     if (!selected) return;
     try {
       setBusy(true);
@@ -116,41 +119,43 @@ export default function AdminWalletsPage() {
         <AdminRefreshButton onRefresh={() => void load()} loading={loading} />
       </header>
 
-      <section className="rounded-2xl border border-outline-variant/40 bg-surface p-4">
-        <form onSubmit={submitSearch} className="flex flex-col gap-3 sm:flex-row">
-          <label className="relative flex-1">
-            <Search size={18} className="pointer-events-none absolute left-3 top-3 text-on-surface-variant" />
+      <section className="application-filters rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4">
+        <form onSubmit={submitSearch} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <label className="min-w-0 flex-1">
+            <span className="application-filter-label">Tìm kiếm</span>
+            <span className="relative block">
+            <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
             <input
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               maxLength={100}
               placeholder="Tìm theo tên, email hoặc số điện thoại…"
               aria-label="Tìm nhà cung cấp"
-              className="min-h-11 w-full rounded-xl border border-outline-variant pl-10 pr-3"
+              className="application-search"
             />
+            </span>
           </label>
-          <select
-            value={query.sortByBalance}
-            onChange={(event) =>
+          <FormSelect
+            value={query.sortByBalance ?? "desc"}
+            onValueChange={(value) =>
               setQuery((current) => ({
                 ...current,
                 page: 1,
-                sortByBalance: event.target.value as "asc" | "desc",
+                sortByBalance: value as "asc" | "desc",
               }))
             }
-            aria-label="Sắp xếp theo số dư"
-            className="min-h-11 rounded-xl border border-outline-variant px-3"
+            id="admin-wallet-sort" label="Sắp xếp theo số dư"
           >
             <option value="desc">Số dư cao đến thấp</option>
             <option value="asc">Số dư thấp đến cao</option>
-          </select>
+          </FormSelect>
           <button type="submit" className="btn-primary">Tìm kiếm</button>
         </form>
       </section>
 
       <AsyncState
         loading={loading}
-        error={error}
+        error={loadError}
         empty={!items.length}
         emptyMessage="Không có ví nhà cung cấp phù hợp."
         onRetry={load}

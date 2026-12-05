@@ -1,9 +1,11 @@
+import { getErrorMessage } from '@/utils/apiError';
 import { AdminPageTitle, AdminRefreshButton } from "@/features/admin/components/shared/AdminPageHeader";
 import { CatalogStatusPill } from "../components/categories/CatalogStatusPill";
 import { ReliableImage } from '@/components/common/ReliableImage';
 import { useToast, useToastFeedback } from "@/components/common/Toast";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Image as ImageIcon, ListPlus, Pencil, PlusCircle, Wrench } from "lucide-react";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CatalogTooltip } from "../components/shared/CatalogTooltip";
 import { AsyncState } from "@/components/common/AsyncState";
 import { DashboardShell } from "@/components/common/DashboardShell";
@@ -51,26 +53,26 @@ function CategoryServicesDropdown({
           {[...services].sort((a, b) => Number(b.isActive) - Number(a.isActive)).map((service) => {
             const price = service.fixedPrice ?? service.minOptionPrice ?? service.depositAmount;
             return (
-              <div key={service._id} onClick={() => onEditService(service)} className="group relative mx-3 flex w-full min-w-[62rem] cursor-pointer items-center gap-5 rounded-xl border border-outline-variant bg-surface-container-lowest px-5 py-3 shadow-sm transition-colors hover:border-primary/50 hover:bg-surface-container-high sm:mx-5">
-                <div className="flex aspect-video w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-variant text-on-surface-variant">
+              <div key={service._id} onClick={() => onEditService(service)} className="group relative mx-3 flex cursor-pointer flex-wrap items-center gap-4 lg:flex-nowrap lg:gap-5 rounded-xl border border-outline-variant bg-surface-container-lowest px-5 py-3 shadow-sm transition-colors hover:border-primary/50 hover:bg-surface-container-high sm:mx-5">
+                <div className="flex aspect-video w-16 shrink-0 lg:w-24 items-center justify-center overflow-hidden rounded-lg bg-surface-variant text-on-surface-variant">
                   {(service.coverImage === undefined ? service.image : service.coverImage) && isImageUrl((service.coverImage === undefined ? service.image : service.coverImage)) ? <ReliableImage src={(service.coverImage === undefined ? service.image : service.coverImage) || undefined} alt="" aria-hidden="true" className="h-full w-full object-contain" /> : <Wrench aria-hidden="true" size={22} />}
                 </div>
-                <div className="w-64 min-w-0 shrink-0">
-                  <span className="inline-flex min-w-0 items-center gap-1">
-                    <p className="truncate font-semibold text-on-surface">{service.name}</p>
+                <div className="min-w-0 flex-1 lg:w-56 lg:flex-none">
+                  <span className="flex min-w-0 max-w-full items-center gap-1">
+                    <p className="min-w-0 break-words font-semibold text-on-surface lg:truncate">{service.name}</p>
                     <CatalogTooltip label={`Xem mô tả dịch vụ ${service.name}`} content={service.description || 'Chưa có mô tả'} />
                   </span>
                 </div>
-                <div className="-ml-2 grid min-w-0 flex-1 grid-cols-[1.15fr_1fr_1fr_1.5fr_1fr] items-center gap-4 text-center text-sm text-on-surface-variant">
-                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-[10px] uppercase tracking-wide">Loại giá</small><strong className="font-semibold text-on-surface">{service.serviceType === 'fixed_price' ? 'Giá cố định' : 'Giá linh hoạt'}</strong></span>
-                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-[10px] uppercase tracking-wide">Giá</small><strong className="font-semibold text-on-surface">{price == null ? 'Chưa có giá' : serviceMoney.format(price)}</strong></span>
-                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-[10px] uppercase tracking-wide">Tùy chọn</small><strong className="font-semibold text-on-surface">{optionsLoading ? 'Đang tải…' : optionCounts[service._id] ?? 0}</strong></span>
-                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-[10px] uppercase tracking-wide">Đường dẫn định danh</small><strong className="break-all whitespace-normal font-medium text-on-surface-variant">/{service.slug}</strong></span>
-                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-[10px] uppercase tracking-wide">Cập nhật</small><strong className="font-medium text-on-surface-variant">{service.updatedAt ? serviceDateFormatter.format(new Date(service.updatedAt)) : '—'}</strong></span>
+                <div className="order-last grid w-full min-w-0 grid-cols-2 items-center gap-3 text-sm text-on-surface-variant lg:order-none lg:-ml-2 lg:w-auto lg:flex-1 lg:grid-cols-[1.15fr_1fr_1fr_1.5fr_1fr] lg:gap-4 lg:text-center">
+                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-label-sm font-medium">Loại giá</small><strong className="font-semibold text-on-surface">{service.serviceType === 'fixed_price' ? 'Giá cố định' : 'Giá linh hoạt'}</strong></span>
+                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-label-sm font-medium">Giá</small><strong className="font-semibold text-on-surface">{price == null ? 'Chưa có giá' : serviceMoney.format(price)}</strong></span>
+                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-label-sm font-medium">Tùy chọn</small><strong className="font-semibold text-on-surface">{optionsLoading ? 'Đang tải…' : optionCounts[service._id] ?? 0}</strong></span>
+                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-label-sm font-medium">Đường dẫn</small><strong title={`/${service.slug}`} className="truncate font-medium text-on-surface-variant">/{service.slug}</strong></span>
+                    <span className="flex min-w-0 flex-col gap-0.5"><small className="text-label-sm font-medium">Cập nhật</small><strong className="font-medium text-on-surface-variant">{service.updatedAt ? serviceDateFormatter.format(new Date(service.updatedAt)) : '—'}</strong></span>
                 </div>
-                <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+                <div className="ml-auto flex w-full shrink-0 items-center justify-end gap-2 sm:gap-3 lg:w-auto">
                   <CatalogStatusPill name={service.name} active={service.isActive} busy={statusBusy.includes(`service:${service._id}`)} onToggle={() => onToggleService(service)} />
-                  <button type="button" onClick={(event) => { event.stopPropagation(); onEditService(service); }} className="rounded-lg p-2 text-on-surface-variant hover:bg-primary/10 hover:text-primary" aria-label="Sửa dịch vụ">
+                  <button type="button" onClick={(event) => { event.stopPropagation(); onEditService(service); }} className="rounded-lg p-2 text-on-surface-variant hover:bg-primary/10 hover:text-primary" aria-label={`Sửa dịch vụ ${service.name}`}>
                     <Pencil aria-hidden="true" size={20} />
                   </button>
                 </div>
@@ -141,7 +143,7 @@ export default function AdminCategoriesPage() {
       addToast(editingService ? 'Đã cập nhật dịch vụ.' : 'Đã thêm dịch vụ.', 'success');
       await c.reload();
     } catch (error) {
-      addToast(error instanceof Error ? error.message : 'Không thể cập nhật dịch vụ.', 'error');
+      addToast(getErrorMessage(error, 'Không thể cập nhật dịch vụ.'), 'error');
     } finally {
       setServiceBusy(false);
     }
@@ -184,7 +186,7 @@ export default function AdminCategoriesPage() {
       setServiceOptions(await categoryServiceApi.listServiceOptions(editingService._id));
       addToast(editingOption ? 'Đã cập nhật tùy chọn.' : 'Đã thêm tùy chọn.', 'success');
     } catch (error) {
-      setOptionFormError(error instanceof Error ? error.message : 'Không thể lưu tùy chọn.');
+      setOptionFormError(getErrorMessage(error, 'Không thể lưu tùy chọn.'));
     } finally {
       setServiceBusy(false);
     }
@@ -199,11 +201,18 @@ export default function AdminCategoriesPage() {
       setServiceOptions(current => current.map(item => item._id === updated._id ? updated : item));
       addToast(updated.isActive ? 'Đã bật hiển thị tùy chọn.' : 'Đã tắt hiển thị tùy chọn.', 'success');
     } catch (error) {
-      addToast(error instanceof Error ? error.message : 'Không thể cập nhật trạng thái tùy chọn. Vui lòng thử lại.', 'error');
+      addToast(getErrorMessage(error, 'Không thể cập nhật trạng thái tùy chọn. Vui lòng thử lại.'), 'error');
     } finally {
       optionStatusRequests.current.delete(option._id);
       setOptionStatusBusy([...optionStatusRequests.current]);
     }
+  };
+
+  // Tắt hiển thị ảnh hưởng ngay tới khách hàng nên cần xác nhận; bật lại thì chạy luôn.
+  const [disableTarget, setDisableTarget] = useState<{ item: Parameters<typeof c.toggleStatus>[0]; kind: 'category' | 'service' } | null>(null);
+  const requestToggle = (item: Parameters<typeof c.toggleStatus>[0], kind: 'category' | 'service') => {
+    if (item.isActive) setDisableTarget({ item, kind });
+    else void c.toggleStatus(item, kind);
   };
 
   const sortedCategories = useMemo(
@@ -223,7 +232,7 @@ export default function AdminCategoriesPage() {
   const columns = buildCategoryTableColumns({
         serviceCounts: c.serviceCounts,
         onEdit: c.openEdit,
-        onToggleStatus: (category) => void c.toggleStatus(category, 'category'),
+        onToggleStatus: (category) => requestToggle(category, 'category'),
         statusBusy: c.statusBusy,
         pinnedIds: c.pinnedIds,
         onTogglePin: c.togglePinned,
@@ -263,12 +272,13 @@ export default function AdminCategoriesPage() {
           onStatusFilterChange={c.setStatusFilter}
           sortOrder={c.sortOrder}
           onSortOrderChange={c.setSortOrder}
-          onRefresh={() => void c.reload()}
           onCreate={c.openCreate}
         />
 
         <AsyncState
           loading={c.loading}
+          error={c.error}
+          onRetry={() => void c.reload()}
           skeleton={
             <TableSkeleton columns={columns.length} rowCount={c.LIMIT} />
           }
@@ -285,7 +295,7 @@ export default function AdminCategoriesPage() {
                 optionCounts={c.optionCounts}
                 optionsLoading={c.optionsLoadingId === category._id}
                 onEditService={openEditService}
-                onToggleService={(service) => void c.toggleStatus(service, 'service')}
+                onToggleService={(service) => requestToggle(service, 'service')}
                 statusBusy={c.statusBusy}
                 categoryActive={category.isActive}
               />
@@ -310,6 +320,16 @@ export default function AdminCategoriesPage() {
           onChange={c.changePage}
         />
       </div>
+
+      <ConfirmDialog
+        open={Boolean(disableTarget)}
+        title={disableTarget?.kind === 'category' ? 'Ngừng hoạt động danh mục' : 'Ngừng hoạt động dịch vụ'}
+        message={`Ngừng hoạt động "${disableTarget?.item.name ?? ''}"? Khách hàng sẽ không còn thấy và không đặt mới được ${disableTarget?.kind === 'category' ? 'các dịch vụ trong danh mục này' : 'dịch vụ này'}.`}
+        variant="danger"
+        confirmLabel="Ngừng hoạt động"
+        onCancel={() => setDisableTarget(null)}
+        onConfirm={() => { if (disableTarget) void c.toggleStatus(disableTarget.item, disableTarget.kind); setDisableTarget(null); }}
+      />
 
       <CategoryFormModal
         open={Boolean(c.modal)}

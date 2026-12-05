@@ -24,6 +24,7 @@ function modalSession(initialOverflow = '') {
         useEffect(callback) { const cleanup = callback(); if (cleanup) cleanups.push(cleanup); },
       };
       if (name === 'react-dom') return { createPortal: (element) => element };
+      if (name === 'lucide-react') return { X: () => null };
       if (name === 'react/jsx-runtime') return { jsx: () => null, jsxs: () => null };
       throw new Error(`Module chưa được giả lập: ${name}`);
     },

@@ -9,7 +9,7 @@ export const supportTableColumns: Array<DataTableColumn<AdminSupportTicket>> = [
   {
     key: "ticket",
     header: "Yêu cầu",
-    className: "min-w-[280px] w-[30%]",
+    className: "min-w-[200px] w-[28%]",
     render: (ticket) => (
       <div className="w-full max-w-[384px] whitespace-normal [overflow-wrap:anywhere]">
         <p className="font-bold">{ticket.subject}</p>
@@ -22,7 +22,7 @@ export const supportTableColumns: Array<DataTableColumn<AdminSupportTicket>> = [
   {
     key: "requester",
     header: "Người gửi",
-    className: "min-w-[220px]",
+    className: "min-w-[170px]",
     render: (ticket) => (
       <div className="w-full max-w-[320px] whitespace-normal [overflow-wrap:anywhere]">
         <p className="font-semibold">{(ticket.requesterId?.fullName || "Người dùng không còn khả dụng")}</p>
@@ -33,25 +33,25 @@ export const supportTableColumns: Array<DataTableColumn<AdminSupportTicket>> = [
   {
     key: "priority",
     header: "Ưu tiên",
-    className: "min-w-[100px] whitespace-nowrap",
+    className: "whitespace-nowrap",
     render: (ticket) => <SupportPriorityBadge priority={ticket.priority} />,
   },
   {
     key: "status",
     header: "Trạng thái",
-    className: "min-w-[150px] whitespace-nowrap",
+    className: "whitespace-nowrap",
     render: (ticket) => <SupportStatusBadge status={ticket.status} />,
   },
   {
     key: "assignee",
     header: "Phụ trách",
-    className: "min-w-[170px] text-sm [overflow-wrap:anywhere]",
+    className: "min-w-[120px] text-sm",
     render: (ticket) => ticket.assignedAdminId?.fullName || <span className="text-error">Chưa phân công</span>,
   },
   {
     key: "age",
     header: "Thời gian chờ",
-    className: "min-w-[150px] whitespace-nowrap text-sm tabular-nums",
+    className: "whitespace-nowrap text-sm tabular-nums",
     render: (ticket) => (
       <>
         <Clock3 size={15} className="mr-1 inline" />

@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/utils/apiError';
 import { ReliableImage } from '@/components/common/ReliableImage';
 import { AdminToastNotice } from '../shared/AdminToastNotice';
 import { useEffect, useRef, useState } from 'react';
@@ -59,7 +60,7 @@ export function ServiceImagesEditor({ coverImage, galleryImages, disabled, onBus
       setPending({ image, url, hash, target });
     } catch (err) {
       if (url) URL.revokeObjectURL(url);
-      if (mounted.current) setError(err instanceof Error ? err.message : 'Không thể đọc ảnh');
+      if (mounted.current) setError(getErrorMessage(err, 'Không thể đọc ảnh'));
     } finally { if (mounted.current) setLoading(false); }
   };
   const upload = async (file: File) => {

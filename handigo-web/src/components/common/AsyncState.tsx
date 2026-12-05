@@ -26,7 +26,8 @@ export function AsyncState({
   skeleton,
   children,
 }: AsyncStateProps) {
-  const admin = useAdminErrorToast(error);
+  // Trang admin vẫn bắn toast, đồng thời giữ khối lỗi tại chỗ để thử lại.
+  useAdminErrorToast(error);
   if (loading) {
     if (skeleton) return <SkeletonRegion>{skeleton}</SkeletonRegion>;
     return (
@@ -40,7 +41,6 @@ export function AsyncState({
     );
   }
   if (error) {
-    if (admin) return null;
     return (
       <div role="alert" className="rounded-lg border border-error/20 bg-error/10 p-6 text-center text-error">
         <p>{error}</p>
