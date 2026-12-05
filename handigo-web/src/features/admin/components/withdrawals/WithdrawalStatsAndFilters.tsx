@@ -1,4 +1,5 @@
-import { RefreshCw } from "lucide-react";
+import { Banknote, ListChecks } from "lucide-react";
+import { StatCard } from "../shared/StatCard";
 import { TableToolbar } from "@/components/common/dashboard/TableToolbar";
 import type { WithdrawalStatus } from "../../types/admin.types";
 import { withdrawalFilterOptions } from "./withdrawal-table-columns";
@@ -8,26 +9,19 @@ interface WithdrawalStatsAndFiltersProps {
   /** Giá trị hiện tại từ `AdminQuery.status` (`string`) — so khớp với `option.value` khi render. */
   statusValue: string;
   onStatusChange: (value: WithdrawalStatus | "") => void;
-  loading: boolean;
-  onRefresh: () => void;
 }
 
-/** Ô thống kê + bộ lọc trạng thái/nút làm mới, tách khỏi trang để giữ dưới 200 dòng. */
+/** Ô thống kê + bộ lọc trạng thái, tách khỏi trang để giữ dưới 200 dòng. */
 export function WithdrawalStatsAndFilters({
   stats,
   statusValue,
   onStatusChange,
-  loading,
-  onRefresh,
 }: WithdrawalStatsAndFiltersProps) {
   return (
     <>
-      <section className="grid gap-3 sm:grid-cols-3">
-        {stats.map((item) => (
-          <div key={item.label} className="rounded-lg border border-outline-variant/40 bg-surface-container-lowest p-4">
-            <p className="text-sm text-on-surface-variant">{item.label}</p>
-            <p className="mt-1 text-title-lg font-bold text-on-surface">{item.value}</p>
-          </div>
+      <section className="grid gap-3 sm:grid-cols-2">
+        {stats.map((item, index) => (
+          <StatCard key={item.label} icon={index === 0 ? ListChecks : Banknote} label={item.label} value={item.value} />
         ))}
       </section>
 
@@ -52,17 +46,6 @@ export function WithdrawalStatsAndFilters({
               );
             })}
           </div>
-        }
-        actions={
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-outline-variant px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-50"
-          >
-            <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
-            Làm mới
-          </button>
         }
       />
     </>

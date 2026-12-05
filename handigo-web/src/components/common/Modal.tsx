@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 
 interface ModalProps {
   open: boolean;
@@ -163,7 +164,7 @@ export function Modal({
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
             aria-label="Đóng"
           >
-            x
+            <X aria-hidden="true" size={20} />
           </button>
         </div>
         <div ref={contentRef} className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 ${compact ? 'py-4' : 'py-5 sm:px-8 sm:py-6'}`}>

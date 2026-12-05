@@ -29,7 +29,7 @@ export function AdminRefreshButton({
       className="ml-auto inline-flex items-center justify-center gap-2 self-end rounded-xl border border-outline-variant text-primary hover:bg-surface-container-low disabled:opacity-40 lg:self-center"
     >
       <RefreshCw aria-hidden="true" size={18} className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
-      Làm mới
+      <span className="max-sm:sr-only">Làm mới</span>
     </button>
   );
 }

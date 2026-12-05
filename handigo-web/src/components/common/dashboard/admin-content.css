@@ -5,9 +5,7 @@
 }
 
 .application-summary-card {
-  --summary-accent: #475569;
-  --summary-border: #e2e8f0;
-  --summary-background: #fff;
+  --summary-accent: var(--color-primary);
   display: flex;
   min-width: 0;
   min-height: 92px;
@@ -15,24 +13,27 @@
   justify-content: space-between;
   gap: 8px;
   padding: 16px;
-  border: 1px solid var(--summary-border);
-  border-radius: 14px;
-  background: var(--summary-background);
-  color: var(--summary-accent);
+  border: 1px solid color-mix(in srgb, var(--color-outline-variant) 40%, transparent);
+  border-radius: 16px;
+  background: var(--color-surface-container-lowest);
+  color: var(--color-on-surface);
   text-align: left;
-  box-shadow: 0 2px 5px rgb(15 23 42 / 4%);
 }
 
-.application-summary-card--amber { --summary-accent: #92400e; --summary-border: #fde68a; --summary-background: #fffbeb; }
-.application-summary-card--blue { --summary-accent: #1d4ed8; --summary-border: #bfdbfe; --summary-background: #eff6ff; }
-.application-summary-card--green { --summary-accent: #047857; --summary-border: #a7f3d0; --summary-background: #ecfdf5; }
-.application-summary-card--rose { --summary-accent: #be123c; --summary-border: #fecdd3; --summary-background: #fff1f2; }
+.application-summary-card--amber { --summary-accent: var(--color-warning); }
+.application-summary-card--green { --summary-accent: var(--color-success); }
+.application-summary-card--rose { --summary-accent: var(--color-error); }
 .application-summary-card[aria-pressed="true"] { outline: 2px solid var(--summary-accent); outline-offset: 2px; }
 .application-summary-card:hover { border-color: var(--summary-accent); }
 .application-summary-card:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
-.application-summary-icon { display: grid; width: 34px; height: 34px; flex-shrink: 0; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--summary-accent) 10%, transparent); }
+.application-summary-icon { display: grid; width: 34px; height: 34px; flex-shrink: 0; place-items: center; border-radius: 12px; color: var(--summary-accent); background: color-mix(in srgb, var(--summary-accent) 10%, transparent); }
 
 .application-filters .form-select { min-width: 0; }
+/* Mobile: nút trên tiêu đề nằm cùng hàng, "Làm mới" chỉ còn biểu tượng. */
+@media (max-width: 39.99rem) {
+  .admin-content .admin-page-header:not(.admin-overview-header):not(.admin-revenue-header) { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .admin-content .admin-page-header:not(.admin-overview-header):not(.admin-revenue-header) > :first-child { flex: 1 1 14rem; min-width: 0; }
+}
 .application-filters .form-select__label,
 .application-filters .application-filter-label,
 .application-filters .application-filter-date > div > span {
@@ -41,10 +42,9 @@
   margin: 0 0 6px;
   padding: 0;
   color: var(--color-on-surface-variant);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--text-label-sm);
+  font-weight: 600;
   line-height: 16px;
-  text-transform: uppercase;
 }
 .application-filters .form-select__control,
 .application-filters .application-search,
@@ -54,9 +54,9 @@
   min-height: 44px;
   padding: 10px 12px;
   border: 1px solid var(--color-outline-variant);
-  border-radius: 10px;
+  border-radius: 12px;
   background-color: var(--color-surface-container-lowest);
-  font-size: 13px;
+  font-size: var(--text-label-md);
   line-height: 22px;
 }
 .application-filters .application-search { padding-left: 38px; }
@@ -84,7 +84,7 @@
   min-width: 0;
   margin: 0;
   font-family: var(--font-headline-lg);
-  font-size: 28px;
+  font-size: var(--text-headline-md);
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -122,7 +122,7 @@
   padding: 0 4px;
   background: var(--color-surface-container-lowest);
   color: var(--color-on-surface-variant);
-  font-size: 11px;
+  font-size: var(--text-label-sm);
   line-height: 14px;
 }
 
@@ -135,7 +135,7 @@
   border-radius: 12px;
   background: var(--color-surface-container-lowest);
   color: var(--color-on-surface);
-  font-size: 14px;
+  font-size: var(--text-label-md);
 }
 
 .admin-content .admin-header-summary {
@@ -153,7 +153,7 @@
   flex-shrink: 0;
   padding: 10px 16px;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: var(--text-label-md);
   font-weight: 600;
   line-height: 20px;
   box-shadow: none;
@@ -193,7 +193,7 @@
   }
 
   .admin-content .admin-page-header h1 {
-    font-size: 36px;
+    font-size: var(--text-headline-lg);
   }
 
   .admin-content .admin-page-title > span {
@@ -203,3 +203,30 @@
     white-space: nowrap;
   }
 }
+
+/* Màn hẹp: mỗi hàng của bảng thành một thẻ, nhãn cột đứng cạnh giá trị. */
+@media (max-width: 47.99rem) {
+  .admin-content .data-table { overflow: visible; border: 0; background: transparent; }
+  .admin-content .data-table table,
+  .admin-content .data-table tbody,
+  .admin-content .data-table tr,
+  .admin-content .data-table td { display: block; width: 100%; min-width: 0 !important; max-width: none !important; }
+  .admin-content .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-content .data-table tbody tr { margin-bottom: 12px; padding: 8px 0; border: 1px solid color-mix(in srgb, var(--color-outline-variant) 60%, transparent); border-radius: 16px; background: var(--color-surface-container-lowest); }
+  .admin-content .data-table td { padding: 6px 16px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .admin-content .data-table td[data-label]:not(:first-child) { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: 12px; }
+  .admin-content .data-table td[data-label]:not(:first-child)::before { content: attr(data-label); font-size: var(--text-label-sm); font-weight: 600; color: var(--color-on-surface-variant); font-family: var(--font-body-md); }
+  .admin-content .data-table .data-cell { min-width: 0; }
+  .admin-content .data-table .data-cell > .justify-end { justify-content: flex-start; }
+}
+
+/* Ô chọn và ô nhập trong bộ lọc dùng chung một dáng ở mọi trang quản trị. */
+.admin-content select:not(.form-select__control) {
+  min-height: 44px;
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 12px;
+  background-color: var(--color-surface-container-lowest);
+  font-size: var(--text-label-md);
+}
+.admin-content :is(select, input, textarea):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.admin-content :is(.tabular-nums, table) { font-variant-numeric: tabular-nums; }

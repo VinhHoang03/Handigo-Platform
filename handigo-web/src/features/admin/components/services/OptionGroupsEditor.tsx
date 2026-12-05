@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/utils/apiError';
 import { useState } from 'react';
 import { useToast, useToastFeedback } from '@/components/common/Toast';
 import { AdminToastNotice } from '../shared/AdminToastNotice';
@@ -15,7 +16,7 @@ export function OptionGroupsEditor({ service, onSaved }: { service: Service; onS
     try {
       const result = await categoryServiceApi.updateService(service._id, { optionGroups: next } as Parameters<typeof categoryServiceApi.updateService>[1]);
       onSaved(result); setName(''); addToast('Đã lưu nhóm tùy chọn.', 'success');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không thể lưu nhóm tùy chọn.'); }
+    } catch (cause) { setError(getErrorMessage(cause, 'Không thể lưu nhóm tùy chọn.')); }
     finally { setBusy(false); }
   };
   return <fieldset disabled={busy} className="space-y-3 rounded-xl border border-outline-variant p-4">

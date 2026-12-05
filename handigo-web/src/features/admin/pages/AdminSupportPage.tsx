@@ -83,7 +83,7 @@ function AdminSupportWorkspace({ embedded }: { embedded: boolean }) {
               Không có yêu cầu hỗ trợ phù hợp.
             </div>
           }
-          minWidthClassName="min-w-[1170px]"
+          minWidthClassName="min-w-[900px]"
         />
       </AsyncState>
 

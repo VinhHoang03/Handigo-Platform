@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/utils/apiError';
 import { useToastFeedback } from "@/components/common/Toast";
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../api/admin.api';
@@ -11,7 +12,7 @@ export function useAdminList(mode: 'users' | 'applications', query: AdminQuery) 
     try {
       setLoading(true); setError('');
       setResult(mode === 'users' ? await adminApi.users(query) : await adminApi.applications(query));
-    } catch (e) { setError(e instanceof Error ? e.message : 'Không thể tải dữ liệu.'); }
+    } catch (e) { setError(getErrorMessage(e, 'Không thể tải dữ liệu.')); }
     finally { setLoading(false); }
   }, [mode, query, setError]);
   useEffect(() => {
@@ -19,7 +20,7 @@ export function useAdminList(mode: 'users' | 'applications', query: AdminQuery) 
     const request = mode === 'users' ? adminApi.users(query) : adminApi.applications(query);
     request
       .then((value) => { if (active) setResult(value); })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Không thể tải dữ liệu.'); })
+      .catch((e: unknown) => { if (active) setError(getErrorMessage(e, 'Không thể tải dữ liệu.')); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [mode, query, setError]);

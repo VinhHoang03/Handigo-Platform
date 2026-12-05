@@ -27,12 +27,14 @@ export function TableToolbar({ search, filters, fieldsClassName = "sm:grid-cols-
   const hasSearchOrFilters = Boolean(search || filters);
 
   return (
-    <section className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <section className="application-filters rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         {hasSearchOrFilters && (
           <div className={`grid min-w-0 flex-1 gap-3 ${fieldsClassName}`}>
             {search && (
-              <div className="relative min-w-0">
+              <label className="min-w-0">
+              <span className="application-filter-label">Tìm kiếm</span>
+              <span className="relative block">
               <Search aria-hidden="true" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
               <input
                 type="search"
@@ -42,9 +44,10 @@ export function TableToolbar({ search, filters, fieldsClassName = "sm:grid-cols-
                 aria-label={search.placeholder || "Tìm kiếm"}
                 disabled={search.disabled}
                 maxLength={search.maxLength ?? 100}
-                className="min-h-11 w-full rounded-xl border border-outline-variant pl-10 pr-3 disabled:bg-surface-container"
+                className="application-search disabled:bg-surface-container"
               />
-              </div>
+              </span>
+              </label>
             )}
             {filters}
           </div>

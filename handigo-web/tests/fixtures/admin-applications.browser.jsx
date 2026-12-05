@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { ApplicationSummary } from '../../src/features/admin/components/applications/ApplicationSummary';
 import { ApplicationFilters } from '../../src/features/admin/components/applications/ApplicationFilters';
 import { useAdminApplicationsController } from '../../src/features/admin/components/applications/useAdminApplicationsController';
@@ -44,7 +45,7 @@ async function run() {
   check(window.__applicationQuery.status === 'resubmitted', 'Không lọc được hồ sơ gửi lại.');
   check(buttons.every(button => button.getAttribute('aria-pressed') === 'false'), 'Thẻ không đồng bộ khi lọc thủ công.');
   check(buttons[0].textContent.includes('173'), 'Thiếu số lượng hồ sơ.');
-  root.render(<ToastProvider><ControllerFixture /></ToastProvider>);
+  root.render(<MemoryRouter><ToastProvider><ControllerFixture /></ToastProvider></MemoryRouter>);
   await wait(500);
   check(window.__applications.summary.counts?.[0] === 173 && window.__applications.summary.counts?.[1] === 15, 'Hook không tải được số lượng ban đầu.');
   check(window.__applications.summary.counts?.[2] === 0, 'Thẻ bổ sung vẫn đếm hồ sơ đã duyệt.');

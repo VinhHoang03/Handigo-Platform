@@ -5,6 +5,8 @@ import { AnimatedBackground } from "@/components/home/AnimatedBackground";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { DashboardSidebar } from "./DashboardSidebar";
 import { ProviderTopbar } from "./ProviderTopbar";
+import { AdminTopbar } from "./AdminTopbar";
+import { Menu } from "lucide-react";
 import { isNavItemActive, getDashboardNavLabel } from "./dashboardNavigation";
 import { NavPendingBadge } from "./NavPendingBadge";
 import { useAdminPendingCounts } from "@/features/admin/hooks/useAdminPendingCounts";
@@ -57,6 +59,7 @@ export function DashboardLayout({
   const user = useAuthStore((state) => state.user);
   const location = useLocation();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
   const currentRole = role ?? normalizeRole(user?.role);
   const isAdmin = currentRole === "ADMIN";
   const isProvider = currentRole === "PROVIDER";
@@ -83,9 +86,16 @@ export function DashboardLayout({
           switchLabel={switchLabel}
           onSwitch={onSwitch}
         />
+      ) : isAdmin && hasSidebar ? (
+        <AdminTopbar
+          navItems={navigationItems}
+          sidebarCollapsed={isSidebarCollapsed}
+          menuOpen={isAdminMenuOpen}
+          onMenuOpenChange={setIsAdminMenuOpen}
+          userAvatar={userAvatar}
+        />
       ) : (
         <Navbar
-          adminSidebar={isAdmin && hasSidebar ? (isSidebarCollapsed ? "collapsed" : "expanded") : undefined}
           role={currentRole}
           userAvatar={userAvatar}
           showStatusToggle={showStatusToggle}
@@ -108,7 +118,7 @@ export function DashboardLayout({
 
       <main
         id="main-content"
-        className={`relative min-h-dvh pb-12 ${isAdmin ? "pt-28 lg:pt-[88px]" : "pt-32"} transition-[padding-left] duration-300 motion-reduce:transition-none ${hasSidebar ? (isAdmin ? (isSidebarCollapsed ? "lg:pl-20" : "lg:pl-72") : "lg:pl-24 xl:pl-28") : ""}`}
+        className={`relative min-h-dvh pb-12 ${isAdmin ? "pt-20" : "pt-32"} transition-[padding-left] duration-300 motion-reduce:transition-none ${hasSidebar ? (isAdmin ? (isSidebarCollapsed ? "lg:pl-20" : "lg:pl-72") : "lg:pl-24 xl:pl-28") : ""}`}
       >
         <div
           className={`mx-auto px-4 sm:px-5 ${isProvider ? "provider-content space-y-5" : isAdmin ? "admin-content space-y-4" : "space-y-8"} ${
@@ -124,7 +134,7 @@ export function DashboardLayout({
 
         {hasSidebar && (
           <nav className="fixed bottom-0 left-0 right-0 z-50 grid grid-cols-4 border-t border-outline-variant/30 bg-surface-container-lowest/92 px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl lg:hidden">
-            {navigationItems.slice(0, 4).map((item) => {
+            {navigationItems.slice(0, isAdmin ? 3 : 4).map((item) => {
               const active = isNavItemActive(location.pathname, item);
               const className = `flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-center ${active ? "bg-primary/10 text-primary" : "text-on-surface-variant"}`;
 
@@ -136,7 +146,7 @@ export function DashboardLayout({
                     aria-disabled="true"
                   >
                     <item.icon aria-hidden="true" size={20} />
-                    <span className="max-w-full truncate text-[10px] font-medium">
+                    <span className="max-w-full truncate text-label-sm font-medium">
                       {item.label}
                     </span>
                   </span>
@@ -148,12 +158,18 @@ export function DashboardLayout({
                   <span className="relative inline-flex shrink-0"><item.icon aria-hidden="true" size={20} />
                     <NavPendingBadge count={item.pendingCount} compact stale={item.pendingStale} />
                   </span>
-                  <span className="max-w-full truncate text-[10px] font-medium">
-                    {item.label}
+                  <span className="max-w-full truncate text-label-sm font-medium">
+                    {item.shortLabel ?? item.label}
                   </span>
                 </Link>
               );
             })}
+            {isAdmin && (
+              <button type="button" onClick={() => setIsAdminMenuOpen(true)} aria-expanded={isAdminMenuOpen} className="flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-on-surface-variant">
+                <Menu aria-hidden="true" size={20} />
+                <span className="text-label-sm font-medium">Thêm</span>
+              </button>
+            )}
           </nav>
         )}
       </main>

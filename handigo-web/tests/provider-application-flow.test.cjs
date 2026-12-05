@@ -201,7 +201,8 @@ test('Thông báo duyệt ban đầu giải thích và kết thúc phiên, bổ 
   const { useNotificationFeed } = load('../../components/common/notification-bell/useNotificationFeed.ts', {
     react,
     '@/features/notification/api/notification.api': { notificationApi: {} },
-    './notificationBell.utils': { getNotificationPath: () => '#', getErrorMessage: () => '', isNotificationForUser: () => true },
+    './notificationBell.utils': { getNotificationPath: () => '#', getErrorMessage: () => '', isNotificationForUser: () => true,
+      getNotificationContent: (item) => item.content },
     '@/features/notification/hooks/useNotificationAccount': { useNotificationAccount: () => ({
       accountId: 'nguoi-dung', isCurrentAccount: () => true,
     }) },

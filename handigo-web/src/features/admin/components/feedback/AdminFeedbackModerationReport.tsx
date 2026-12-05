@@ -20,9 +20,9 @@ interface Props {
 const sourceLabels = { rules: 'Bộ lọc từ ngữ', ai: 'AI', unavailable: 'AI chưa sẵn sàng hoặc lỗi', unknown: 'Dữ liệu cũ' };
 const decisionLabels = { allow: 'Cho phép', block: 'Chặn gửi', review: 'Cần kiểm tra' };
 const decisionStyles = {
-  allow: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
-  block: 'bg-rose-50 text-rose-700 ring-rose-600/15',
-  review: 'bg-amber-50 text-amber-800 ring-amber-600/15',
+  allow: 'bg-success/10 text-success ring-success/15',
+  block: 'bg-error/10 text-error ring-error/15',
+  review: 'bg-warning/10 text-warning ring-warning/15',
 };
 
 export function AdminFeedbackModerationReport({ onClose, onOpenFeedback, onShowFeedback, onViewHidden, revision }: Props) {
@@ -66,10 +66,10 @@ export function AdminFeedbackModerationReport({ onClose, onOpenFeedback, onShowF
   const summary = result?.summary;
   const count = (value?: number) => loading || error ? '—' : (value ?? 0).toLocaleString('vi-VN');
   const statistics = [
-    { label: 'Cần xem lại', value: summary?.needsReview, icon: CircleAlert, tone: 'text-amber-700 bg-amber-50', note: 'Đang chờ quyết định' },
+    { label: 'Cần xem lại', value: summary?.needsReview, icon: CircleAlert, tone: 'text-warning bg-warning/10', note: 'Đang chờ quyết định' },
     { label: 'Đang ẩn', value: summary?.hidden, icon: EyeOff, tone: 'text-primary bg-primary/8', note: 'Chưa hiển thị công khai' },
-    { label: 'Đã chặn', value: summary?.blocked, icon: ShieldX, tone: 'text-rose-700 bg-rose-50', note: `${count(summary?.rulesBlocked)} bởi bộ lọc từ ngữ` },
-    { label: 'Được phép', value: summary?.allowed, icon: ShieldCheck, tone: 'text-emerald-700 bg-emerald-50', note: 'Nội dung phù hợp' },
+    { label: 'Đã chặn', value: summary?.blocked, icon: ShieldX, tone: 'text-error bg-error/10', note: `${count(summary?.rulesBlocked)} bởi bộ lọc từ ngữ` },
+    { label: 'Được phép', value: summary?.allowed, icon: ShieldCheck, tone: 'text-success bg-success/10', note: 'Nội dung phù hợp' },
   ] as const;
   const views = [
     { value: 'attention', label: 'Cần xem lại', count: summary?.needsReview },
@@ -107,14 +107,14 @@ export function AdminFeedbackModerationReport({ onClose, onOpenFeedback, onShowF
             <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${tone}`}><Icon size={16} aria-hidden="true" /></span>
           </div>
           <p className="mt-3 text-3xl font-semibold tracking-tight text-on-surface tabular-nums">{count(value)}</p>
-          <p className="mt-1.5 text-[11px] leading-5 text-on-surface-variant">{note}</p>
+          <p className="mt-1.5 text-xs leading-5 text-on-surface-variant">{note}</p>
         </div>)}
       </section>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-surface-container-low/70 px-4 py-3 text-xs text-on-surface-variant">
         <span className="inline-flex items-center gap-1.5"><EyeOff size={14} aria-hidden="true" />Đã lưu ẩn <strong className="font-semibold text-on-surface tabular-nums">{count(summary?.savedHidden)}</strong></span>
         <span className="inline-flex items-center gap-1.5"><CheckCheck size={14} aria-hidden="true" />Admin đã duyệt <strong className="font-semibold text-on-surface tabular-nums">{count(summary?.approvedByAdmin)}</strong></span>
-        <span className="inline-flex items-center gap-1.5"><CircleAlert size={14} aria-hidden="true" />AI cần kiểm tra <strong className={summary?.unavailable ? 'font-semibold text-amber-800 tabular-nums' : 'font-semibold text-on-surface tabular-nums'}>{count(summary?.unavailable)}</strong></span>
+        <span className="inline-flex items-center gap-1.5"><CircleAlert size={14} aria-hidden="true" />AI cần kiểm tra <strong className={summary?.unavailable ? 'font-semibold text-warning tabular-nums' : 'font-semibold text-on-surface tabular-nums'}>{count(summary?.unavailable)}</strong></span>
       </div>
 
       <section className="overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest" aria-label="Kết quả kiểm duyệt">
@@ -123,7 +123,7 @@ export function AdminFeedbackModerationReport({ onClose, onOpenFeedback, onShowF
             {views.map(view => <button key={view.value} type="button" aria-pressed={query.view === view.value}
               onClick={() => setQuery({ ...query, view: view.value, page: 1 })}
               className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-3 pb-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary ${query.view === view.value ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:border-outline-variant hover:text-on-surface'}`}>
-              {view.label}<span className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${query.view === view.value ? 'bg-primary/10 text-primary' : 'bg-surface-container-low text-on-surface-variant'}`}>{count(view.count)}</span>
+              {view.label}<span className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${query.view === view.value ? 'bg-primary/10 text-primary' : 'bg-surface-container-low text-on-surface-variant'}`}>{count(view.count)}</span>
             </button>)}
           </div>
           <button type="button" onClick={onViewHidden} className="mb-3 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary">
@@ -140,17 +140,17 @@ export function AdminFeedbackModerationReport({ onClose, onOpenFeedback, onShowF
                 <div className="flex flex-wrap items-center gap-2">
                   <MessageSquare size={15} className="text-on-surface-variant" aria-hidden="true" />
                   <h4 className="text-sm font-semibold text-on-surface">{item.kind === 'comment' ? 'Đánh giá khách hàng' : 'Phản hồi của thợ'}</h4>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold ring-1 ring-inset ${decisionStyles[item.decision]}`}>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold ring-1 ring-inset ${decisionStyles[item.decision]}`}>
                     <span className="h-1 w-1 rounded-full bg-current" aria-hidden="true" />{decisionLabels[item.decision]}
                   </span>
                 </div>
-                <time className="text-[11px] text-on-surface-variant" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString('vi-VN')}</time>
+                <time className="text-xs text-on-surface-variant" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString('vi-VN')}</time>
               </div>
               <p className="whitespace-pre-wrap break-words border-l-2 border-outline-variant/50 pl-3 text-sm leading-7 text-on-surface">{item.content}</p>
               <div className="flex gap-2 rounded-xl bg-surface-container-low/60 p-3">
                 <Sparkles size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant">{sourceLabels[item.source]}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">{sourceLabels[item.source]}</p>
                   <p className="mt-1 break-words text-xs leading-5 text-on-surface-variant">{item.reason}</p>
                 </div>
               </div>
@@ -172,7 +172,7 @@ export function AdminFeedbackModerationReport({ onClose, onOpenFeedback, onShowF
               </div>
             </article>)}
           </div> : <div className="flex w-full min-w-0 flex-col items-center px-5 py-12 text-center">
-            <span className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><ShieldCheck size={27} aria-hidden="true" /></span>
+            <span className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-success/10 text-success"><ShieldCheck size={27} aria-hidden="true" /></span>
             <h4 className="text-sm font-semibold text-on-surface">{query.view === 'attention' ? 'Không có nội dung cần xem lại' : 'Chưa có kết quả phù hợp'}</h4>
             <p className="mt-2 w-full min-w-0 max-w-[32rem] whitespace-normal break-normal text-sm leading-6 text-on-surface-variant">Bạn có thể chọn khoảng thời gian khác để xem thêm kết quả kiểm duyệt.</p>
           </div>}

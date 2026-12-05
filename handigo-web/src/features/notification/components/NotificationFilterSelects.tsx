@@ -14,6 +14,7 @@ export function NotificationFilterSelects({
   return (
     <div className="flex flex-col gap-3 sm:flex-row">
       <select
+        aria-label="Lọc theo loại thông báo"
         value={query.type || ""}
         onChange={(event) =>
           onQueryChange({
@@ -32,6 +33,7 @@ export function NotificationFilterSelects({
         ))}
       </select>
       <select
+        aria-label="Lọc theo trạng thái đọc"
         value={query.isRead === "" ? "" : String(query.isRead)}
         onChange={(event) => {
           const value = event.target.value;

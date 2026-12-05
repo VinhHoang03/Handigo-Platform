@@ -5,6 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
+const withExtension = (base) => (fs.existsSync(`${base}.ts`) ? `${base}.ts` : `${base}.tsx`);
+
 function load(relative, modules = {}) {
   const filename = path.isAbsolute(relative) ? relative : path.join(__dirname, '../src', relative);
   const exports = {};
@@ -12,8 +14,8 @@ function load(relative, modules = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { exports, require(name) {
     if (name in modules) return modules[name];
-    if (name.startsWith('@/')) return load(`${name.slice(2)}.ts`, modules);
-    if (name.startsWith('.')) return load(path.resolve(path.dirname(filename), `${name}.ts`), modules);
+    if (name.startsWith('@/')) return load(withExtension(path.join(__dirname, '../src', name.slice(2))), modules);
+    if (name.startsWith('.')) return load(withExtension(path.resolve(path.dirname(filename), name)), modules);
     return require(name);
   } }, { filename });
   return exports;
@@ -45,16 +47,17 @@ test('Bản đồ hiển thị trực tiếp, không có nút hiện/ẩn và kh
   let locations = 0;
   const { AddressBookFormFields } = load('features/profile/components/AddressBookFormFields.tsx', {
     'lucide-react': { LocateFixed: 'locate', RefreshCw: 'loading' },
+    react: { useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}] },
     '@/components/common/LocationPickerMap': { LocationPickerMap: 'map' },
     '@/components/common/SearchableSelect': { SearchableSelect: 'select' },
     '@/components/common/FloatingField': { FloatingTextarea: 'textarea' },
     './AddressLineSuggestInput': { AddressLineSuggestInput: 'suggest-input' },
   });
-  const render = () => AddressBookFormFields({ addressForm: {}, provinceOptions: [], wardOptions: [], onUseCurrentLocation: () => locations++ });
+  const render = () => AddressBookFormFields({ addressForm: {}, provinceOptions: [], wardOptions: [], onInputChange() {}, onUseCurrentLocation: () => locations++ });
   const tree = render();
   assert.ok(find(tree, node => node.type === 'map'));
   assert.equal(locations, 0);
   assert.equal(find(tree, node => node.type === 'button' && node.props['aria-expanded'] !== undefined), undefined);
-  find(tree, node => node.type === 'button').props.onClick();
+  find(tree, node => node.type === 'button' && node.props['aria-pressed'] === undefined).props.onClick();
   assert.equal(locations, 1);
 });

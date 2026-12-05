@@ -37,7 +37,7 @@ export function ConfirmDialog({
       closeOnEsc={!busy}
       closeOnOverlayClick={!busy}
     >
-      <p className="leading-relaxed text-on-surface-variant">{message}</p>
+      <p className="whitespace-pre-line leading-relaxed text-on-surface-variant">{message}</p>
       <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button
           type="button"

@@ -16,7 +16,7 @@ export function AdminProviderCard({ order, feedback }: { order: Order; feedback:
       <div className="min-w-0">
         <p className="break-words font-semibold">{user?.fullName || 'Chưa có thông tin'}</p>
         {provider?.averageRating !== undefined && <p className="mt-1 inline-flex items-center gap-1 text-sm" aria-label={hasRating ? `Đánh giá trung bình ${provider.averageRating} trên 5 sao` : 'Thợ chưa có đánh giá'}>
-          <Star size={14} fill="currentColor" aria-hidden="true" className="text-amber-500" />
+          <Star size={14} fill="currentColor" aria-hidden="true" className="text-warning" />
           <span className="font-bold">{hasRating ? provider.averageRating.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '—'}</span>
           <span className="text-xs text-on-surface-variant">{hasRating ? `(${provider.totalFeedbacks} đánh giá)` : 'Chưa có đánh giá'}</span>
         </p>}

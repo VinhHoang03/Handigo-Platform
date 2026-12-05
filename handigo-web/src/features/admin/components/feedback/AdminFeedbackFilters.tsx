@@ -1,10 +1,10 @@
-import { FloatingInput } from '@/components/common/FloatingField';
 import { FormSelect } from '@/components/common/FormSelect';
 import type { FeedbackQuery } from '@/features/feedback/types/feedback.types';
 import type { FeedbackList } from '@/features/feedback/types/feedback.types';
 import { useEffect, useState } from 'react';
 import { categoryServiceApi } from '@/features/admin/api/categoryService.api';
 import { AdminToastNotice } from '../shared/AdminToastNotice';
+import { AdminSearchField } from '../shared/AdminSearchField';
 
 export function AdminFeedbackFilters({
   query,
@@ -33,12 +33,11 @@ export function AdminFeedbackFilters({
     { label: 'Mới nhất', active: query.sort === 'newest', filter: { sort: query.sort === 'newest' ? undefined : 'newest' as const } },
   ];
   return (
-    <section className="space-y-3 rounded-2xl border border-outline-variant/40 bg-surface p-3" aria-label="Bộ lọc đánh giá">
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(16rem,2fr)_1fr_1fr_1.4fr]">
-      <FloatingInput
+    <section className="space-y-3 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4" aria-label="Bộ lọc đánh giá">
+    <div className="application-filters grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(16rem,2fr)_1fr_1fr_1.4fr]">
+      <AdminSearchField
         id="admin-feedback-keyword"
-        type="search"
-        label="Tìm nội dung, tên khách hàng, mã đơn"
+        placeholder="Nội dung, tên khách hàng, mã đơn…"
         value={query.keyword || ''}
         onValueChange={(value) => onChange({ ...query, keyword: value, page: 1 })}
       />

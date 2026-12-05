@@ -78,7 +78,7 @@ export function MonthlyOperationsChart({
         </li>
         <li className="flex items-center gap-2">
           <span
-            className="size-2.5 rounded-full bg-green-500"
+            className="size-2.5 rounded-full bg-success"
             aria-hidden="true"
           />
           Đơn hoàn thành
@@ -174,7 +174,7 @@ export function MonthlyOperationsChart({
                     yAxisId="orders"
                     dataKey="orders"
                     name="Đơn hoàn thành"
-                    fill="#22c55e"
+                    fill="var(--color-success)"
                     maxBarSize={24}
                     isAnimationActive={!reducedMotion}
                   />
@@ -223,12 +223,12 @@ export function MonthlyOperationsChart({
                     type="monotone"
                     dataKey="orders"
                     name="Đơn hoàn thành"
-                    stroke="#22c55e"
+                    stroke="var(--color-success)"
                     strokeDasharray="2 4"
                     strokeWidth={2}
                     dot={{
                       r: 3,
-                      fill: "#22c55e",
+                      fill: "var(--color-success)",
                       stroke: "white",
                       strokeWidth: 2,
                     }}
