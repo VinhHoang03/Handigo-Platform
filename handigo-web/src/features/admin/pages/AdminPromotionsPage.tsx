@@ -35,6 +35,8 @@ export default function AdminPromotionsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useToastFeedback<string>("", "error");
+  // Chỉ lỗi tải danh sách mới thay bảng; lỗi thao tác không xóa dữ liệu đang xem.
+  const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useToastFeedback<string>("", "success");
   const [busy, setBusy] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit" | null>(null);
@@ -45,7 +47,7 @@ export default function AdminPromotionsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setError(""); setLoadError("");
     try {
       const params = {
         ...query,
@@ -56,7 +58,8 @@ export default function AdminPromotionsPage() {
       setItems(result.items);
       setTotalPages(result.pagination.totalPages || 1);
     } catch (err) {
-      setError(getErrorMessage(err));
+      const loadMessage = getErrorMessage(err);
+      setError(loadMessage); setLoadError(loadMessage);
     } finally {
       setLoading(false);
     }
@@ -156,22 +159,23 @@ export default function AdminPromotionsPage() {
 
   const columns = buildVoucherColumns({ onEdit: openEdit, onToggle: setToggleTarget, onDelete: setDeleteTarget });
 
+  const tabs = <div className="flex flex-wrap gap-2">{([[false, "Mã giảm giá nhập mã"], [true, "Khuyến mãi tự động"]] as const).map(([value, label]) => <button key={label} type="button" aria-pressed={automatic === value} onClick={() => setAutomatic(value)} className="min-h-11 rounded-xl border border-outline-variant px-4 text-sm font-semibold text-on-surface-variant aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary">{label}</button>)}</div>;
+
   return (
     <DashboardShell role="ADMIN">
-      <div className="mb-6 flex gap-3"><button type="button" aria-pressed={!automatic} onClick={() => setAutomatic(false)} className="rounded-xl border p-3">Mã giảm giá nhập mã</button><button type="button" aria-pressed={automatic} onClick={() => setAutomatic(true)} className="rounded-xl border p-3">Khuyến mãi tự động</button></div>
-      {automatic ? <AutomaticPromotionsPanel /> : <>
+      {automatic ? <AutomaticPromotionsPanel tabs={tabs} /> : <>
       <div className="space-y-6">
-        <PromotionHeader stats={stats} notice={notice} error={error} onCreate={openCreate} onRefresh={() => void load()} loading={loading} />
+        <PromotionHeader tabs={tabs} stats={stats} notice={notice} error={error} onCreate={openCreate} onRefresh={() => void load()} loading={loading} />
 
         <RewardOffersPanel />
 
         <h2 className="text-lg font-bold text-on-surface">Mã giảm giá đã phát hành</h2>
 
-        <PromotionToolbar query={query} onQueryChange={setQuery} onRefresh={() => void load()} />
+        <PromotionToolbar query={query} onQueryChange={setQuery} />
 
         <AsyncState
           loading={loading}
-          error={error}
+          error={loadError}
           onRetry={load}
           skeleton={<TableSkeleton columns={columns.length} rowCount={query.limit || 10} />}
         >

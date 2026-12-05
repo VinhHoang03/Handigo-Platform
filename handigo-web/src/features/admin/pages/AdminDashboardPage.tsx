@@ -39,7 +39,7 @@ export default function AdminDashboardPage() {
         <div>
           <AdminPageTitle title="Tổng quan quản trị" />
         </div>
-        <div className="admin-header-actions justify-end">
+        <div className="admin-header-actions justify-start md:justify-end">
         <button type="button" onClick={() => setRange(currentDashboardMonth())} className="min-h-11 rounded-lg border border-outline-variant px-3 text-sm font-semibold">Tháng này</button>
         <RevenueRangeFilter range={range} onPreset={(days) => setRange(createRange(days))} onChange={setRange} />
         <AdminRefreshButton onRefresh={reload} loading={loading} />

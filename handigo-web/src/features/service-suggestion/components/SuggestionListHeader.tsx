@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/common/FormSelect";
 import { AdminPageTitle, AdminRefreshButton } from "@/features/admin/components/shared/AdminPageHeader";
 import { AutomaticReviewControl } from "@/features/admin/ai/AutomaticReviewControl";
 import { TableToolbar } from "@/components/common/dashboard/TableToolbar";
@@ -38,25 +39,25 @@ export function SuggestionListHeader({
       <TableToolbar
         filters={
           <>
-            <select
+            <FormSelect
+              id="suggestion-status" label="Trạng thái"
               value={status}
-              onChange={(event) => onStatusChange(event.target.value as SuggestionStatus | "")}
-              className="min-h-11 rounded-xl border border-outline-variant bg-surface-container-lowest px-3"
+              onValueChange={(value) => onStatusChange(value as SuggestionStatus | "")}
             >
               <option value="">Tất cả trạng thái</option>
               <option value="pending">Chờ duyệt</option>
               <option value="approved">Đã duyệt</option>
               <option value="rejected">Từ chối</option>
-            </select>
-            <select
+            </FormSelect>
+            <FormSelect
+              id="suggestion-type" label="Loại đề xuất"
               value={suggestionType}
-              onChange={(event) => onSuggestionTypeChange(event.target.value as SuggestionType | "")}
-              className="min-h-11 rounded-xl border border-outline-variant bg-surface-container-lowest px-3"
+              onValueChange={(value) => onSuggestionTypeChange(value as SuggestionType | "")}
             >
               <option value="">Tất cả loại đề xuất</option>
               <option value="service">Dịch vụ</option>
               <option value="category">Danh mục</option>
-            </select>
+            </FormSelect>
           </>
         }
         actions={

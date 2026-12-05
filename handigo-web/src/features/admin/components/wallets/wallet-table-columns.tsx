@@ -61,6 +61,7 @@ export const buildWalletTableColumns = (
         type="button"
         onClick={() => onOpenDetail(wallet.providerId)}
         title="Xem chi tiết"
+        aria-label={`Xem ví của ${wallet.provider?.fullName || "nhà cung cấp"}`}
         className="inline-grid h-10 w-10 place-items-center rounded-xl border border-outline-variant text-primary"
       >
         <Eye size={18} />

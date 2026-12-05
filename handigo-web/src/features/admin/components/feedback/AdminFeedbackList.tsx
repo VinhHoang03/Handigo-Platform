@@ -18,7 +18,7 @@ export function AdminFeedbackList({ items, onToggle, onOpen }: { items: Feedback
           feedback={feedback}
           compact
           replySummaryOnly
-          headerActions={feedback.rating < 4 ? <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-xs text-rose-700">{feedback.rating} sao</span> : undefined}
+          headerActions={feedback.rating < 4 ? <span className="rounded-md bg-error/10 px-1.5 py-0.5 text-xs text-error">{feedback.rating} sao</span> : undefined}
           replyLabel="Phản hồi của thợ"
           metadata={
             <dl className="space-y-1 rounded-lg bg-surface-container-low p-2 break-words text-xs text-on-surface-variant">

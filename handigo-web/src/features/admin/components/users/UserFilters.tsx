@@ -1,5 +1,5 @@
-import { FloatingInput } from '@/components/common/FloatingField';
 import { FormSelect } from '@/components/common/FormSelect';
+import { AdminSearchField } from '../shared/AdminSearchField';
 import type { AdminQuery } from '../../types/admin.types';
 
 export function UserFilters({
@@ -10,11 +10,10 @@ export function UserFilters({
   onChange: (query: AdminQuery) => void;
 }) {
   return (
-    <div className="grid gap-3 py-4 md:grid-cols-[minmax(14rem,1fr)_12rem_12rem]">
-      <FloatingInput
+    <div className="application-filters grid gap-4 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 md:grid-cols-[minmax(14rem,1fr)_12rem_12rem]">
+      <AdminSearchField
         id="admin-user-keyword"
-        type="search"
-        label="Tìm theo tên hoặc email"
+        placeholder="Tìm theo tên hoặc email…"
         value={query.keyword || ''}
         onValueChange={(value) => onChange({ ...query, keyword: value, page: 1 })}
       />

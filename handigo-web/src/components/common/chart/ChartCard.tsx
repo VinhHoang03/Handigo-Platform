@@ -56,7 +56,7 @@ export function ChartCard({
 
       {loading ? (
         <Skeleton className="w-full" rounded="rounded-xl" style={{ height }} />
-      ) : error ? admin ? null : (
+      ) : error ? (
         <div
           role="alert"
           className="flex flex-col items-center justify-center gap-3 rounded-xl border border-error/20 bg-error/10 p-6 text-center text-error"

@@ -1,21 +1,25 @@
 import { Check, X } from "lucide-react";
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { FloatingTextarea } from "@/components/common/FloatingField";
 import type { AdminApplication } from "../../types/admin.types";
 import { rejectionReasons } from "./application-detail.utils";
 
 interface ApplicationReviewActionsProps {
   applicationType: AdminApplication["applicationType"];
+  applicantName: string;
   busy: boolean;
   onApprove: () => void;
   onReject: (reason: string, notes: string) => void;
 }
 
-export function ApplicationReviewActions({ applicationType, busy, onApprove, onReject }: ApplicationReviewActionsProps) {
+export function ApplicationReviewActions({ applicationType, applicantName, busy, onApprove, onReject }: ApplicationReviewActionsProps) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [customReason, setCustomReason] = useState("");
   const [notes, setNotes] = useState("");
+  const [confirmingApprove, setConfirmingApprove] = useState(false);
+  const approveLabel = applicationType === "service_addition" ? "Duyệt thêm dịch vụ" : "Phê duyệt nhà cung cấp";
 
   const finalReason = reason === "Khác" ? customReason.trim() : reason.trim();
   const canSubmitReject = Boolean(finalReason) && Boolean(notes.trim());
@@ -64,8 +68,8 @@ export function ApplicationReviewActions({ applicationType, busy, onApprove, onR
             >
               <X size={18} /> Từ chối
             </button>
-            <button type="button" onClick={onApprove} disabled={busy} className="btn-primary">
-              <Check size={18} /> {busy ? "Đang xử lý..." : applicationType === "service_addition" ? "Duyệt thêm dịch vụ" : "Phê duyệt nhà cung cấp"}
+            <button type="button" onClick={() => setConfirmingApprove(true)} disabled={busy} className="btn-primary">
+              <Check size={18} /> {busy ? "Đang xử lý..." : approveLabel}
             </button>
           </>
         ) : (
@@ -89,6 +93,17 @@ export function ApplicationReviewActions({ applicationType, busy, onApprove, onR
           </>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmingApprove}
+        title={approveLabel}
+        message={applicationType === "service_addition"
+          ? `Duyệt thêm dịch vụ cho ${applicantName}? Nhà cung cấp sẽ được nhận đơn của dịch vụ mới.`
+          : `Phê duyệt hồ sơ của ${applicantName}? Người này sẽ trở thành nhà cung cấp và có thể nhận đơn.`}
+        confirmLabel={approveLabel}
+        busy={busy}
+        onCancel={() => setConfirmingApprove(false)}
+        onConfirm={() => { setConfirmingApprove(false); onApprove(); }}
+      />
     </section>
   );
 }

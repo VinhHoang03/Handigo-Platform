@@ -106,7 +106,7 @@ export function ServiceImageCropModal({ image, busy, onCancel, onConfirm }: Prop
           <input className="mt-2 w-full" aria-label="Độ phóng đại ảnh" disabled={locked} type="range" min="1" max="4" step="0.01" value={zoom}
             onChange={event => { setZoom(Number(event.target.value)); setPosition({ x, y }); }} />
         </label>
-        {small && <p role="status" className="mb-3 text-amber-700">Vùng ảnh nguồn nhỏ hơn 800 × 450 px. Ảnh có thể bị mờ khi phóng lớn; nên chọn ảnh có độ phân giải cao hơn.</p>}
+        {small && <p role="status" className="mb-3 text-warning">Vùng ảnh nguồn nhỏ hơn 800 × 450 px. Ảnh có thể bị mờ khi phóng lớn; nên chọn ảnh có độ phân giải cao hơn.</p>}
         <AdminToastNotice message={error} />
         <div className="flex justify-end gap-3">
           <button type="button" disabled={locked} onClick={onCancel} className="rounded-lg border px-4 py-2">Hủy</button>

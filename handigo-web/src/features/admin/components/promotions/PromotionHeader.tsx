@@ -1,4 +1,5 @@
 import { AdminPageTitle, AdminRefreshButton } from "@/features/admin/components/shared/AdminPageHeader";
+import type { ReactNode } from "react";
 import { StatCard } from "../shared/StatCard";
 import { PauseCircle, Plus, Tag, Ticket } from "lucide-react";
 export function PromotionHeader({
@@ -6,6 +7,7 @@ export function PromotionHeader({
   onCreate,
   onRefresh,
   loading,
+  tabs,
 }: {
   stats: { active: number; inactive: number; used: number };
   notice: string;
@@ -13,6 +15,7 @@ export function PromotionHeader({
   onCreate: () => void;
   onRefresh: () => void;
   loading: boolean;
+  tabs?: ReactNode;
 }) {
   return (
     <>
@@ -30,10 +33,12 @@ export function PromotionHeader({
       <AdminRefreshButton onRefresh={onRefresh} loading={loading} />
       </div>
 
+      {tabs}
+
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard icon={Tag} label="Đang hoạt động" value={stats.active} />
-        <StatCard icon={PauseCircle} label="Tạm dừng" value={stats.inactive} />
-        <StatCard icon={Ticket} label="Lượt đã dùng" value={stats.used} />
+        <StatCard icon={Tag} label="Đang hoạt động (trang này)" value={stats.active} />
+        <StatCard icon={PauseCircle} label="Tạm dừng (trang này)" value={stats.inactive} />
+        <StatCard icon={Ticket} label="Lượt đã dùng (trang này)" value={stats.used} />
       </div>
 
     </>

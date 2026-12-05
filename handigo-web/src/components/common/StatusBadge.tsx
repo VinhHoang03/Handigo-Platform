@@ -1,3 +1,5 @@
+import { toneChipClasses, type StatusTone } from '@/utils/statusTone';
+
 /**
  * Nhãn trạng thái dùng chung.
  *
@@ -6,18 +8,8 @@
  * với phần còn lại của app. Nay ánh xạ sang token ngữ nghĩa khai trong index.css.
  */
 
-type Tone = 'success' | 'error' | 'info' | 'neutral' | 'warning';
-
-const toneClasses: Record<Tone, string> = {
-  success: 'bg-success-container text-on-success-container',
-  error: 'bg-error-container text-on-error-container',
-  info: 'bg-secondary-container text-on-secondary-container',
-  neutral: 'bg-surface-container-high text-on-surface-variant',
-  warning: 'bg-warning-container text-on-warning-container',
-};
-
 /** Trạng thái không nằm trong bảng này rơi về `warning` — nghĩa "đang chờ xử lý". */
-const statusTones: Record<string, Tone> = {
+const statusTones: Record<string, StatusTone> = {
   approved: 'success',
   active: 'success',
   visible: 'success',
@@ -44,10 +36,10 @@ const labels: Record<string, string> = {
 };
 
 export function StatusBadge({ value }: { value: string }) {
-  const tone = toneClasses[statusTones[value] ?? 'warning'];
+  const tone = toneChipClasses[statusTones[value] ?? 'warning'];
 
   return (
-    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${tone}`}>
+    <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${tone}`}>
       {labels[value] || value}
     </span>
   );

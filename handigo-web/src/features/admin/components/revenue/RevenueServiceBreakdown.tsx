@@ -3,7 +3,7 @@ import { ChartCard, chartMoney } from '@/components/common/chart';
 import type { AdminRevenueInsights } from '../../types/adminRevenue.types';
 
 const percentage = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
-const colors = ['bg-primary', 'bg-violet-400', 'bg-emerald-500', 'bg-amber-500', 'bg-cyan-500'];
+const colors = ['bg-primary', 'bg-violet-400', 'bg-success', 'bg-warning', 'bg-cyan-500'];
 
 export function RevenueServiceBreakdown({ data, monthly }: { data: AdminRevenueInsights; monthly: boolean }) {
   return <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
@@ -15,7 +15,7 @@ export function RevenueServiceBreakdown({ data, monthly }: { data: AdminRevenueI
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <div className="flex min-w-0 flex-wrap items-center gap-2"><span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-sm ${colors[index % colors.length]}`} />
               <span className="font-medium">{row.name}</span>
-              <span className={`rounded px-1.5 py-0.5 text-xs ${row.changePercent === null || row.changePercent >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+              <span className={`rounded px-1.5 py-0.5 text-xs ${row.changePercent === null || row.changePercent >= 0 ? 'bg-success/10 text-success' : 'bg-error/10 text-error'}`}>
                 {row.changePercent === null ? row.revenue ? 'Mới phát sinh' : 'Chưa phát sinh' : `${row.changePercent > 0 ? '+' : ''}${percentage.format(row.changePercent)}%`}
               </span>
             </div>

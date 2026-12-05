@@ -40,7 +40,7 @@ export function DashboardRatingCard({ data, periodLabel, previousPeriodLabel, mo
     </p>
     {data && <div className="dashboard-rating-comparison mt-3 space-y-1 text-xs">
       <p className="text-on-surface-variant" title={previousPeriodLabel}>{monthly ? "Tháng trước" : "Khoảng trước"}: {hasPrevious && previous ? `${stars(previous.averageRating)}/5 sao · ${chartNumber.format(previous.ratedOrders)} đánh giá` : "Chưa có đánh giá"}</p>
-      <p className={`flex items-start gap-1.5 font-semibold tabular-nums ${hasCurrent && hasPrevious && change != null && change > 0 ? "text-green-600" : hasCurrent && hasPrevious && change != null && change < 0 ? "text-red-600" : "text-on-surface-variant"}`}>
+      <p className={`flex items-start gap-1.5 font-semibold tabular-nums ${hasCurrent && hasPrevious && change != null && change > 0 ? "text-success" : hasCurrent && hasPrevious && change != null && change < 0 ? "text-error" : "text-on-surface-variant"}`}>
         <TrendIcon aria-hidden="true" size={17} className="shrink-0" />
         <span>{!hasCurrent || !hasPrevious || change == null ? changeText : <><span className="sr-only">{change > 0 ? "Tăng " : change < 0 ? "Giảm " : ""}</span>{changeText}</>}</span>
       </p>

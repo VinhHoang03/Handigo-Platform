@@ -12,7 +12,7 @@ import { getErrorMessage } from "@/utils/apiError";
 import { adminApi } from "../api/admin.api";
 import { WithdrawalDetailModal } from "../components/withdrawals/WithdrawalDetailModal";
 import { WithdrawalStatsAndFilters } from "../components/withdrawals/WithdrawalStatsAndFilters";
-import { withdrawalFilterOptions, withdrawalMoney, withdrawalTableColumns } from "../components/withdrawals/withdrawal-table-columns";
+import { withdrawalMoney, withdrawalTableColumns } from "../components/withdrawals/withdrawal-table-columns";
 import type { AdminQuery, AdminWithdrawal } from "../types/admin.types";
 
 const LOAD_ERROR_FALLBACK = "Không thể tải dữ liệu.";
@@ -22,7 +22,9 @@ export default function AdminWithdrawalsPage() {
   const [items, setItems] = useState<AdminWithdrawal[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useToastFeedback<string>("", "error");
+  const [, setError] = useToastFeedback<string>("", "error");
+  // Chỉ lỗi tải danh sách mới thay bảng; lỗi thao tác không xóa dữ liệu đang xem.
+  const [loadError, setLoadError] = useState("");
   const [, setNotice] = useToastFeedback<string>("", "success");
   const [selected, setSelected] = useState<AdminWithdrawal | null>(null);
   const [adminNote, setAdminNote] = useState("");
@@ -31,12 +33,13 @@ export default function AdminWithdrawalsPage() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
+      setError(""); setLoadError("");
       const result = await adminApi.withdrawals({ ...query, status: query.status || undefined });
       setItems(result.items);
       setTotalPages(result.pagination.totalPages || 1);
     } catch (err) {
-      setError(getErrorMessage(err, LOAD_ERROR_FALLBACK));
+      const loadMessage = getErrorMessage(err, LOAD_ERROR_FALLBACK);
+      setError(loadMessage); setLoadError(loadMessage);
     } finally {
       setLoading(false);
     }
@@ -49,13 +52,11 @@ export default function AdminWithdrawalsPage() {
 
   const stats = useMemo(() => {
     const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
-    const activeFilter = withdrawalFilterOptions.find((option) => option.value === (query.status || ""));
     return [
-      { label: "Số yêu cầu", value: items.length.toLocaleString("vi-VN") },
-      { label: "Tổng tiền", value: withdrawalMoney.format(totalAmount) },
-      { label: "Danh sách", value: activeFilter?.label || "Tất cả" },
+      { label: "Số yêu cầu trên trang này", value: items.length.toLocaleString("vi-VN") },
+      { label: "Tổng tiền trên trang này", value: withdrawalMoney.format(totalAmount) },
     ];
-  }, [items, query.status]);
+  }, [items]);
 
   const closeModal = () => {
     setSelected(null);
@@ -97,6 +98,7 @@ export default function AdminWithdrawalsPage() {
             <button
               type="button"
               title="Xem chi tiết"
+              aria-label={`Xem yêu cầu rút tiền của ${item.userId.fullName}`}
               onClick={() => setSelected(item)}
               className="rounded-lg border border-outline-variant p-2 text-primary"
             >
@@ -120,14 +122,11 @@ export default function AdminWithdrawalsPage() {
         stats={stats}
         statusValue={query.status || ""}
         onStatusChange={(value) => setQuery({ ...query, status: value, page: 1 })}
-        loading={loading}
-        onRefresh={() => void load()}
       />
-
 
       <AsyncState
         loading={loading}
-        error={error}
+        error={loadError}
         empty={!items.length}
         emptyMessage="Không có yêu cầu rút tiền phù hợp."
         onRetry={load}
