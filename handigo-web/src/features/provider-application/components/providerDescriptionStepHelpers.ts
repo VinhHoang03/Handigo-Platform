@@ -8,10 +8,23 @@ export const emptyCertificate = (): ProviderApplicationCertificate => ({
   title: "",
   certificateNumber: "",
   issuer: "",
-  issuedAt: "",
-  expiresAt: "",
   imageUrls: [],
 });
+
+export const certificateProfessionalFields = [
+  { key: "trainingMode", label: "Hệ đào tạo", maxLength: 100 },
+  { key: "trainingInstitution", label: "Cơ sở đào tạo", maxLength: 200 },
+  { key: "professionalQualification", label: "Trình độ chuyên môn", maxLength: 300 },
+] as const;
+
+export const getCertificatePracticeScopes = (
+  certificate: Pick<ProviderApplicationCertificate, "practiceScopes" | "practiceField" | "practiceGrade" | "issuedAt" | "expiresAt">,
+) => certificate.practiceScopes ?? (certificate.practiceField || certificate.practiceGrade ? [{
+  field: certificate.practiceField || "",
+  grade: certificate.practiceGrade,
+  validFrom: certificate.issuedAt?.slice(0, 10),
+  validUntil: certificate.expiresAt?.slice(0, 10),
+}] : []);
 
 export const isImageUrl = (url: string) =>
   /\.(png|jpe?g|webp|gif|avif)(\?|$)/i.test(url) ||
@@ -24,24 +37,35 @@ export const formatExperienceYears = (years: number) => {
   return `${years} năm`;
 };
 
-export const fillIdentityEmptyFields = (
+export const applyIdentityOcrSuggestion = (
   identity: ProviderApplicationPayload["identityDocument"],
   suggestion?: ProviderApplicationOcrSuggestion,
+  previousSuggestion?: ProviderApplicationOcrSuggestion,
 ) => {
   if (!suggestion) return identity;
+
+  const valueFor = <Field extends keyof ProviderApplicationOcrSuggestion & keyof typeof identity>(
+    field: Field,
+  ) => {
+    const current = identity[field];
+    const detected = suggestion[field];
+    return detected && (!current || current === previousSuggestion?.[field])
+      ? detected
+      : current;
+  };
+
   return {
     ...identity,
-    documentNumber: identity.documentNumber || suggestion.documentNumber || "",
-    fullName: identity.fullName || suggestion.fullName || "",
-    issuedPlace: identity.issuedPlace || suggestion.issuedPlace || "",
-    issuedAt: identity.issuedAt || suggestion.issuedAt || "",
-    expiresAt: identity.expiresAt || suggestion.expiresAt || "",
-    dateOfBirth: identity.dateOfBirth || suggestion.dateOfBirth || "",
-    gender: identity.gender || suggestion.gender,
-    nationality: identity.nationality || suggestion.nationality || "",
-    placeOfOrigin: identity.placeOfOrigin || suggestion.placeOfOrigin || "",
-    placeOfResidence:
-      identity.placeOfResidence || suggestion.placeOfResidence || "",
+    documentNumber: valueFor("documentNumber") || "",
+    fullName: valueFor("fullName") || "",
+    issuedPlace: valueFor("issuedPlace") || "",
+    issuedAt: valueFor("issuedAt") || "",
+    expiresAt: valueFor("expiresAt") || "",
+    dateOfBirth: valueFor("dateOfBirth") || "",
+    gender: valueFor("gender"),
+    nationality: valueFor("nationality") || "",
+    placeOfOrigin: valueFor("placeOfOrigin") || "",
+    placeOfResidence: valueFor("placeOfResidence") || "",
   };
 };
 
@@ -56,7 +80,15 @@ export const fillCertificateEmptyFields = (
     certificateNumber:
       certificate.certificateNumber || suggestion.certificateNumber || "",
     issuer: certificate.issuer || suggestion.issuer || "",
-    issuedAt: certificate.issuedAt || suggestion.issuedAt || "",
-    expiresAt: certificate.expiresAt || suggestion.expiresAt || "",
+    practiceScopes: getCertificatePracticeScopes(certificate).some((scope) =>
+      scope.field.trim() || scope.grade?.trim() || scope.validFrom || scope.validUntil
+    )
+      ? certificate.practiceScopes
+      : suggestion.practiceScopes ?? certificate.practiceScopes,
+    trainingInstitution: certificate.trainingInstitution || suggestion.trainingInstitution || "",
+    trainingMode: certificate.trainingMode || suggestion.trainingMode || "",
+    professionalQualification: certificate.professionalQualification || suggestion.professionalQualification || "",
+    practiceField: certificate.practiceField || suggestion.practiceField || "",
+    practiceGrade: certificate.practiceGrade || suggestion.practiceGrade || "",
   };
 };

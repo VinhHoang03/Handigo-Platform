@@ -5,6 +5,7 @@ import { validateProductionConfig } from "./configs/production";
 import { createLogger } from "./utils/logger";
 import { startTemporaryLockMonitor, stopTemporaryLockMonitor } from "./services/penaltyPolicy.service";
 import { startViolationEmailMonitor, stopViolationEmailMonitor } from "./services/violationEmail.service";
+import { startProviderApplicationEmailMonitor, stopProviderApplicationEmailMonitor } from "./services/providerApplicationEmail.service";
 
 dotenv.config();
 
@@ -45,9 +46,11 @@ const startServer = async () => {
     ]);
 
     await connectDB();
+    await Promise.all([startViolationEmailMonitor(), startProviderApplicationEmailMonitor()]);
     const { startAdminAIWorker, stopAdminAIWorker } = await import("./ai/admin/admin-ai.worker");
     await startAdminAIWorker();
-    await startViolationEmailMonitor();
+    const { startKnowledgeMonitor } = await import("./ai/knowledge/ingestion/knowledge-monitor");
+    const stopKnowledgeMonitor = startKnowledgeMonitor();
 
     const server = http.createServer(app);
     server.requestTimeout = REQUEST_TIMEOUT_MS;
@@ -88,8 +91,9 @@ const startServer = async () => {
       forceShutdownTimer.unref();
 
       try {
-        await stopViolationEmailMonitor();
+        await Promise.all([stopViolationEmailMonitor(), stopProviderApplicationEmailMonitor()]);
         await stopAdminAIWorker();
+        await stopKnowledgeMonitor();
         await stopAgentOrderProgressMonitor();
         await stopProviderRewardsMonitor();
         server.closeIdleConnections();

@@ -7,13 +7,13 @@ import { StatCard } from "../components/shared/StatCard";
 import { systemConfigApi } from "../api/systemConfig.api";
 import type {
   ConfigFormState,
-  ConfigGroupKey,
   ConfigItem,
   PendingSave,
 } from "../components/system-configs/config-definitions";
 import { ConfigList } from "../components/system-configs/ConfigList";
 import { ConfigModal } from "../components/system-configs/ConfigModal";
-import { GroupSidebar } from "../components/system-configs/GroupSidebar";
+import { GroupSidebar, type SystemConfigSection } from "../components/system-configs/GroupSidebar";
+import { KnowledgeSettings } from "../components/system-configs/KnowledgeSettings";
 import { SaveConfirmModal } from "../components/system-configs/SaveConfirmModal";
 import {
   getErrorMessage,
@@ -32,7 +32,7 @@ export default function AdminSystemConfigsPage() {
   // Chỉ lỗi tải danh sách mới thay bảng; lỗi thao tác không xóa dữ liệu đang xem.
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [activeGroup, setActiveGroup] = useState<ConfigGroupKey | "all">("all");
+  const [activeGroup, setActiveGroup] = useState<SystemConfigSection>("all");
   const [editing, setEditing] = useState<ConfigItem | null>(null);
   const [form, setForm] = useState<ConfigFormState>({
     value: "",
@@ -149,21 +149,16 @@ export default function AdminSystemConfigsPage() {
         </div>
 
         <section className="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-5 shadow-sm">
-          <AsyncState
-            loading={loading}
-            error={loadError}
-            empty={false}
-            onRetry={load}
-          >
-            <div className="grid min-w-0 gap-5 xl:grid-cols-[260px_minmax(0,1fr)]">
-              <GroupSidebar
-                activeGroup={activeGroup}
-                items={items}
-                onChange={setActiveGroup}
-              />
-              <ConfigList items={visibleItems} onEdit={openEdit} />
-            </div>
-          </AsyncState>
+          <div className="grid min-w-0 gap-5 xl:grid-cols-[260px_minmax(0,1fr)]">
+            <GroupSidebar activeGroup={activeGroup} items={items} onChange={setActiveGroup} />
+            {activeGroup === "knowledge" ? <KnowledgeSettings /> : (
+              <div className="min-w-0">
+                <AsyncState loading={loading} error={loadError} empty={false} onRetry={load}>
+                  <ConfigList items={visibleItems} onEdit={openEdit} />
+                </AsyncState>
+              </div>
+            )}
+          </div>
         </section>
       </div>
 

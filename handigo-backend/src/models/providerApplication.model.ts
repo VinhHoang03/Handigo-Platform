@@ -1,6 +1,8 @@
 import { Document, Schema, model, Types } from "mongoose";
 import { baseFields, IBaseDocument } from "./common";
 import type { IIdentityDocument, IProviderCertificate } from "./provider.model";
+import { CertificatePracticeScopeSchema } from "./provider.model";
+import { hideIdentityNumber, protectedNumberSuffix } from "../utils/identityDocumentNumber";
 
 export type ProviderApplicationStatus =
   | "draft"
@@ -47,7 +49,9 @@ export interface IProviderApplication extends Document, IBaseDocument {
 const IdentityDocumentSchema = new Schema<IIdentityDocument>(
   {
     type: { type: String, enum: ["cccd", "passport"] },
-    documentNumber: { type: String, trim: true, maxlength: 50 },
+    documentNumber: { type: String, trim: true, maxlength: 50, select: false },
+    encryptedDocumentNumber: { type: String, select: false },
+    numberLast3: { type: String, maxlength: 3 },
     numberLast4: { type: String, trim: true, maxlength: 4 },
     fullName: { type: String, trim: true },
     issuedPlace: { type: String, trim: true, maxlength: 200 },
@@ -73,7 +77,7 @@ const IdentityDocumentSchema = new Schema<IIdentityDocument>(
       default: "manual",
     },
     providerReferenceId: { type: String, trim: true },
-    ocrResult: { type: Schema.Types.Mixed },
+    ocrResult: { type: Schema.Types.Mixed, select: false },
     consentAcceptedAt: { type: Date },
     submittedAt: { type: Date },
     verifiedAt: { type: Date },
@@ -81,13 +85,20 @@ const IdentityDocumentSchema = new Schema<IIdentityDocument>(
     reviewedAt: { type: Date, default: null },
     rejectionReason: { type: String, default: null },
   },
-  { _id: false },
+  { _id: false, toJSON: { transform: hideIdentityNumber } },
 );
 
 const ProviderCertificateSchema = new Schema<IProviderCertificate>(
   {
     title: { type: String, trim: true, maxlength: 200 },
     certificateNumber: { type: String, trim: true, maxlength: 100 },
+    decisionNumber: { type: String, trim: true, maxlength: 100 },
+    practiceScopes: { type: [CertificatePracticeScopeSchema], default: undefined },
+    trainingInstitution: { type: String, trim: true, maxlength: 200 },
+    trainingMode: { type: String, trim: true, maxlength: 100 },
+    professionalQualification: { type: String, trim: true, maxlength: 300 },
+    practiceField: { type: String, trim: true, maxlength: 500 },
+    practiceGrade: { type: String, trim: true, maxlength: 50 },
     issuer: { type: String, trim: true, maxlength: 200 },
     issuedAt: { type: Date },
     expiresAt: { type: Date },
@@ -103,7 +114,15 @@ const ProviderCertificateSchema = new Schema<IProviderCertificate>(
     reviewedAt: { type: Date, default: null },
     rejectionReason: { type: String, default: null },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (_document, value) => {
+        const { certificateNumber, ...summary } = value;
+        return { ...summary, certificateNumberLast3: protectedNumberSuffix(certificateNumber) };
+      },
+    },
+  },
 );
 
 const ProviderApplicationReviewHistorySchema =

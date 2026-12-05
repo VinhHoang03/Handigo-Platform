@@ -2,9 +2,12 @@ import { z } from "zod";
 import { knowledgeTopics } from "../customer-knowledge";
 import { knowledgeHash, type KnowledgeConfig } from "../knowledge.config";
 
+export const knowledgeSourceTopics = [...knowledgeTopics, "repair"] as const;
+export type KnowledgeSourceTopic = typeof knowledgeSourceTopics[number];
+
 export const knowledgeSourceSchema = z.object({
   sourceKey: z.string().regex(/^[a-z0-9][a-z0-9/_-]{1,180}$/),
-  title: z.string().trim().min(1).max(200), topic: z.enum(knowledgeTopics),
+  title: z.string().trim().min(1).max(200), topic: z.enum(knowledgeSourceTopics),
   source: z.string().trim().min(1).max(300), path: z.string().regex(/^\/(?!\/)[a-zA-Z0-9/_-]*$/),
   content: z.string().trim().min(1).max(200000), serviceId: z.string().regex(/^[a-f\d]{24}$/).optional(),
   effectiveFrom: z.string().datetime().default("1970-01-01T00:00:00.000Z"), effectiveUntil: z.string().datetime().optional(),

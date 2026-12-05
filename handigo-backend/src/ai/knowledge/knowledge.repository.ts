@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import mongoose from "mongoose";
+import mongoose, { type ClientSession } from "mongoose";
 import { AiKnowledgeDocument as Documents, AiKnowledgeVersion as Versions, AiKnowledgeChunk as Chunks, AiKnowledgeJob as Jobs,
   type KnowledgeChunk, type KnowledgeJob, type KnowledgeVersion } from "../../models/aiKnowledge.model";
 import { AppError } from "../../utils/appError";
@@ -15,15 +15,15 @@ export class KnowledgeRepository {
       await model.createIndexes();
     }
   }
-  async enqueue(prepared: ReturnType<typeof prepareKnowledgeSource>, config: KnowledgeConfig, approvedBy: string) {
+  async enqueue(prepared: ReturnType<typeof prepareKnowledgeSource>, config: KnowledgeConfig, approvedBy: string, session?: ClientSession) {
     if (!approvedBy.trim() || approvedBy.length > 100) throw new AppError("Cần ghi nhận người duyệt nguồn kiến thức.", 400);
     const { documentId, versionId, source, checksum } = prepared;
-    await Versions.updateOne({ _id: versionId }, { $setOnInsert: { documentId, source, checksum, approvedBy, approvedAt: new Date() } }, options);
+    await Versions.updateOne({ _id: versionId }, { $setOnInsert: { documentId, source, checksum, approvedBy, approvedAt: new Date() } }, { ...options, session });
     await Documents.updateOne({ _id: documentId }, { $setOnInsert: { sourceKey: source.sourceKey, scope: "CUSTOMER_PUBLIC", status: "active", publications: {} },
-      $set: { [`requests.${config.generation}`]: versionId } }, options);
+      $set: { [`requests.${config.generation}`]: versionId } }, { ...options, session });
     const id = knowledgeHash(`${versionId}:${config.generation}`);
     await Jobs.updateOne({ _id: id }, { $setOnInsert: { documentId, versionId, generation: config.generation,
-      status: "pending", attempts: 0, leaseUntil: new Date(0), nextAttemptAt: new Date(0) } }, options);
+      status: "pending", attempts: 0, leaseUntil: new Date(0), nextAttemptAt: new Date(0) } }, { ...options, session });
     return id;
   }
   async claim(generation: string): Promise<KnowledgeJob | null> {
@@ -31,6 +31,11 @@ export class KnowledgeRepository {
       $or: [{ status: "pending" }, { status: "running", leaseUntil: { $lte: new Date() } }] },
     { $set: { status: "running", leaseId: randomUUID(), leaseUntil: new Date(Date.now() + leaseMs), errorCode: null }, $inc: { attempts: 1 } },
     { returnDocument: "after", runValidators: true }).sort({ nextAttemptAt: 1, _id: 1 }).lean();
+  }
+  async expireExhaustedLeases(generation: string) {
+    await Jobs.updateMany({ generation, status: "running", attempts: { $gte: 5 }, leaseUntil: { $lte: new Date() } },
+      { $set: { status: "failed", leaseId: null, leaseUntil: new Date(0), errorCode: "INDEXING_UNAVAILABLE" } },
+      { runValidators: true });
   }
   private lease(job: KnowledgeJob) { return { _id: job._id, status: "running" as const, leaseId: job.leaseId, leaseUntil: { $gt: new Date() } }; }
   async renew(job: KnowledgeJob) {
