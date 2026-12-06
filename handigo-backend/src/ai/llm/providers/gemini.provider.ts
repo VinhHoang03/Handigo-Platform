@@ -23,6 +23,29 @@ function geminiToolSchema(schema: Record<string, unknown>): Record<string, unkno
   }));
 }
 
+type JsonSchema = Record<string, unknown>;
+
+// Gemini yêu cầu tham số tool cấp gốc là object; schema gốc chỉ có oneOf/anyOf (discriminated union)
+// sẽ bị từ chối với 400 INVALID_ARGUMENT. Gộp các nhánh object thành một object, Zod vẫn kiểm tra chặt khi chạy.
+function geminiRootSchema(schema: JsonSchema): JsonSchema {
+  const variants = (Array.isArray(schema.oneOf) ? schema.oneOf : Array.isArray(schema.anyOf) ? schema.anyOf : undefined) as JsonSchema[] | undefined;
+  if (schema.type === "object" || !variants?.length || !variants.every((item) => item.type === "object")) return schema;
+  const properties: Record<string, JsonSchema> = {};
+  const discriminators: Record<string, unknown[]> = {};
+  for (const variant of variants) {
+    for (const [name, child] of Object.entries((variant.properties ?? {}) as Record<string, JsonSchema>)) {
+      const values = child.const !== undefined ? [child.const] : Array.isArray(child.enum) ? child.enum : undefined;
+      if (values && child.type === "string") {
+        discriminators[name] = [...new Set([...(discriminators[name] ?? []), ...values])];
+        properties[name] = { type: "string", enum: discriminators[name] };
+      } else properties[name] ??= child;
+    }
+  }
+  const required = variants.map((variant) => (variant.required ?? []) as string[]).reduce((left, right) => left.filter((key) => right.includes(key)));
+  const { oneOf: _oneOf, anyOf: _anyOf, ...rest } = schema;
+  return { ...rest, type: "object", properties, required };
+}
+
 export class GeminiProvider implements LLMProvider {
   constructor(private readonly config: ProviderConfig) {}
   async generate(request: LLMRequest) {
@@ -32,7 +55,7 @@ export class GeminiProvider implements LLMProvider {
         systemInstruction: { parts: [{ text: request.system + NATIVE_TOOL_INSTRUCTION }] },
         contents: [{ role: "user", parts: [{ text: requestContext(request) }] }],
         tools: [{ functionDeclarations: nativeTools(request).map((tool) => ({
-          name: tool.name, description: tool.description, parametersJsonSchema: geminiToolSchema(tool.inputSchema),
+          name: tool.name, description: tool.description, parametersJsonSchema: geminiToolSchema(geminiRootSchema(tool.inputSchema)),
         })) }],
         toolConfig: { functionCallingConfig: { mode: "ANY" } },
         generationConfig: { temperature: this.config.temperature, maxOutputTokens: 6000 },
