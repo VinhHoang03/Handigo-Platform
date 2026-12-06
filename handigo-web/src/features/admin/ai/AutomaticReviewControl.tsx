@@ -11,7 +11,7 @@ import { AutomaticReviewResults } from "./AutomaticReviewResults";
 const featureContent = {
   provider_application: {
     title: "Kiểm duyệt tự động · Hồ sơ thợ", button: "Kiểm duyệt tự động", start: "Bật kiểm duyệt",
-    description: "Đọc ảnh giấy tờ/chứng chỉ và đối chiếu thông tin khai báo, dịch vụ theo tiêu chí bên dưới. Hồ sơ bổ sung dịch vụ không yêu cầu nộp lại giấy tờ đăng ký mới. Ảnh mờ, sai loại, ngoài phạm vi hoặc chưa đọc đủ chuyển Admin; AI không xác minh danh tính hay tính thật của giấy tờ.",
+    description: "",
     scope: "",
   },
   service_suggestion: {
@@ -96,7 +96,7 @@ function AutomaticReviewModal({ feature, onClose }: { feature: Feature; onClose(
       </>}
     </div>}>
     <div className="min-w-0 space-y-5">
-      <p className="text-sm leading-relaxed text-on-surface-variant">{info.description}</p>
+      {info.description && <p className="text-sm leading-relaxed text-on-surface-variant">{info.description}</p>}
       {loading && <p role="status">Đang tải cấu hình…</p>}
       {error && <div role="alert" className="space-y-2 rounded-xl border border-error/30 bg-error/5 p-3 text-sm text-error"><p>{error}</p><button type="button" disabled={busy || loading} className="min-h-11 font-semibold underline" onClick={() => { setLoading(true); setReload(value => value + 1); }}>Tải lại cấu hình</button></div>}
       {message && <p role="status" className="rounded-xl bg-primary/10 p-3 text-sm text-primary">{message}</p>}
