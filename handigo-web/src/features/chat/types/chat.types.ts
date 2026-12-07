@@ -10,7 +10,8 @@ export interface ChatMessage {
 }
 export interface Conversation {
   _id: string;
-  orderId: string | { _id: string; orderCode?: string; status?: string };
+  scope?: string;
+  orderId: string | { _id: string; orderCode?: string; status?: string; providerId?: string };
   customerId?: string | { _id: string; fullName?: string; avatar?: string | null };
   providerId?: string | {
     _id: string;
