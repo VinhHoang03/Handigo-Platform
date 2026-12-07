@@ -7,6 +7,7 @@ import {
   Banknote,
   Bell,
   CalendarCheck,
+  ClipboardList,
   Gavel,
   Grid2X2,
   Landmark,
@@ -66,37 +67,22 @@ export const providerNavItems: DashboardNavItem[] = [
 ];
 
 export const adminNavItems: DashboardNavItem[] = [
-  { icon: LayoutDashboard, label: "Tổng quan", path: "/admin" },
-  { icon: Users, label: "Người dùng", path: "/admin/users" },
-  {
-    icon: ShieldCheck,
-    label: "Hồ sơ xét duyệt",
-    path: "/admin/provider-applications",
-  },
-  { icon: Star, label: "Đánh giá", path: "/admin/feedbacks" },
-  { icon: Grid2X2, label: "Danh mục và dịch vụ", path: "/admin/categories" },
-   {
-    icon: Lightbulb,
-    label: "Đề xuất dịch vụ",
-    path: "/admin/service-suggestions",
-  },
-  { icon: Tag, label: "Khuyến mãi", path: "/admin/promotions" },
-  {
-    icon: Wallet,
-    label: "Rút tiền",
-    path: "/admin/withdrawals",
-  },
-  { icon: LifeBuoy, label: "Yêu cầu hỗ trợ", path: "/admin/support" },
-  { icon: Gavel, label: "Báo cáo & vi phạm", path: "/admin/cases" },
-  { icon: ReceiptText, label: "Thanh toán", path: "/admin/payments" },
-  { icon: Wallet, label: "Ví nhà cung cấp", path: "/admin/wallets" },
-  { icon: Bell, label: "Thông báo", path: "/admin/notifications" },
-  { icon: Newspaper, label: "Tin tức", path: "/admin/news", matchPrefix: true },
-  {
-    icon: Settings,
-    label: "Cấu hình hệ thống",
-    path: "/admin/system-configs",
-  },
+  { group: "Vận hành", icon: LayoutDashboard, label: "Tổng quan", path: "/admin" },
+  { group: "Vận hành", icon: ClipboardList, label: "Đơn hàng", path: "/admin/orders" },
+  { group: "Vận hành", icon: ShieldCheck, label: "Hồ sơ xét duyệt", shortLabel: "Hồ sơ", path: "/admin/provider-applications" },
+  { group: "Vận hành", icon: LifeBuoy, label: "Yêu cầu hỗ trợ", path: "/admin/support" },
+  { group: "Vận hành", icon: Gavel, label: "Báo cáo & vi phạm", path: "/admin/cases" },
+  { group: "Vận hành", icon: Star, label: "Đánh giá", path: "/admin/feedbacks" },
+  { group: "Tài chính", icon: Banknote, label: "Rút tiền", path: "/admin/withdrawals" },
+  { group: "Tài chính", icon: ReceiptText, label: "Thanh toán", path: "/admin/payments" },
+  { group: "Tài chính", icon: Wallet, label: "Ví nhà cung cấp", path: "/admin/wallets" },
+  { group: "Dịch vụ & nội dung", icon: Grid2X2, label: "Danh mục và dịch vụ", path: "/admin/categories" },
+  { group: "Dịch vụ & nội dung", icon: Lightbulb, label: "Đề xuất dịch vụ", path: "/admin/service-suggestions" },
+  { group: "Dịch vụ & nội dung", icon: Tag, label: "Khuyến mãi", path: "/admin/promotions" },
+  { group: "Dịch vụ & nội dung", icon: Newspaper, label: "Tin tức", path: "/admin/news", matchPrefix: true },
+  { group: "Hệ thống", icon: Users, label: "Người dùng", path: "/admin/users" },
+  { group: "Hệ thống", icon: Bell, label: "Thông báo", path: "/admin/notifications" },
+  { group: "Hệ thống", icon: Settings, label: "Cấu hình hệ thống", path: "/admin/system-configs" },
 ];
 
 export const roleSwitchConfig: Record<DashboardRole, DashboardSwitchConfig> = {

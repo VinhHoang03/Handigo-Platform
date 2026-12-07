@@ -33,10 +33,16 @@ export function useProviderIdentityFlow({
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState(false);
   const [identityError, setIdentityError] = useToastFeedback<string>("", "error");
 
-  function openIdentityModal() {
-    setIdentityForm(toIdentityForm(profile?.provider.identityDocument));
+  async function openIdentityModal() {
     setIdentityError("");
-    setIsIdentityModalOpen(true);
+    try {
+      const identity = profile?.provider.identityDocument;
+      const number = identity ? await providerProfileApi.getIdentityNumber() : null;
+      setIdentityForm({ ...toIdentityForm(identity), documentNumber: number || "" });
+      setIsIdentityModalOpen(true);
+    } catch {
+      setIdentityError("Không thể tải số giấy tờ. Vui lòng thử lại.");
+    }
   }
 
   async function handleIdentityFileUpload(
@@ -59,13 +65,18 @@ export function useProviderIdentityFlow({
       );
       setIdentityForm((current) => ({
         ...fillIdentityEmptyFields(current, uploaded.ocrSuggestion),
-        [field]: uploaded.url,
+        [field]: "",
       }));
+      const warning = uploaded.ocrSuggestion?.warnings.join(" ");
+      addToast(
+        warning || "OCR hoàn tất. Bạn có thể kiểm tra và chỉnh sửa thông tin.",
+        warning ? "info" : "success",
+      );
     } catch (uploadError) {
       setIdentityError(
         getErrorMessage(
           uploadError,
-          "Không thể upload ảnh giấy tờ. Vui lòng thử lại.",
+          "Không thể đọc giấy tờ. Vui lòng thử lại.",
         ),
       );
     } finally {
@@ -84,16 +95,6 @@ export function useProviderIdentityFlow({
 
     if (!identityForm.fullName.trim()) {
       setIdentityError("Vui lòng nhập họ tên trên giấy tờ.");
-      return;
-    }
-
-    if (identityForm.type === "cccd" && !identityForm.frontImageUrl) {
-      setIdentityError("Vui lòng upload ảnh mặt trước CCCD.");
-      return;
-    }
-
-    if (identityForm.type === "passport" && !identityForm.passportImageUrl) {
-      setIdentityError("Vui lòng upload ảnh hộ chiếu.");
       return;
     }
 

@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/utils/apiError';
 import { useToast } from "@/components/common/Toast";
 import { useEffect, useId, useMemo, useState } from 'react';
 import { ImagePlus, Send, X } from 'lucide-react';
@@ -62,7 +63,7 @@ export function FeedbackForm({ orderId, feedback, saving, save, onCancel }: Prop
       setFiles([]);
       addToast(feedback ? 'Đã cập nhật đánh giá.' : 'Đã gửi đánh giá.', 'success');
     } catch (requestError) {
-      reportError(requestError instanceof Error ? requestError.message : 'Không thể lưu đánh giá.');
+      reportError(getErrorMessage(requestError, 'Không thể lưu đánh giá.'));
     }
   };
 

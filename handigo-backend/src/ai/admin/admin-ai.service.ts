@@ -160,7 +160,7 @@ async function guardAndComplete(job: Job, session: ClientSession, output: AIOutp
       throw new AppError("Hồ sơ không còn thiếu thông tin hoặc Admin chưa cho phép tự từ chối.", 409);
     }
   } else if (applying && ["provider_application", "service_suggestion"].includes(job.feature)) {
-    if (job.feature === "provider_application" && context.row && incompleteApplicationReasons(context.row).length) throw new AppError("Hồ sơ còn thiếu mô tả hoặc ảnh giấy tờ, chưa thể tự duyệt.", 409);
+    if (job.feature === "provider_application" && context.row && incompleteApplicationReasons(context.row).length) throw new AppError("Hồ sơ còn thiếu mô tả, chưa thể tự duyệt.", 409);
     if (job.feature === "provider_application" && context.row && !applicationImagesPassed(context.row, output)) throw new AppError("Ảnh hồ sơ chưa được phân tích đầy đủ và nhất quán. Cần Admin kiểm tra.", 409);
     const latestChecks = [...evaluateCriteria(policySchema.parse(job.policy), context.row), ...output.checks];
     if (!allRequiredPassed(policySchema.parse(job.policy), latestChecks, output)) throw new AppError("Hồ sơ không còn đạt đầy đủ tiêu chí.", 409);

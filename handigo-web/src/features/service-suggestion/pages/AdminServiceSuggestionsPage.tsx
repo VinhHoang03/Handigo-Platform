@@ -43,11 +43,13 @@ export default function AdminServiceSuggestionsPage() {
   const loadVersion = useRef(0);
   const [, setNotice] = useToastFeedback<string>("", "success");
   const [, setError] = useToastFeedback<string>("", "error");
+  // Chỉ lỗi tải danh sách mới thay bảng; lỗi thao tác không xóa dữ liệu đang xem.
+  const [loadFailure, setLoadFailure] = useState("");
 
   const loadData = async () => {
     const version = ++loadVersion.current;
     setIsLoading(true);
-    setError("");
+    setError(""); setLoadFailure("");
     try {
       const [suggestionResult, categoryResult] = await Promise.all([
         serviceSuggestionApi.list({ page, limit: 5, status, suggestionType }),
@@ -64,7 +66,10 @@ export default function AdminServiceSuggestionsPage() {
       setSuggestions(suggestionResult.items);
       setCategories(categoryResult.items);
     } catch (loadError) {
-      if (version === loadVersion.current) setError(getSuggestionErrorMessage(loadError));
+      if (version === loadVersion.current) {
+        const message = getSuggestionErrorMessage(loadError);
+        setError(message); setLoadFailure(message);
+      }
     } finally {
       if (version === loadVersion.current) setIsLoading(false);
     }
@@ -215,6 +220,8 @@ export default function AdminServiceSuggestionsPage() {
 
         <AsyncState
           loading={isLoading}
+          error={loadFailure}
+          onRetry={() => void loadData()}
           empty={!suggestions.length}
           emptyMessage="Chưa có đề xuất phù hợp."
           skeleton={<TableSkeleton columns={columns.length} rowCount={5} />}

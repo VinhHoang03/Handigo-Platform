@@ -73,7 +73,7 @@ export function WalletTransactionsSection({ onError, ref, pageSize = 8, groupSet
           className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 outline-none focus:ring-2 focus:ring-primary/30"
         >
           <option value="">Tất cả loại giao dịch</option>
-          {Object.entries(transactionLabels).map(([value, label]) => (
+          {Object.entries(transactionLabels).filter(([value]) => groupSettlements || value !== 'provider_weekly_reward').map(([value, label]) => (
             <option key={value} value={value}>{groupSettlements && value === 'provider_earning' ? 'Thu nhập dịch vụ sau phí' : label}</option>
           ))}
         </select>

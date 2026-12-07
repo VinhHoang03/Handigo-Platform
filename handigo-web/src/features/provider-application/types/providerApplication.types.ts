@@ -37,6 +37,13 @@ export type OcrDocumentKind =
   | 'passport'
   | 'certificate';
 
+export interface CertificatePracticeScope {
+  field: string;
+  grade?: string;
+  validFrom?: string;
+  validUntil?: string;
+}
+
 export interface ProviderApplicationOcrSuggestion {
   documentNumber?: string;
   fullName?: string;
@@ -48,6 +55,13 @@ export interface ProviderApplicationOcrSuggestion {
   placeOfResidence?: string;
   title?: string;
   certificateNumber?: string;
+  decisionNumber?: string;
+  practiceScopes?: CertificatePracticeScope[];
+  trainingInstitution?: string;
+  trainingMode?: string;
+  professionalQualification?: string;
+  practiceField?: string;
+  practiceGrade?: string;
   issuer?: string;
   issuedAt?: string;
   expiresAt?: string;
@@ -56,14 +70,15 @@ export interface ProviderApplicationOcrSuggestion {
 }
 
 export interface ProviderApplicationAssetUpload {
-  url: string;
+  /** Không có với giấy tờ tùy thân vì tệp không được lưu. */
+  url?: string;
   ocrSuggestion?: ProviderApplicationOcrSuggestion;
 }
 
 export interface ProviderApplicationIdentityDocument {
   type: IdentityDocumentType;
   documentNumber: string;
-  numberLast4?: string;
+  numberLast3?: string;
   fullName: string;
   issuedPlace?: string;
   issuedAt?: string;
@@ -88,6 +103,14 @@ export interface ProviderApplicationCertificate {
   id?: string;
   title: string;
   certificateNumber?: string;
+  certificateNumberLast3?: string;
+  decisionNumber?: string;
+  practiceScopes?: CertificatePracticeScope[];
+  trainingInstitution?: string;
+  trainingMode?: string;
+  professionalQualification?: string;
+  practiceField?: string;
+  practiceGrade?: string;
   issuer?: string;
   issuedAt?: string;
   expiresAt?: string;
@@ -108,8 +131,9 @@ export interface ProviderApplicationPayload {
 }
 
 export interface ProviderApplication
-  extends Omit<ProviderApplicationPayload, 'serviceIds' | 'applicationType'> {
+  extends Omit<ProviderApplicationPayload, 'serviceIds' | 'applicationType' | 'identityDocument'> {
   _id: string;
+  identityDocument?: Omit<ProviderApplicationIdentityDocument, 'documentNumber'> & { documentNumber?: string };
   applicationType: 'initial' | 'service_addition';
   status: 'draft' | 'pending' | 'resubmitted' | 'approved' | 'rejected';
   serviceIds: Array<string | Service>;

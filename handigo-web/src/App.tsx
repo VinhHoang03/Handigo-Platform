@@ -22,6 +22,11 @@ const ChatbotGate = lazy(() =>
     ({ ChatbotGate }) => ({ default: ChatbotGate }),
   ),
 );
+const CallLayer = lazy(() =>
+  import("./features/call/CallLayer").then(({ CallLayer }) => ({ default: CallLayer })),
+);
+// Tạm tắt gọi thoại; đổi thành true để bật lại cả lớp cuộc gọi và nút gọi trong chat.
+const VOICE_CALL_ENABLED: boolean = false;
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 const WalletDepositResultPage = lazy(
@@ -98,6 +103,11 @@ function App() {
           <Suspense fallback={null}>
             <ChatbotGate />
           </Suspense>
+          {VOICE_CALL_ENABLED && (
+            <Suspense fallback={null}>
+              <CallLayer />
+            </Suspense>
+          )}
         </Router>
       </SystemAlertProvider>
       <ToastContainer />

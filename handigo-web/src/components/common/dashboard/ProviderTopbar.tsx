@@ -77,13 +77,13 @@ export function ProviderTopbar({
             to="/"
             className="flex items-center gap-1.5 text-on-surface-variant transition-colors hover:text-primary"
           >
-            <House aria-hidden="true" size={24} className="!text-[20px]" />
-            <span className="text-[13px] font-medium text-on-surface">
+            <House aria-hidden="true" size={24} />
+            <span className="text-sm font-medium text-on-surface">
               Trang chủ
             </span>
           </Link>
           <ChevronRight aria-hidden="true" size={24} className="pointer-events-none select-none !text-sm text-outline-variant" />
-          <p className="text-[10px] font-bold uppercase tracking-[0.05em] text-primary/80">
+          <p className="text-xs font-bold uppercase tracking-[0.05em] text-primary/80">
             Kênh của tôi
           </p>
         </div>
@@ -160,7 +160,7 @@ export function ProviderTopbar({
                     onClick={() => setIsAccountOpen(false)}
                     className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary"
                   >
-                    <User aria-hidden="true" size={24} className="!text-[20px]" />
+                    <User aria-hidden="true" size={24} />
                     Hồ sơ cá nhân
                   </Link>
                   <Link
@@ -168,7 +168,7 @@ export function ProviderTopbar({
                     onClick={() => setIsAccountOpen(false)}
                     className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary"
                   >
-                    <Wallet aria-hidden="true" size={24} className="!text-[20px]" />
+                    <Wallet aria-hidden="true" size={24} />
                     Ví
                   </Link>
                   <button
@@ -176,7 +176,7 @@ export function ProviderTopbar({
                     onClick={requestLogout}
                     className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-semibold text-error transition hover:bg-error/10"
                   >
-                    <LogOut aria-hidden="true" size={24} className="!text-[20px]" />
+                    <LogOut aria-hidden="true" size={24} />
                     Đăng xuất
                   </button>
                 </div>

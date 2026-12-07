@@ -246,6 +246,30 @@ class AccountRepository {
             ))['data']
             as Map<String, dynamic>,
       );
+  Future<PagedResult<ComplaintAgainstMe>> complaintsAgainstMe({
+    int page = 1,
+  }) async {
+    final data =
+        (await _api.request(
+              '/reports/against-me',
+              query: {'page': page, 'limit': 20},
+              authenticated: true,
+            ))['data']
+            as Map<String, dynamic>;
+    return PagedResult.fromJson(data, ComplaintAgainstMe.fromJson);
+  }
+
+  Future<void> respondToComplaint(
+    String id,
+    String note,
+    List<String> images,
+  ) => _api.request(
+    '/reports/$id/response',
+    method: 'POST',
+    data: {'note': note, 'images': images},
+    authenticated: true,
+  );
+
   Future<String> uploadCaseImage(XFile file) =>
       _api.uploadOrderAttachment(file);
   Future<PagedResult<SupportItem>> complaints({int page = 1}) async {

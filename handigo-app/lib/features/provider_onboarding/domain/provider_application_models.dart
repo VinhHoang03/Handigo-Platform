@@ -68,8 +68,7 @@ class IdentityDocument {
   factory IdentityDocument.fromJson(Map<String, dynamic> json) =>
       IdentityDocument(
         type: '${json['type'] ?? 'cccd'}',
-        documentNumber:
-            '${json['documentNumber'] ?? json['numberLast4'] ?? ''}',
+        documentNumber: '${json['documentNumber'] ?? ''}',
         fullName: '${json['fullName'] ?? ''}',
         issuedPlace: json['issuedPlace'] as String?,
         issuedAt: json['issuedAt'] as String?,

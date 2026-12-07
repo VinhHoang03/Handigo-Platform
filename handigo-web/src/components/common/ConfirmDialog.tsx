@@ -6,6 +6,9 @@ interface ConfirmDialogProps {
   message: string;
   busy?: boolean;
   variant?: "danger" | "default";
+  /** Nhãn nút xác nhận, mặc định "Xác nhận". Nên nêu rõ hành động (ví dụ "Xóa bài viết"). */
+  confirmLabel?: string;
+  cancelLabel?: string;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -16,6 +19,8 @@ export function ConfirmDialog({
   message,
   busy,
   variant = "default",
+  confirmLabel = "Xác nhận",
+  cancelLabel = "Hủy",
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -32,7 +37,7 @@ export function ConfirmDialog({
       closeOnEsc={!busy}
       closeOnOverlayClick={!busy}
     >
-      <p className="text-on-surface-variant">{message}</p>
+      <p className="whitespace-pre-line leading-relaxed text-on-surface-variant">{message}</p>
       <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button
           type="button"
@@ -40,7 +45,7 @@ export function ConfirmDialog({
           disabled={busy}
           className="btn-secondary min-h-12"
         >
-          Hủy
+          {cancelLabel}
         </button>
         <button
           type="button"
@@ -48,7 +53,7 @@ export function ConfirmDialog({
           disabled={busy}
           className={confirmClass}
         >
-          {busy ? "Đang xử lý..." : "Xác nhận"}
+          {busy ? "Đang xử lý..." : confirmLabel}
         </button>
       </div>
     </Modal>

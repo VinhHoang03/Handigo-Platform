@@ -28,7 +28,7 @@ export const buildPaymentTableColumns = (
     key: "orderId",
     header: "Đơn hàng",
     className: "font-mono text-xs",
-    render: (payment) => shortCode(String(payment.orderId)),
+    render: (payment) => payment.orderCode || shortCode(String(payment.orderId)),
   },
   {
     key: "paymentType",
@@ -74,6 +74,7 @@ export const buildPaymentTableColumns = (
         type="button"
         onClick={() => onOpenDetail(payment._id)}
         title="Xem chi tiết"
+        aria-label={`Xem giao dịch ${payment.transactionCode || shortCode(payment._id)}`}
         className="inline-grid h-10 w-10 place-items-center rounded-xl border border-outline-variant text-primary"
       >
         <Eye size={18} />

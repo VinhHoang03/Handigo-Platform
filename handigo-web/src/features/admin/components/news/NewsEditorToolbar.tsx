@@ -82,9 +82,9 @@ export function NewsEditorToolbar({ editor, disabled }: { editor: Editor; disabl
         else editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
         setLinkOpen(false);
       }} className="space-y-4">
-        <label className="block text-sm font-semibold">Đường dẫn<input autoFocus value={url} maxLength={2000} onChange={event => setUrl(event.target.value)} placeholder="https://example.com" className="mt-2 min-h-11 w-full rounded-xl border border-outline-variant px-3" /></label>
+        <label className="block text-sm font-semibold">Đường dẫn<input autoFocus value={url} maxLength={2000} onChange={event => setUrl(event.target.value)} placeholder="https://example.com" className="mt-2 min-h-11 w-full rounded-xl border border-outline-variant px-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/15" /></label>
         {linkError && <p role="alert" className="text-sm text-error">{linkError}</p>}
-        <div className="flex justify-end gap-3"><button type="button" onClick={() => setLinkOpen(false)} className="min-h-11 px-4">Hủy</button><button type="submit" className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-on-primary">Áp dụng</button></div>
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><button type="button" onClick={() => setLinkOpen(false)} className="btn-secondary min-h-11">Hủy</button><button type="submit" className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20">Áp dụng liên kết</button></div>
       </form>
     </Modal>
   </>;

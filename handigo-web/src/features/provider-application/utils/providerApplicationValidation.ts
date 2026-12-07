@@ -57,9 +57,6 @@ export const getProviderApplicationDateErrors = (
       ? { dateOfBirth: !isValidDate(form.identityDocument.dateOfBirth) ? 'Ngày sinh không hợp lệ.' : 'Ngày sinh không được sau ngày hiện tại.' }
       : {}),
   },
-  certificates: form.certificates.map((certificate) =>
-    validateDateFields(certificate.issuedAt, certificate.expiresAt),
-  ),
 });
 
 export const hasProviderApplicationDateErrors = (
@@ -69,8 +66,7 @@ export const hasProviderApplicationDateErrors = (
   return Boolean(
     errors.identity.issuedAt ||
       errors.identity.expiresAt ||
-      errors.identity.dateOfBirth ||
-      errors.certificates.some((item) => item.issuedAt || item.expiresAt),
+      errors.identity.dateOfBirth,
   );
 };
 
@@ -80,18 +76,25 @@ export const getProviderApplicationSubmissionErrors = (form: ProviderApplication
   if (!form.description.trim()) errors.push('Nhập mô tả kinh nghiệm.');
   if (!form.identityDocument.documentNumber.trim()) errors.push('Nhập số giấy tờ định danh.');
   if (!form.identityDocument.fullName.trim()) errors.push('Nhập họ tên trên giấy tờ.');
-  if (form.identityDocument.type === 'cccd' && !form.identityDocument.frontImageUrl) {
-    errors.push('Tải ảnh mặt trước CCCD (bắt buộc).');
-  }
-  if (form.identityDocument.type === 'passport' && !form.identityDocument.passportImageUrl) {
-    errors.push('Tải ảnh hộ chiếu (bắt buộc).');
-  }
   form.certificates.forEach((certificate, index) => {
     const filled = certificate.title.trim() || certificate.certificateNumber?.trim() ||
+      certificate.decisionNumber?.trim() ||
+      certificate.practiceScopes?.some((scope) => scope.field.trim() || scope.grade?.trim() || scope.validFrom || scope.validUntil) ||
+      certificate.trainingInstitution?.trim() ||
+      certificate.trainingMode?.trim() ||
+      certificate.professionalQualification?.trim() ||
+      certificate.practiceField?.trim() ||
+      certificate.practiceGrade?.trim() ||
       certificate.issuer?.trim() || certificate.issuedAt || certificate.expiresAt || certificate.imageUrls.length;
     if (!filled) return;
     if (!certificate.title.trim()) errors.push(`Nhập tên chứng chỉ ${index + 1} hoặc xóa mục này.`);
     if (!certificate.imageUrls.length) errors.push(`Tải tệp chứng chỉ ${index + 1} hoặc xóa mục này.`);
+    if (certificate.practiceScopes?.some((scope) =>
+      (!scope.field.trim() && (scope.grade?.trim() || scope.validFrom || scope.validUntil)) ||
+      (scope.validFrom && scope.validUntil && scope.validUntil < scope.validFrom),
+    )) {
+      errors.push(`Kiểm tra tên lĩnh vực và thời hạn của chứng chỉ ${index + 1}.`);
+    }
   });
   if (hasProviderApplicationDateErrors(form)) errors.push('Sửa các ngày không hợp lệ được đánh dấu trong hồ sơ.');
   return errors;

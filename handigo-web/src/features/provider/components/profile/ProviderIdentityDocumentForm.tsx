@@ -5,7 +5,7 @@ import {
   ProfileSelectField,
   ProfileTextInput,
 } from "./ProviderProfileFormFields";
-import { FileUploadSlot } from "./ProviderAssetUpload";
+import { IdentityScanSlot } from "@/components/common/IdentityScanSlot";
 
 export function IdentityDocumentForm({
   form,
@@ -79,34 +79,26 @@ export function IdentityDocumentForm({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {form.type === "cccd" ? (
           <>
-            <FileUploadSlot
+            <IdentityScanSlot
               id="identity-front-upload"
-              label="Ảnh mặt trước"
-              value={form.frontImageUrl}
-              accept="image/*"
+              label="Mặt trước CCCD"
               uploading={uploadingAsset === "frontImageUrl"}
-              onUpload={(file) => onUpload("frontImageUrl", file)}
-              onRemove={() => onChange({ ...form, frontImageUrl: "" })}
+              onScan={(file) => onUpload("frontImageUrl", file)}
             />
-            <FileUploadSlot
+            <IdentityScanSlot
               id="identity-back-upload"
-              label="Ảnh mặt sau (nếu cần)"
-              value={form.backImageUrl}
-              accept="image/*"
+              label="Mặt sau CCCD"
               uploading={uploadingAsset === "backImageUrl"}
-              onUpload={(file) => onUpload("backImageUrl", file)}
-              onRemove={() => onChange({ ...form, backImageUrl: "" })}
+              onScan={(file) => onUpload("backImageUrl", file)}
             />
           </>
         ) : (
-          <FileUploadSlot
+          <IdentityScanSlot
+            key="passport"
             id="identity-passport-upload"
-            label="Ảnh hộ chiếu"
-            value={form.passportImageUrl}
-            accept="image/*"
+            label="Trang hộ chiếu"
             uploading={uploadingAsset === "passportImageUrl"}
-            onUpload={(file) => onUpload("passportImageUrl", file)}
-            onRemove={() => onChange({ ...form, passportImageUrl: "" })}
+            onScan={(file) => onUpload("passportImageUrl", file)}
           />
         )}
       </div>

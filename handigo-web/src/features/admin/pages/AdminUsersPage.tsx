@@ -71,9 +71,13 @@ export default function AdminUsersPage() {
         title={
           target?.status === "active" ? "Khóa tài khoản" : "Mở khóa tài khoản"
         }
-        message="Bạn có chắc chắn muốn khóa tài khoản này không?
-
-Người dùng sẽ không thể đăng nhập hoặc sử dụng các chức năng của hệ thống cho đến khi tài khoản được mở khóa lại."
+        message={
+          target?.status === "active"
+            ? `Khóa tài khoản của ${target.fullName} (${target.email})?\n\nNgười dùng sẽ không thể đăng nhập hoặc sử dụng hệ thống cho đến khi được mở khóa.`
+            : `Mở khóa tài khoản của ${target?.fullName} (${target?.email})?\n\nNgười dùng sẽ đăng nhập và sử dụng hệ thống trở lại.`
+        }
+        confirmLabel={target?.status === "active" ? "Khóa tài khoản" : "Mở khóa tài khoản"}
+        variant={target?.status === "active" ? "danger" : "default"}
         busy={busy}
         onCancel={() => setTarget(null)}
         onConfirm={update}

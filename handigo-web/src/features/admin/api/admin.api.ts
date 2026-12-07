@@ -20,6 +20,10 @@ export const adminApi = {
     toDate: query.toDate || undefined,
   } })),
   application: async (id: string) => data<AdminApplication>(await api.get(`/admin/provider-applications/${id}`)),
+  applicationIdentityNumber: async (id: string) =>
+    data<{ documentNumber: string | null }>(await api.get(`/admin/provider-applications/${id}/identity-number`)).documentNumber,
+  applicationCertificateNumber: async (id: string, certificateId: string) =>
+    data<{ certificateNumber: string | null }>(await api.get(`/admin/provider-applications/${id}/certificates/${certificateId}/number`)).certificateNumber,
   review: async (
     id: string,
     status: 'approved' | 'rejected',

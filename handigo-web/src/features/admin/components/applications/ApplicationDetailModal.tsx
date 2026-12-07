@@ -19,7 +19,7 @@ export function ApplicationDetailModal({ application, busy, onApprove, onReject,
   return (
     <Modal open={Boolean(application)} title="Chi tiết hồ sơ thợ" onClose={onClose} size="lg">
       {application && (
-        <div className="space-y-6">
+        <div key={application._id} className="space-y-6">
           <section className="space-y-2">
             <p className="text-headline-md font-bold text-on-surface">
               {application.userId?.fullName || "Tài khoản không còn tồn tại"}
@@ -73,14 +73,15 @@ export function ApplicationDetailModal({ application, busy, onApprove, onReject,
             </p>
           </section>
 
-          {!isServiceAddition && <IdentitySection identity={application.identityDocument} />}
-          <CertificateSection certificates={application.certificates} />
+          {!isServiceAddition && <IdentitySection applicationId={application._id} identity={application.identityDocument} />}
+          <CertificateSection applicationId={application._id} certificates={application.certificates} />
 
           <ApplicationReviewHistory application={application} />
 
           {(application.status === "pending" || application.status === "resubmitted") && (
             <ApplicationReviewActions
               applicationType={application.applicationType}
+              applicantName={application.userId?.fullName || "người nộp hồ sơ"}
               busy={busy}
               onApprove={onApprove}
               onReject={onReject}

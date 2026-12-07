@@ -35,7 +35,7 @@ export function useServiceAdditionCertificates(
       );
       setCertificateForm((current) => ({
         ...current,
-        imageUrls: [...current.imageUrls, asset.url],
+        imageUrls: [...current.imageUrls, asset.url!],
       }));
     } catch (uploadError) {
       setError(getErrorMessage(uploadError, "Không thể tải chứng chỉ lên."));

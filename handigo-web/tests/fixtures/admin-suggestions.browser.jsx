@@ -22,10 +22,8 @@ function fill(selector, value) {
 async function openForm() {
   await until(() => button('Xử lý'));
   button('Xử lý').click();
-  await until(() => dialog()?.textContent.includes('Xử lý đề xuất'));
-  fill('[role="dialog"] textarea', 'Ghi chú cần giữ lại');
-  await wait(20);
-  button('Tạo dịch vụ và duyệt').click();
+  await until(() => dialog()?.textContent.includes('Chi tiết đề xuất') && button('Tạo'));
+  button('Tạo').click();
   await until(() => document.querySelector('[name="service-name"]'));
 }
 mount(1);
@@ -40,10 +38,9 @@ mount(1);
   check(document.querySelector('[name="service-category"]').value === '507f1f77bcf86cd799439012', 'Danh mục không điền sẵn.');
   check(document.querySelector('[name="service-active"]').disabled && !document.querySelector('[name="service-active"]').checked, 'Chưa khóa hiển thị dịch vụ.');
   button('Hủy').click();
-  await until(() => dialog()?.textContent.includes('Xử lý đề xuất'));
-  check(dialog().querySelector('textarea').value === 'Ghi chú cần giữ lại', 'Hủy form làm mất ghi chú.');
+  await until(() => dialog()?.textContent.includes('Chi tiết đề xuất') && button('Tạo'));
   check(window.__suggestionRequests.length === 0, 'Hủy form vẫn gửi request.');
-  button('Tạo dịch vụ và duyệt').click();
+  button('Tạo').click();
   await until(() => document.querySelector('[name="service-name"]'));
   fill('[name="service-name"]', 'Tên dịch vụ đã sửa');
   fill('[name="service-price-type"]', 'variable_price');
@@ -60,15 +57,15 @@ mount(1);
   await until(() => window.__suggestionRequests.length === 2 && !dialog());
   const payload = window.__suggestionRequests[1].payload;
   check(payload.status === 'approved' && payload.serviceDraft.name === 'Tên dịch vụ đã sửa' && payload.serviceDraft.depositAmount === 30000, 'Sai payload tạo và duyệt.');
-  check(payload.serviceDraft.isActive === false && payload.adminNote === 'Ghi chú cần giữ lại', 'Sai trạng thái hiển thị hoặc ghi chú.');
+  check(payload.serviceDraft.isActive === false, 'Dịch vụ tạo từ đề xuất phải ở trạng thái tạm ngừng.');
   window.__resetSuggestions();
   mount(2);
+  await wait(100); // chờ cây mới thay cây cũ trước khi bấm
   await openForm();
   window.__suggestionError = 409;
   document.querySelector('button[type="submit"]').click();
-  await until(() => dialog()?.textContent.includes('Dịch vụ đã tạo: Dịch vụ đã tạo'));
-  check(!button('Tạo dịch vụ và duyệt'), 'Đề xuất đã xử lý vẫn cho tạo lại.');
-  check(dialog().querySelector('a[href="/admin/categories"]'), 'Thiếu liên kết quản lý dịch vụ.');
+  await until(() => dialog()?.textContent.includes('Chi tiết đề xuất') && !document.querySelector('[name="service-name"]'));
+  check(!button('Tạo') && !button('Từ chối đề xuất'), 'Đề xuất đã xử lý vẫn cho tạo lại.');
   check(document.querySelectorAll('[role="dialog"]').length === 1, 'Khôi phục sau 409 bị chồng modal.');
   document.body.setAttribute('data-sidebar-passed', 'true');
 })().catch(error => document.body.setAttribute('data-sidebar-error', error.message));

@@ -20,6 +20,7 @@ import {
   AdminNewsEditorPage,
   AdminServiceSuggestionsPage,
   AdminFeedbackPage,
+  AdminOrdersPage,
   NotificationsPage,
 } from "./admin-lazy-pages";
 
@@ -87,6 +88,14 @@ export function AdminRoutes() {
         element={
           <RouteGuard roles={["ADMIN"]}>
             <AdminFeedbackPage />
+          </RouteGuard>
+        }
+      />
+      <Route
+        path="/admin/orders"
+        element={
+          <RouteGuard roles={["ADMIN"]}>
+            <AdminOrdersPage />
           </RouteGuard>
         }
       />

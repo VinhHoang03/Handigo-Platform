@@ -97,6 +97,7 @@ export interface IReport extends Document, IBaseDocument {
   reviewNote?: string | null;
   resolutionNote?: string | null;
   createdViolationId?: Types.ObjectId | null;
+  targetResponse?: { note: string; images: string[]; respondedAt: Date } | null;
 }
 
 const ReportEvidenceFileSchema = new Schema<IReportEvidenceFile>(
@@ -173,6 +174,11 @@ const ReportSchema = new Schema<IReport>(
     reviewNote: { type: String, default: null },
     resolutionNote: { type: String, default: null },
     createdViolationId: { type: Schema.Types.ObjectId, ref: "Violation", default: null },
+    targetResponse: { type: new Schema({
+      note: { type: String, required: true },
+      images: { type: [String], default: [] },
+      respondedAt: { type: Date, required: true },
+    }, { _id: false }), default: null },
     ...baseFields,
   },
   { timestamps: true },
@@ -184,5 +190,6 @@ ReportSchema.index({ status: 1, createdAt: -1 });
 ReportSchema.index({ status: 1, updatedAt: 1, _id: 1 });
 ReportSchema.index({ reporterId: 1, createdAt: -1 });
 ReportSchema.index({ targetUserId: 1, status: 1 });
+ReportSchema.index({ targetUserId: 1, reportType: 1, createdAt: -1 });
 
 export const Report = model<IReport>("Report", ReportSchema, "reports");

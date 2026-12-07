@@ -106,27 +106,33 @@ const identityDocumentSchema = z
   .superRefine((payload, ctx) => {
     validateDateRange(payload, ctx);
     validateDateOfBirth(payload, ctx);
-
-    if (payload.type === "cccd" && !payload.frontImageUrl) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["frontImageUrl"],
-        message: "Ảnh mặt trước CCCD là bắt buộc",
-      });
-    }
-    if (payload.type === "passport" && !payload.passportImageUrl) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["passportImageUrl"],
-        message: "Ảnh hộ chiếu là bắt buộc",
-      });
-    }
   });
+
+const draftPracticeScopeSchema = z.object({
+  field: z.string().trim().max(500),
+  grade: optionalText(50),
+  validFrom: dateStringSchema.optional(),
+  validUntil: dateStringSchema.optional(),
+});
+
+const practiceScopeSchema = draftPracticeScopeSchema.extend({
+  field: z.string().trim().min(1, "Vui lòng nhập lĩnh vực hành nghề.").max(500),
+}).refine(({ validFrom, validUntil }) => !validFrom || !validUntil || validFrom <= validUntil, {
+  path: ["validUntil"],
+  message: "Ngày hết hạn phải từ ngày bắt đầu trở đi.",
+});
 
 const certificateSchema = z
   .object({
     title: z.string().trim().min(1).max(200),
     certificateNumber: optionalText(100),
+    decisionNumber: optionalText(100),
+    practiceScopes: z.array(practiceScopeSchema).max(50).optional(),
+    trainingInstitution: optionalText(200),
+    trainingMode: optionalText(100),
+    professionalQualification: optionalText(300),
+    practiceField: optionalText(500),
+    practiceGrade: optionalText(50),
     issuer: optionalText(200),
     issuedAt: dateStringSchema.optional(),
     expiresAt: dateStringSchema.optional(),
@@ -145,6 +151,13 @@ const draftIdentityDocumentSchema = z.object({
 const draftCertificateSchema = z.object({
   title: z.string().trim().max(200).optional(),
   certificateNumber: optionalText(100),
+  decisionNumber: optionalText(100),
+  practiceScopes: z.array(draftPracticeScopeSchema).max(50).optional(),
+  trainingInstitution: optionalText(200),
+  trainingMode: optionalText(100),
+  professionalQualification: optionalText(300),
+  practiceField: optionalText(500),
+  practiceGrade: optionalText(50),
   issuer: optionalText(200),
   issuedAt: dateStringSchema.optional(),
   expiresAt: dateStringSchema.optional(),

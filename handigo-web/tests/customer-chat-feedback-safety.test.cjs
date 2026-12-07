@@ -51,7 +51,7 @@ function socketFixture() {
   const socket = { on(name, handler) { if (!handlers.has(name)) handlers.set(name, new Set()); handlers.get(name).add(handler); },
     off(name, handler) { handlers.get(name)?.delete(handler); }, emit() {} };
   return { handlers, get created() { return created; }, fire(name, payload) { handlers.get(name)?.forEach(handler => handler(payload)); },
-    createAuthenticatedSocket() { created++; return { socket, dispose() {} }; } };
+    acquireChatSocket() { created++; return { socket, release() {} }; } };
 }
 function find(node, predicate) {
   if (!node || typeof node !== 'object') return null;
@@ -65,7 +65,7 @@ const auth = { useAuthStore: selector => selector({ user, isAuthenticated: true 
 test('KH-21: socket popup chỉ nhận tin mới/sửa của hội thoại hiện tại và dọn listener', () => {
   const app = hooks(); const sockets = socketFixture(); const received = [], updated = [];
   const { useChatSocket } = load('features/chat/hooks/useChatSocket.ts', {
-    react: app.react, '@/realtime/authenticatedSocket': sockets,
+    react: app.react, '../realtime/chatSocket': sockets,
   });
   app.render(() => useChatSocket('A', message => received.push(message), message => updated.push(message), () => {}));
   sockets.fire('message:new', { _id: 'tin-B', conversationId: 'B' });
@@ -84,6 +84,7 @@ test('KH-21: đổi popup tạo lại trạng thái; phản hồi lịch sử c�
   const document = Object.assign(new EventTarget(), { body: {}, visibilityState: 'visible' });
   const window = Object.assign(new EventTarget(), { setInterval, clearInterval });
   const conversation = { _id: 'A', orderId: { _id: '1', status: 'in_progress' } };
+  const utils = load('features/chat/utils/activeConversations.ts', {});
   let activeOrder = { _id: '1', orderCode: 'ORD-001' };
   function Thread() {}
   function Composer() {}
@@ -98,18 +99,17 @@ test('KH-21: đổi popup tạo lại trạng thái; phản hồi lịch sử c�
   const { ChatPopup } = load('features/chat/components/ChatPopup.tsx', {
     react: app.react, 'react-dom': { createPortal: node => node },
     '@/features/auth/store/auth.store': auth, '@/components/common/Toast': toast,
-    '@/realtime/authenticatedSocket': sockets,
     '../hooks/useChatMessages': history,
-    '../utils/conversationGroups': load('features/chat/utils/conversationGroups.ts', {}),
+    '../utils/activeConversations': utils,
     '../store/chatUi.store': { useChatUiStore: selector => selector({ registerOpenPopup() {}, unregisterOpenPopup() {} }) },
+    '@/features/call/call.store': { useCallStore: selector => selector({ actions: null, phase: 'idle' }) },
     './MessageThread': { MessageThread: Thread },
     './MessageComposer': { MessageComposer: Composer },
     '../api/chat.api': { chatApi: {
-      allConversations: async () => [conversation],
       availability: async () => ({ activeOrder }),
     } },
   }, { document, window });
-  const first = ChatPopup({ conversation, relatedConversations: [conversation], open: true, onClose() {} });
+  const first = ChatPopup({ conversation, open: true, onClose() {} });
   const second = ChatPopup({ conversation: { _id: 'B' }, open: true, onClose() {} });
   assert.notEqual(first.key, second.key);
   const render = () => app.render(() => first.type(first.props));
@@ -134,14 +134,14 @@ test('KH-25: danh sách rỗng vẫn nghe tin đầu tiên, kết nối lại v�
   const { MessageCenter } = load('features/chat/components/MessageCenter.tsx', {
     react: app.react, '@/features/auth/store/auth.store': auth,
     '@/components/common/Toast': { useToastFeedback: initial => app.react.useState(initial) },
-    '@/realtime/authenticatedSocket': sockets,
-    '../utils/conversationGroups': load('features/chat/utils/conversationGroups.ts', {}),
+    '../realtime/chatSocket': sockets,
+    '../utils/activeConversations': load('features/chat/utils/activeConversations.ts', {}),
     '../api/chat.api': { chatApi: { allConversations: async () => { reads++; return rows; } } },
   }, { window: windowEvents, document: documentEvents });
   const page = MessageCenter(); const render = () => app.render(() => page.type(page.props));
   render(); await tick(); render();
   assert.equal(sockets.created, 1, 'Phải tạo listener ngay cả khi chưa có hội thoại.');
-  rows = [{ _id: 'hoi-thoai-moi', customerId: 'khach', providerId: 'tho', lastMessage: { senderId: 'tho', sentAt: new Date().toISOString() } }];
+  rows = [{ _id: 'hoi-thoai-moi', scope: 'order', orderId: { _id: 'don-moi', status: 'accepted' }, customerId: 'khach', providerId: 'tho', lastMessage: { senderId: 'tho', sentAt: new Date().toISOString() } }];
   sockets.fire('message:new', { conversationId: 'hoi-thoai-moi' }); await tick();
   const tree = render();
   const button = find(tree, node => node.props?.['aria-label'] === 'Tin nhắn');

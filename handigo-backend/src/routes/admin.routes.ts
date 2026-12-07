@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as adminController from "../controllers/admin.controller";
+import { getCertificateNumber, getIdentityNumber } from "../controllers/providerApplication.controller";
 import * as serviceController from "../controllers/service.controller";
 import * as categoryController from "../controllers/category.controller";
 import * as complaintController from "../controllers/complaint.controller";
@@ -11,6 +12,7 @@ import { roleMiddleware } from "../middlewares/role.middleware";
 import { validate } from "../middlewares/validate.middleware";
 import {
   adminEntityIdParamSchema,
+  adminOrderListQuerySchema,
   adminUserListQuerySchema,
   providerApplicationIdParamSchema,
   providerApplicationListQuerySchema,
@@ -53,6 +55,10 @@ import { getModerationReport } from "../controllers/feedback.controller";
 const router = Router();
 
 router.use(authMiddleware, roleMiddleware("ADMIN"));
+router.get("/provider-applications/:id/identity-number", getIdentityNumber);
+router.get("/provider-applications/:id/certificates/:certificateId/number", getCertificateNumber);
+router.get("/orders", validate(adminOrderListQuerySchema, "query"), adminController.getOrders);
+router.get("/orders/facets", validate(adminOrderListQuerySchema, "query"), adminController.getOrderFacets);
 router.get("/orders/:id", validate(adminEntityIdParamSchema, "params"), adminController.getOrderDetail);
 
 router.get("/services", serviceController.listServices);
@@ -223,6 +229,7 @@ router.patch(
   adminController.reviewProviderApplication,
 );
 
+router.get("/reports/:id/penalty-context", validate(reportIdSchema, "params"), reportController.getPenaltyContext);
 router.patch("/reports/:id/request-evidence", validate(reportIdSchema, "params"), validate(requestReportEvidenceSchema), reportController.requestReportEvidence);
 
 export default router;

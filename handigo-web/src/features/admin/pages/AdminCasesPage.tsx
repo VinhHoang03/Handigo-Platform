@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/common/FormSelect";
 import { AdminPageTitle, AdminRefreshButton } from "@/features/admin/components/shared/AdminPageHeader";
 import { AutomaticReviewControl } from "../ai/AutomaticReviewControl";
 import { useToastFeedback } from "@/components/common/Toast";
@@ -26,19 +27,22 @@ export default function AdminCasesPage() {
   const [items, setItems] = useState<CaseRow[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useToastFeedback<string>("", "error");
+  const [, setError] = useToastFeedback<string>("", "error");
+  // Chỉ lỗi tải danh sách mới thay bảng; lỗi thao tác không xóa dữ liệu đang xem.
+  const [loadError, setLoadError] = useState("");
 
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
+      setError(""); setLoadError("");
       const result = tab === "reports"
           ? await adminCasesApi.reports(query)
           : await adminCasesApi.violations(query as ViolationQuery);
       setItems(result.items);
       setTotalPages(result.pagination.totalPages || 1);
     } catch (requestError) {
-      setError(getErrorMessage(requestError, "Không thể tải hàng đợi xử lý."));
+      const loadMessage = getErrorMessage(requestError, "Không thể tải hàng đợi xử lý.");
+      setError(loadMessage); setLoadError(loadMessage);
     } finally {
       setLoading(false);
     }
@@ -92,25 +96,25 @@ export default function AdminCasesPage() {
         }}
         filters={
           <>
-          {tab === "reports" && <select aria-label="Loại báo cáo" value={query.reportType || ""} onChange={(event) => setQuery(current => ({ ...current, page: 1, reportType: event.target.value || undefined }))} className="min-h-11 rounded-xl border border-outline-variant bg-surface-container-lowest px-3"><option value="">Tất cả loại báo cáo</option><option value="service_quality">Chất lượng dịch vụ</option></select>}
-          <select value={query.status || ""} onChange={(event) => setQuery((current) => ({ ...current, page: 1, status: event.target.value || undefined }))} className="min-h-11 rounded-xl border border-outline-variant bg-surface-container-lowest px-3">
+          {tab === "reports" && <FormSelect id="admin-case-type" label="Loại báo cáo" value={query.reportType || ""} onValueChange={(value) => setQuery(current => ({ ...current, page: 1, reportType: value || undefined }))}><option value="">Tất cả loại báo cáo</option><option value="service_quality">Chất lượng dịch vụ</option></FormSelect>}
+          <FormSelect id="admin-case-status" label="Trạng thái" value={query.status || ""} onValueChange={(value) => setQuery((current) => ({ ...current, page: 1, status: value || undefined }))}>
             <option value="">Tất cả trạng thái</option>
             {CASE_STATUS_OPTIONS[tab].map((status) => (
               <option key={status} value={status}>{CASE_STATUS_LABELS[status] || status}</option>
             ))}
-          </select>
+          </FormSelect>
           </>
         }
       />
 
-      <AsyncState loading={loading} error={error} onRetry={load} skeleton={<TableSkeleton columns={caseTableColumns.length} rowCount={query.limit || 10} />}>
+      <AsyncState loading={loading} error={loadError} onRetry={load} skeleton={<TableSkeleton columns={caseTableColumns.length} rowCount={query.limit || 10} />}>
         <DataTable
           columns={caseTableColumns}
           onRowClick={(item) => void detail.openDetail(item._id)}
           rows={items}
           rowKey={(item) => item._id}
           emptyState={<div className="p-10 text-center text-on-surface-variant">Không có hồ sơ phù hợp.</div>}
-          minWidthClassName="min-w-[1150px]"
+          minWidthClassName="min-w-[900px]"
         />
       </AsyncState>
       <Pagination page={query.page || 1} totalPages={totalPages} onChange={(page) => setQuery((current) => ({ ...current, page }))} />

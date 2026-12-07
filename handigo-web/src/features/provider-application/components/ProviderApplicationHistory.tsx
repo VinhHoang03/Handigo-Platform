@@ -1,4 +1,4 @@
-import { useToastFeedback } from "@/components/common/Toast";
+import { useToast, useToastFeedback } from "@/components/common/Toast";
 import { useCallback, useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import { Modal } from "@/components/common/Modal";
@@ -49,6 +49,8 @@ export function ProviderApplicationHistory({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useToastFeedback<string>("", "error");
   const [selected, setSelected] = useState<ProviderApplication | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(false);
+  const { addToast } = useToast();
 
   const load = useCallback(async () => {
     try {
@@ -76,6 +78,19 @@ export function ProviderApplicationHistory({
       setSelected(await providerApplicationApi.detail(application._id));
     } catch {
       // Bản ghi trong danh sách vẫn đủ để hiển thị thông tin cơ bản.
+    }
+  };
+
+  const openEdit = async (application: ProviderApplication) => {
+    setLoadingEdit(true);
+    try {
+      onEdit?.(application.applicationType === "service_addition"
+        ? await providerApplicationApi.withEditNumbers(application)
+        : application);
+    } catch {
+      addToast("Không thể tải dữ liệu chỉnh sửa hồ sơ. Vui lòng thử lại.", "error");
+    } finally {
+      setLoadingEdit(false);
     }
   };
 
@@ -167,7 +182,8 @@ export function ProviderApplicationHistory({
                   <button
                     type="button"
                     className="btn-primary min-h-10 px-4 py-2 text-sm"
-                    onClick={() => onEdit?.(selected)}
+                    disabled={loadingEdit}
+                    onClick={() => void openEdit(selected)}
                   >
                     <Pencil size={16} />{" "}
                     {selected.status === "draft"
@@ -177,7 +193,7 @@ export function ProviderApplicationHistory({
                 </div>
               )}
 
-            <ApplicationDetail application={selected} />
+            <ApplicationDetail key={selected._id} application={selected} />
           </div>
         )}
       </Modal>

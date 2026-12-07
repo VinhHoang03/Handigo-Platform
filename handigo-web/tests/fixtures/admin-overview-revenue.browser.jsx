@@ -65,8 +65,8 @@ createRoot(document.getElementById('root')).render(
   methodSelect.value = 'cash';
   methodSelect.dispatchEvent(new Event('change', { bubbles: true }));
   await until(() => document.querySelector('.handigo-toast[role="alert"]'));
-  assert(!document.querySelector('#revenue-payments [role="alert"]'), 'Lỗi admin hiện bằng toast, không chèn banner vào danh sách.');
-  assert(![...document.querySelectorAll('#revenue-payments button')].some(button => button.textContent.includes('Thử lại')), 'Không hiện nút thử lại trong danh sách.');
+  await until(() => document.querySelector('#revenue-payments [role="alert"]'));
+  assert([...document.querySelectorAll('#revenue-payments button')].some(button => button.textContent.includes('Thử lại')), 'Danh sách lỗi phải có nút thử lại bên cạnh toast.');
   methodSelect.value = 'payos';
   methodSelect.dispatchEvent(new Event('change', { bubbles: true }));
   await until(() => document.querySelector('#revenue-payments table'));

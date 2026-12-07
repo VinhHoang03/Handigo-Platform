@@ -5,6 +5,7 @@ import User from "../models/user.model";
 import * as chatService from "../services/chat.service";
 import * as orderTrackingService from "../services/orderTracking.service";
 import { setSocketServer, emitToConversation, publishProviderDiscoveryChanged } from "./socketServer";
+import { registerCallHandlers } from "./callSignaling";
 import { isAllowedOrigin } from "../configs/cors";
 import {
   conversationIdParamSchema,
@@ -140,6 +141,8 @@ export const initSocket = (server: HttpServer) => {
         }
       })
       .catch(() => socket.disconnect(true));
+
+    registerCallHandlers(io, socket, socketUser);
 
     socket.on("conversation:join", async (payload, callback) => {
       try {

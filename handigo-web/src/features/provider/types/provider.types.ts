@@ -58,7 +58,8 @@ export interface ProviderOcrSuggestion {
 }
 
 export interface ProviderAssetUpload {
-  url: string;
+  /** Không có với giấy tờ tùy thân vì tệp không được lưu. */
+  url?: string;
   ocrSuggestion?: ProviderOcrSuggestion;
 }
 
@@ -71,8 +72,7 @@ export interface ProviderServiceRef {
 
 export interface IdentityDocument {
   type?: IdentityDocumentType;
-  documentNumber?: string;
-  numberLast4?: string;
+  numberLast3?: string;
   fullName?: string;
   issuedPlace?: string;
   issuedAt?: string;

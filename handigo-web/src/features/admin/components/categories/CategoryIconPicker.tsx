@@ -121,7 +121,7 @@ export function CategoryIconPicker({ icon, color, name, disabled, unavailableCol
                   <span className="grid h-11 w-11 place-items-center rounded-xl border" style={{ backgroundColor: `${previewColor}0d`, borderColor: `${previewColor}30` }}>
                     <CategoryIcon icon={option.id} color={previewColor} className="h-6 w-6" />
                   </span>
-                  <span className="text-[11px] font-medium leading-snug">{option.label}</span>
+                  <span className="text-xs font-medium leading-snug">{option.label}</span>
                   {active && <Check size={14} aria-hidden="true" className="absolute right-1 top-1 text-primary" />}
                 </button>
               );

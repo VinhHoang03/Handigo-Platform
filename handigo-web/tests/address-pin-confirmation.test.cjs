@@ -5,6 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
+const withExtension = (base) => (fs.existsSync(`${base}.ts`) ? `${base}.ts` : `${base}.tsx`);
+
 function load(relative, modules = {}, globals = {}) {
   const filename = path.isAbsolute(relative) ? relative : path.join(__dirname, '../src', relative);
   const exports = {};
@@ -12,8 +14,8 @@ function load(relative, modules = {}, globals = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { exports, Error, ...globals, require(name) {
     if (name in modules) return modules[name];
-    if (name.startsWith('@/')) return load(`${name.slice(2)}.ts`, modules, globals);
-    if (name.startsWith('.')) return load(path.resolve(path.dirname(filename), `${name}.ts`), modules, globals);
+    if (name.startsWith('@/')) return load(withExtension(path.join(__dirname, '../src', name.slice(2))), modules, globals);
+    if (name.startsWith('.')) return load(withExtension(path.resolve(path.dirname(filename), name)), modules, globals);
     return require(name);
   } }, { filename });
   return exports;

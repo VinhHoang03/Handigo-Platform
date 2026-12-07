@@ -10,6 +10,7 @@ const service = require('../src/ai/admin/admin-ai.service');
 const models = require('../src/ai/admin/admin-ai.models');
 const { policySchema } = require('../src/ai/admin/admin-ai.validation');
 const { ProviderApplication } = require('../src/models/providerApplication.model');
+const { ProviderApplicationEmail } = require('../src/models/providerApplicationEmail.model');
 const { Provider } = require('../src/models/provider.model');
 const { ServiceSuggestion } = require('../src/models/serviceSuggestion.model');
 const { Service } = require('../src/models/service.model');
@@ -92,7 +93,7 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
   const replica = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { version: '7.0.24' } });
   t.after(async () => { await mongoose.disconnect(); await replica.stop(); if (previousKey === undefined) delete process.env.ADMIN_AI_API_KEY; else process.env.ADMIN_AI_API_KEY = previousKey; });
   await mongoose.connect(replica.getUri(), { dbName: 'handigo_admin_ai_test' });
-  await Promise.all([ProviderApplication, Provider, ServiceSuggestion, Service, Category, Session, Notification, SupportTicket, Report, User].map(model => model.init()));
+  await Promise.all([ProviderApplication, ProviderApplicationEmail, Provider, ServiceSuggestion, Service, Category, Session, Notification, SupportTicket, Report, User].map(model => model.init()));
   await service.initializeAdminAI();
   const clean = async () => { for (const collection of Object.values(mongoose.connection.collections)) await collection.deleteMany({}); await service.initializeAdminAI(); };
 
@@ -128,6 +129,20 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
     assert.equal(application.reviewedBy, null); assert.equal(application.reviewSource, 'ai'); assert.equal(application.reviewHistory[0].actorType, 'system');
     assert.equal(application.reviewHistory[0].actorId, null); assert.equal(await Provider.countDocuments(), 1);
     assert((await Session.findOne()).revokedAt); assert.equal(await Notification.countDocuments({ userId: f.customer._id }), 1);
+    const email = await ProviderApplicationEmail.findOne({ applicationId: f.application._id }).lean();
+    assert.equal(email?.to, f.customer.email);
+    assert.equal(email?.status, 'pending');
+    assert.match(email?.subject, /đã được phê duyệt/);
+    const mail = require('../src/utils/mail');
+    const send = st.mock.method(mail, 'sendNotificationEmail', async message => {
+      assert.equal(message.to, f.customer.email);
+      assert.match(message.messageId, /provider-application-/);
+    });
+    const worker = require('../src/services/providerApplicationEmail.service');
+    await worker.startProviderApplicationEmailMonitor();
+    await worker.stopProviderApplicationEmailMonitor();
+    assert.equal(send.mock.callCount(), 1);
+    assert.equal((await ProviderApplicationEmail.findById(email._id)).status, 'sent');
     assert.equal(await service.processNextAssessment(), false);
   });
   for (const scenario of ['missing', 'ai_unknown', 'disabled_during_ai', 'criteria_changed', 'source_changed', 'admin_reviewed', 'owner_locked', 'admin_locked', 'image_missing', 'image_unreadable', 'image_inconsistent', 'foreign_image']) {
@@ -153,6 +168,7 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
       assert(['manual', 'stale'].includes(result.status), result.error || result.status);
       assert.equal(await Provider.countDocuments(), scenario === 'admin_reviewed' ? 1 : 0);
       assert.equal(await Notification.countDocuments({ userId: f.customer._id }), scenario === 'admin_reviewed' ? 1 : 0);
+      assert.equal(await ProviderApplicationEmail.countDocuments({ applicationId: f.application._id }), scenario === 'admin_reviewed' ? 1 : 0);
     });
   }
   await clean();
@@ -162,6 +178,7 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
     await service.changeConfig('provider_application', String(f.admin._id), cfg.revision, { draft: policy() });
     const job = await service.enqueueAssessment(input(f, true), String(f.admin._id)); await service.processNextAssessment();
     assert.equal((await models.AdminAIAssessment.findById(job._id)).outcome, 'preview'); assert.equal(await Provider.countDocuments(), 0); assert.equal(await Notification.countDocuments(), 0);
+    assert.equal(await ProviderApplicationEmail.countDocuments(), 0);
   });
   await clean();
   await t.test('Hai worker và hai yêu cầu giống nhau chỉ duyệt một lần', async st => {
@@ -170,6 +187,7 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
     assert.equal(String(jobs[0]._id), String(jobs[1]._id));
     await Promise.all([service.processNextAssessment(), service.processNextAssessment()]);
     assert.equal(await Provider.countDocuments(), 1); assert.equal(await Notification.countDocuments(), 1);
+    assert.equal(await ProviderApplicationEmail.countDocuments(), 1);
   });
   await clean();
   await t.test('Bổ sung dịch vụ giữ quyền và thêm dịch vụ, không tạo provider thứ hai', async st => {
@@ -182,9 +200,9 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
     assert.equal(await Provider.countDocuments(), 1); assert.equal((await Provider.findOne()).serviceIds.length, 1); assert.equal((await User.findById(f.customer._id)).role, 'PROVIDER');
   });
   await clean();
-  await t.test('Đăng ký ban đầu thật sự thiếu giấy tờ vẫn chỉ tự từ chối khi Admin đã bật lựa chọn', async st => {
+  await t.test('Đăng ký ban đầu thật sự thiếu mô tả vẫn chỉ tự từ chối khi Admin đã bật lựa chọn', async st => {
     const f = await fixture();
-    await ProviderApplication.updateOne({ _id: f.application._id }, { $unset: { 'identityDocument.backImageUrl': '' } });
+    await ProviderApplication.updateOne({ _id: f.application._id }, { $set: { description: '   ' } });
     await configure('provider_application', f.admin._id, { ...service.defaults('provider_application'), autoRejectIncompleteApplications: true });
     st.mock.method(provider, 'generateAdminAI', async () => { throw Error('Không cần gọi AI khi thiếu trường bắt buộc'); });
     const job = await service.enqueueAssessment(input(f), String(f.admin._id)); await service.processNextAssessment();
@@ -192,6 +210,20 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
     assert.equal((await ProviderApplication.findById(f.application._id)).status, 'rejected');
     assert.equal((await User.findById(f.customer._id)).role, 'CUSTOMER');
     assert.equal(await Provider.countDocuments(), 0);
+    const email = await ProviderApplicationEmail.findOne({ applicationId: f.application._id }).lean();
+    assert.equal(email?.to, f.customer.email);
+    assert.match(email?.subject, /đã bị từ chối/);
+    assert.match(email?.text, /Hồ sơ đăng ký thiếu thông tin/);
+    assert.match(email?.text, /Vui lòng bổ sung/);
+  });
+  await clean();
+  await t.test('Duyệt tay thất bại sau khi ghi hàng đợi sẽ hủy email và quyết định', async st => {
+    const f = await fixture();
+    st.mock.method(Provider, 'findOneAndUpdate', async () => { throw new Error('Lỗi lưu hồ sơ thợ giả lập'); });
+    const { reviewApplication } = require('../src/services/providerApplication.service');
+    await assert.rejects(reviewApplication(String(f.admin._id), String(f.application._id), { status: 'approved' }), /Lỗi lưu hồ sơ thợ/);
+    assert.equal((await ProviderApplication.findById(f.application._id)).status, 'pending');
+    assert.equal(await ProviderApplicationEmail.countDocuments({ applicationId: f.application._id }), 0);
   });
   await clean();
   await t.test('Rollback khi thông báo không ghi được: không có quyền hoặc provider cập nhật một phần', async st => {

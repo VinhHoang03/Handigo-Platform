@@ -61,6 +61,7 @@ export const buildUserTableColumns = ({
         <button
           type="button"
           title="Xem chi tiết"
+          aria-label={`Xem chi tiết ${user.fullName}`}
           onClick={() => onView(user)}
           className="rounded-lg border border-outline-variant p-2 text-primary"
         >
@@ -70,6 +71,7 @@ export const buildUserTableColumns = ({
           <button
             type="button"
             title={user.status === 'active' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+            aria-label={`${user.status === 'active' ? 'Khóa' : 'Mở khóa'} tài khoản ${user.fullName}`}
             onClick={() => onToggleStatus(user)}
             className="rounded-lg border border-outline-variant p-2 text-primary"
           >

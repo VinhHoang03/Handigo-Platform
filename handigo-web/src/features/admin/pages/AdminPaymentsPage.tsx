@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/common/FormSelect";
 import { AdminPageTitle, AdminRefreshButton } from "@/features/admin/components/shared/AdminPageHeader";
 import { useToastFeedback } from "@/components/common/Toast";
 import { useCallback, useEffect, useState } from "react";
@@ -30,18 +31,21 @@ export default function AdminPaymentsPage() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [retryingRefund, setRetryingRefund] = useState(false);
-  const [error, setError] = useToastFeedback<string>("", "error");
+  const [, setError] = useToastFeedback<string>("", "error");
+  // Chỉ lỗi tải danh sách mới thay bảng; lỗi thao tác không xóa dữ liệu đang xem.
+  const [loadError, setLoadError] = useState("");
   const [, setNotice] = useToastFeedback<string>("", "success");
 
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
+      setError(""); setLoadError("");
       const result = await adminOperationsApi.payments(query);
       setItems(result.items);
       setTotalPages(result.pagination.totalPages || 1);
     } catch (requestError) {
-      setError(getErrorMessage(requestError, "Không thể tải lịch sử thanh toán."));
+      const loadMessage = getErrorMessage(requestError, "Không thể tải lịch sử thanh toán.");
+      setError(loadMessage); setLoadError(loadMessage);
     } finally {
       setLoading(false);
     }
@@ -89,63 +93,60 @@ export default function AdminPaymentsPage() {
       </header>
 
 
-      <section className="grid gap-3 rounded-2xl border border-outline-variant/40 bg-surface p-4 sm:grid-cols-3">
-        <select
+      <section aria-label="Bộ lọc thanh toán" className="application-filters grid gap-4 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 sm:grid-cols-3">
+        <FormSelect
           value={query.status || ""}
-          onChange={(event) =>
+          onValueChange={(value) =>
             setQuery((current) => ({
               ...current,
               page: 1,
-              status: (event.target.value || undefined) as PaymentStatus | undefined,
+              status: (value || undefined) as PaymentStatus | undefined,
             }))
           }
-          aria-label="Lọc theo trạng thái"
-          className="min-h-11 rounded-xl border border-outline-variant px-3"
+          id="admin-payment-status" label="Trạng thái"
         >
           <option value="">Tất cả trạng thái</option>
           {Object.entries(PAYMENT_STATUS_LABELS).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
-        </select>
-        <select
+        </FormSelect>
+        <FormSelect
           value={query.method || ""}
-          onChange={(event) =>
+          onValueChange={(value) =>
             setQuery((current) => ({
               ...current,
               page: 1,
-              method: (event.target.value || undefined) as PaymentMethod | undefined,
+              method: (value || undefined) as PaymentMethod | undefined,
             }))
           }
-          aria-label="Lọc theo phương thức"
-          className="min-h-11 rounded-xl border border-outline-variant px-3"
+          id="admin-payment-method" label="Phương thức"
         >
           <option value="">Tất cả phương thức</option>
           {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
-        </select>
-        <select
+        </FormSelect>
+        <FormSelect
           value={query.paymentType || ""}
-          onChange={(event) =>
+          onValueChange={(value) =>
             setQuery((current) => ({
               ...current,
               page: 1,
-              paymentType: (event.target.value || undefined) as PaymentType | undefined,
+              paymentType: (value || undefined) as PaymentType | undefined,
             }))
           }
-          aria-label="Lọc theo loại thanh toán"
-          className="min-h-11 rounded-xl border border-outline-variant px-3"
+          id="admin-payment-type" label="Loại thanh toán"
         >
           <option value="">Tất cả loại thanh toán</option>
           {Object.entries(PAYMENT_TYPE_LABELS).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
-        </select>
+        </FormSelect>
       </section>
 
       <AsyncState
         loading={loading}
-        error={error}
+        error={loadError}
         empty={!items.length}
         emptyMessage="Không có giao dịch phù hợp."
         onRetry={load}

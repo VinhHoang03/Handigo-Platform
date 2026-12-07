@@ -41,8 +41,9 @@ export function ProviderDescriptionStep({
     uploadingKey,
     uploadIdentity,
     uploadCertificate,
-  } = useProviderDescriptionUploads(onChange, onUploadAsset);
+  } = useProviderDescriptionUploads(onChange, onUploadAsset, form.certificates);
   const identity = form.identityDocument;
+  const documentNumber = identity.documentNumber.trim();
   const dateErrors = getProviderApplicationDateErrors(form);
   const today = todayDate();
 
@@ -72,10 +73,6 @@ export function ProviderDescriptionStep({
     }));
   };
 
-  const hasIdentityImage =
-    identity.type === "cccd"
-      ? Boolean(identity.frontImageUrl)
-      : Boolean(identity.passportImageUrl);
   const filledCertificates = form.certificates.filter(
     (certificate) => certificate.title.trim() || certificate.imageUrls.length,
   );
@@ -87,7 +84,7 @@ export function ProviderDescriptionStep({
           Giới thiệu và hồ sơ xác thực
         </h2>
         <p className="mt-1 text-on-surface-variant">
-          Tải giấy tờ để hệ thống tự điền thông tin, sau đó kiểm tra trước khi
+          Quét giấy tờ để hệ thống tự điền thông tin, sau đó kiểm tra trước khi
           gửi.
         </p>
       </div>
@@ -111,8 +108,6 @@ export function ProviderDescriptionStep({
       <ProviderCertificatesSection
         certificates={form.certificates}
         uploadingKey={uploadingKey}
-        dateErrors={dateErrors.certificates}
-        today={today}
         onAddCertificate={() =>
           onChange((current) => ({
             ...current,
@@ -128,8 +123,8 @@ export function ProviderDescriptionStep({
           }))
         }
         onUpdateCertificate={updateCertificate}
-        onUploadCertificate={(index, file) =>
-          void uploadCertificate(index, file)
+        onUploadCertificate={(index, file, replace) =>
+          void uploadCertificate(index, file, replace)
         }
       />
 
@@ -142,7 +137,9 @@ export function ProviderDescriptionStep({
         </p>
         <p>
           <b>Giấy tờ:</b>{" "}
-          {hasIdentityImage ? "Đã tải ảnh để admin duyệt" : "Chưa tải ảnh"}
+          {documentNumber.length > 3
+            ? `•••• ${documentNumber.slice(-3)}`
+            : (documentNumber ? "••••" : "Chưa nhập số giấy tờ")}
         </p>
         <p>
           <b>Chứng chỉ:</b> {filledCertificates.length} mục
