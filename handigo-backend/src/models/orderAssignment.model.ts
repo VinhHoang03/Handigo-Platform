@@ -1,5 +1,6 @@
 import { Document, Schema, model, Types } from "mongoose";
 import { baseFields, IBaseDocument } from "./common";
+import type { MatchingSelection } from "../utils/providerMatching";
 
 export interface IOrderAssignment extends Document, IBaseDocument {
   orderId: Types.ObjectId;
@@ -10,6 +11,7 @@ export interface IOrderAssignment extends Document, IBaseDocument {
   responseDeadline: Date;
   rejectReason?: string | null;
   respondedAt?: Date | null;
+  matchingSelection?: MatchingSelection;
 }
 
 const OrderAssignmentSchema = new Schema<IOrderAssignment>(
@@ -30,6 +32,17 @@ const OrderAssignmentSchema = new Schema<IOrderAssignment>(
     responseDeadline: { type: Date, required: true },
     rejectReason: { type: String, default: null },
     respondedAt: { type: Date, default: null },
+    matchingSelection: { type: new Schema<MatchingSelection>({
+      version: { type: String, required: true },
+      reason: { type: String, enum: ["quality", "opportunity", "weighted"], required: true },
+      score: { type: Number, required: true, min: 0, max: 100 },
+      scores: { type: new Schema({
+        distance: { type: Number, required: true, min: 0, max: 100 },
+        rating: { type: Number, required: true, min: 0, max: 100 },
+        reliability: { type: Number, required: true, min: 0, max: 100 },
+        experience: { type: Number, required: true, min: 0, max: 100 },
+      }, { _id: false }), required: true },
+    }, { _id: false }), select: false },
     ...baseFields,
   },
   { timestamps: true },
@@ -37,6 +50,7 @@ const OrderAssignmentSchema = new Schema<IOrderAssignment>(
 
 OrderAssignmentSchema.index({ orderId: 1 });
 OrderAssignmentSchema.index({ providerId: 1, status: 1 });
+OrderAssignmentSchema.index({ providerId: 1, isDeleted: 1, assignedAt: -1 });
 OrderAssignmentSchema.index(
    { orderId: 1, providerId: 1 },
    { unique: true }
