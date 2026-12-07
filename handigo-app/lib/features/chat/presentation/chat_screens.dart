@@ -553,7 +553,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
-          if (_canSend == true)
+          if (voiceCallEnabled && _canSend == true)
             IconButton(
               tooltip: 'Gọi thoại',
               onPressed: () => ref
