@@ -19,7 +19,11 @@ const _endMessages = {
   'answered_elsewhere': 'Cuộc gọi đã được trả lời trên thiết bị khác.',
 };
 
+/// Tạm tắt gọi thoại; đổi thành true để bật lại lớp cuộc gọi và nút gọi trong chat.
+const bool voiceCallEnabled = false;
+
 final callControllerProvider = Provider<CallController?>((ref) {
+  if (!voiceCallEnabled) return null;
   final connection = ref.watch(realtimeConnectionProvider);
   final allowed = ref.watch(
     authControllerProvider.select(
