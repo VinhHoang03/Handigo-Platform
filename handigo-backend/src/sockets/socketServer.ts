@@ -35,15 +35,22 @@ export const publishProviderDiscoveryChanged = () => {
   socketServer?.to("provider-discovery").emit("providers:changed", {});
 };
 
-export const publishProviderLocationChanged = async (userId: string) => {
+export const publishProviderLocationChanged = async (
+  userId: string,
+  location?: { coordinates: { coordinates: readonly number[] }; lastUpdatedAt: Date } | null,
+) => {
   if (!socketServer) return;
   const provider = await Provider.findOne({ userId, verified: true, isDeleted: false }).select("_id").lean();
   if (!provider) return;
   publishProviderDiscoveryChanged();
   const orders = await Order.find({ providerId: provider._id, status: { $in: ["accepted", "in_progress"] }, isDeleted: false })
     .select("_id customerId").lean();
+  const [longitude, latitude] = location?.coordinates.coordinates ?? [];
+  const position = Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude!) <= 90 && Math.abs(longitude!) <= 180
+    ? { ownerType: "provider", latitude, longitude, updatedAt: location?.lastUpdatedAt }
+    : {};
   for (const order of orders) {
-    emitToUser(String(order.customerId), "order:location", { orderId: String(order._id) });
+    emitToUser(String(order.customerId), "order:location", { orderId: String(order._id), ...position });
   }
 };
 

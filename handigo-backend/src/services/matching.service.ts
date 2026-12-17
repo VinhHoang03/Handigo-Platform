@@ -9,6 +9,8 @@ import { getAvailableProviderIds } from "./providerSchedule.service";
 import { getBookingPolicy } from "./systemConfig.service";
 import { calculateDuration, ScheduleInterval } from "../utils/bookingPolicy";
 import { getOnlineUserIds } from "../sockets/socketServer";
+import { selectDispatchProviders } from "./providerMatching.service";
+import type { MatchingSelection } from "../utils/providerMatching";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -28,9 +30,12 @@ export interface ProviderCandidate {
   longitude?: number;
   averageRating: number;
   totalCompletedOrders: number;
+  matchingSelection?: MatchingSelection;
 }
 
 export interface FindNearestProvidersOptions {
+  /** Chỉ bật khi phát nhóm đề nghị tự động, không dùng cho danh sách hiển thị. */
+  dispatchSelection?: boolean;
   scheduleIntervals?: ScheduleInterval[];
   latitude?: number;
   longitude?: number;
@@ -182,7 +187,7 @@ export const MatchingService = {
           );
 
           // 4. Compute approximate distance using Haversine
-          return availableProviders.slice(0, limit).map((p) => {
+          const candidates = availableProviders.map((p) => {
             const loc = nearbyLocations.find(
               (l) => l.userId.toString() === p.userId.toString(),
             );
@@ -203,8 +208,13 @@ export const MatchingService = {
               longitude: loc?.coordinates.coordinates[0],
               averageRating: p.averageRating,
               totalCompletedOrders: p.totalCompletedOrders,
+              totalFeedbacks: p.totalFeedbacks,
             };
           });
+          if (options.dispatchSelection && !onlyProviderId) {
+            return selectDispatchProviders(candidates, serviceId, maxDistanceMeters, limit);
+          }
+          return candidates.slice(0, limit).map(({ totalFeedbacks: _feedbacks, ...candidate }) => candidate);
         }
       }
 

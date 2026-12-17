@@ -42,7 +42,7 @@ export const updateCurrentLocation = async (
     },
   ).lean();
   if (ownerType === "provider") {
-    try { await publishProviderLocationChanged(userId); }
+    try { await publishProviderLocationChanged(userId, location); }
     catch (error) { logger.error("Đã lưu vị trí nhưng chưa phát được cập nhật trực tiếp.", error); }
     try { await detectProviderMovementFromLocation(userId, payload); }
     catch (error) { logger.error("Đã lưu vị trí nhưng chưa kiểm tra được thông báo di chuyển.", error); }

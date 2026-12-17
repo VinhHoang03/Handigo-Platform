@@ -122,6 +122,7 @@ test('Điều phối tức thời loại provider mất kết nối, lịch hẹ
     './providerWalletEligibility.service': { getEligibleProviderUserIds: async () => [userId] },
     '../utils/logger': { createLogger: () => ({ info() {} }) },
     './providerSchedule.service': {}, '../utils/bookingPolicy': { calculateDuration: () => 60 },
+    './providerMatching.service': {},
     '../sockets/socketServer': { getOnlineUserIds: async () => connectedIds },
   });
   const options = { serviceId: String(new Types.ObjectId()), latitude: 10, longitude: 106,

@@ -456,6 +456,7 @@ OrderSchema.index({ providerId: 1, status: 1, isDeleted: 1 });
 OrderSchema.index({ bookingStatus: 1, paymentDueAt: 1 });
 OrderSchema.index({ recurringGroupId: 1, occurrenceNumber: 1 });
 OrderSchema.index({ "reassignment.status": 1, "reassignment.expiresAt": 1 });
+OrderSchema.index({ "reassignment.previousProviderIds": 1, "reassignment.requestedAt": -1 });
 
 installOrderHistory(OrderSchema);
 export const Order = model<IOrder>("Order", OrderSchema, "orders");

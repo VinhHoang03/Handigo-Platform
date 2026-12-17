@@ -260,12 +260,14 @@ async function sendAssignmentBatch(
       status: "pending" as const,
       assignedAt,
       responseDeadline: deadline,
+      ...(candidate.matchingSelection && { matchingSelection: candidate.matchingSelection }),
     };
     if (reuseClosedAssignments) {
       const existing = await OrderAssignment.findOneAndUpdate(
         { orderId: data.orderId, providerId: data.providerId,
           status: { $in: ["cancelled", "rejected", "timeout"] }, isDeleted: false },
-        { $set: { ...data, respondedAt: null, rejectReason: null } },
+        { $set: { ...data, respondedAt: null, rejectReason: null },
+          ...(!candidate.matchingSelection && { $unset: { matchingSelection: 1 } }) },
         { returnDocument: "after", runValidators: true },
       );
       if (existing) return existing;
@@ -333,6 +335,7 @@ async function sendAssignmentBatch(
     batchNumber,
     providerCount: assignments.length,
     providerIds: candidates.map((candidate) => candidate.providerId.toString()),
+    selections: candidates.map(candidate => ({ providerId: candidate.providerId.toString(), ...candidate.matchingSelection })),
     deadline: deadline.toISOString(),
   });
 }
@@ -354,7 +357,7 @@ async function sendDirectProviderRequest(
   const assignment = await OrderAssignment.findOneAndUpdate(
     { orderId: data.orderId, providerId: data.providerId,
       status: { $in: ["cancelled", "rejected", "timeout"] }, isDeleted: false },
-    { $set: { ...data, respondedAt: null, rejectReason: null } },
+    { $set: { ...data, respondedAt: null, rejectReason: null }, $unset: { matchingSelection: 1 } },
     { returnDocument: "after", runValidators: true },
   ) ?? await OrderAssignment.create(data);
 
@@ -495,7 +498,7 @@ export const DispatchService = {
   },
 
   /**
-   * Tìm provider phù hợp và lần lượt gửi assignment cho từng provider.
+   * Chọn nhóm thợ theo chất lượng, cơ hội và trọng số rồi gửi đề nghị đồng thời.
    */
   async dispatchOrder(
     orderId: string,
@@ -573,6 +576,7 @@ export const DispatchService = {
     let candidates: ProviderCandidate[] = await MatchingService.findNearestProviders({
       ...matchingOptions,
       requireOnline: true,
+      dispatchSelection: true,
     });
     if (candidates.length === 0 || stage.deadline.getTime() <= Date.now()) {
       scheduleMatchingStage(orderId, stage.deadline);
