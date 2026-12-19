@@ -68,3 +68,36 @@ for (const role of ['PROVIDER', 'CUSTOMER']) {
     assert.deepEqual(effects, role === 'PROVIDER' ? ['saved', 'published', 'detected'] : ['saved']);
   });
 }
+
+test('Tọa độ đã lưu gửi thẳng cho đúng khách, phòng tìm thợ vẫn không có GPS', async () => {
+  const sent = [];
+  const socket = load('sockets/socketServer.ts', {
+    '../models/provider.model': { Provider: { findOne: () => ({ select: () => ({ lean: async () => ({ _id: 'provider' }) }) }) } },
+    '../models/order.model': { Order: { find: () => ({ select: () => ({ lean: async () => [{ _id: 'order', customerId: 'customer' }] }) }) } },
+  });
+  socket.setSocketServer({ to: room => ({ emit: (event, payload) => sent.push({ room, event, payload }) }) });
+  const updatedAt = new Date();
+  await socket.publishProviderLocationChanged('worker', { coordinates: { coordinates: [106.7, 10.8] }, lastUpdatedAt: updatedAt });
+  const event = sent.find(item => item.event === 'order:location');
+  assert.equal(event.room, 'user:customer');
+  assert.equal(event.payload.orderId, 'order');
+  assert.equal(event.payload.ownerType, 'provider');
+  assert.equal(event.payload.latitude, 10.8);
+  assert.equal(event.payload.longitude, 106.7);
+  assert.equal(event.payload.updatedAt, updatedAt);
+  assert.equal(Object.keys(sent.find(item => item.room === 'provider-discovery').payload).length, 0);
+});
+
+test('Thợ chưa được xác minh không phát tọa độ cho bất kỳ phòng nào', async () => {
+  const sent = [];
+  const socket = load('sockets/socketServer.ts', {
+    '../models/provider.model': { Provider: { findOne: filter => {
+      assert.equal(filter.verified, true);
+      assert.equal(filter.isDeleted, false);
+      return { select: () => ({ lean: async () => null }) };
+    } } },
+  });
+  socket.setSocketServer({ to: room => ({ emit: (event, payload) => sent.push({ room, event, payload }) }) });
+  await socket.publishProviderLocationChanged('worker', { coordinates: { coordinates: [106.7, 10.8] }, lastUpdatedAt: new Date() });
+  assert.equal(sent.length, 0);
+});

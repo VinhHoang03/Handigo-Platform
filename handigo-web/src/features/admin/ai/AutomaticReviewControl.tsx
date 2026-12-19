@@ -11,7 +11,7 @@ import { AutomaticReviewResults } from "./AutomaticReviewResults";
 const featureContent = {
   provider_application: {
     title: "Kiểm duyệt tự động · Hồ sơ thợ", button: "Kiểm duyệt tự động", start: "Bật kiểm duyệt",
-    description: "Đọc ảnh giấy tờ/chứng chỉ và đối chiếu thông tin khai báo, dịch vụ theo tiêu chí bên dưới. Hồ sơ bổ sung dịch vụ không yêu cầu nộp lại giấy tờ đăng ký mới. Ảnh mờ, sai loại, ngoài phạm vi hoặc chưa đọc đủ chuyển Admin; AI không xác minh danh tính hay tính thật của giấy tờ.",
+    description: "",
   },
   service_suggestion: {
     title: "Kiểm duyệt tự động · Gợi ý dịch vụ", button: "Kiểm duyệt tự động", start: "Bật kiểm duyệt",
@@ -119,7 +119,7 @@ function AutomaticReviewModal({ feature, onClose }: { feature: Feature; onClose(
             {identityBlocked && <p className="rounded-xl bg-warning/10 p-3 text-sm text-warning">Tiêu chí xác minh danh tính độc lập đang được yêu cầu. Bạn có thể lưu và chạy thử. Để bật tự động duyệt, hãy bỏ yêu cầu bắt buộc ở tiêu chí này.</p>}
             {dirty && config.enabled && <p className="rounded-xl bg-warning/10 p-3 text-sm text-warning">Lưu cấu hình sẽ tắt tự động hóa. Chọn Lưu và áp dụng để bật lại với cấu hình mới.</p>}
             <PolicyEditor feature={feature} value={draft} disabled={busy} onChange={value => { setDraft(value); setMessage(""); }} />
-            <details className="group border-t border-outline-variant/50 text-sm leading-relaxed">
+            {info.description && <details className="group border-t border-outline-variant/50 text-sm leading-relaxed">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md py-2 font-semibold focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                 {feature === "complaint_summary" ? "Điều kiện xử lý có sẵn" : "Phạm vi và giới hạn của AI"}
                 <ChevronDown className="shrink-0 group-open:rotate-180" size={16} aria-hidden="true" />
@@ -131,7 +131,7 @@ function AutomaticReviewModal({ feature, onClose }: { feature: Feature; onClose(
                 <li>Ca tranh chấp, khẩn cấp, thiếu chính sách, hoàn tiền lỗi hoặc cần khắc phục chuyển Admin quyết định.</li>
                 <li>Xác nhận, từ chối hay kết thúc ca cần Admin ghi căn cứ. Kết thúc phải có kết quả từng công việc và kiểm tra lại dữ liệu.</li>
               </ul>}
-            </details>
+            </details>}
           </>}
           {section === "test" && <>
             {dirty && <p className="text-sm text-on-surface-variant">Hãy lưu cấu hình trước khi chạy thử.</p>}

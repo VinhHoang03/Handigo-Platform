@@ -14,31 +14,40 @@ export function KnowledgeUploadModal({ document, enabled, onClose, onPublish }: 
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<KnowledgePreview | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [actionInProgress, setActionInProgress] = useState<"preview" | "publish" | null>(null);
+  const busy = actionInProgress !== null;
+  const canSubmit = Boolean(file && title.trim()) && !busy;
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (busy || !file || (preview && !enabled)) return;
-    setBusy(true);
+  const runAction = async (action: "preview" | "publish") => {
+    if (!canSubmit || !file || (action === "publish" && !enabled)) return;
+    setActionInProgress(action);
     setError("");
+    let prepared = preview;
     try {
-      if (!preview) {
-        setPreview(await adminKnowledgeApi.preview(file, title, topic, document?.id));
+      prepared ??= await adminKnowledgeApi.preview(file, title, topic, document?.id);
+      if (action === "preview") {
+        setPreview(prepared);
       } else {
-        await adminKnowledgeApi.publish(preview.previewId);
+        await adminKnowledgeApi.publish(prepared.previewId);
         onPublish();
       }
     } catch (err) {
+      if (prepared) setPreview(prepared);
       setError(getErrorMessage(err));
     } finally {
-      setBusy(false);
+      setActionInProgress(null);
     }
+  };
+
+  const submitPreview = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!preview) void runAction("preview");
   };
 
   return (
     <Modal open title={preview ? "Xem trước nội dung" : document ? "Tải bản thay thế" : "Tải tài liệu"}
       onClose={() => { if (!busy) onClose(); }} closeOnEsc={!busy} closeOnOverlayClick={!busy}>
-      <form onSubmit={(event) => void submit(event)} className="space-y-4">
+      <form onSubmit={submitPreview} className="space-y-4">
         {preview ? (
           <>
             <div>
@@ -52,7 +61,6 @@ export function KnowledgeUploadModal({ document, enabled, onClose, onPublish }: 
               {preview.content}
             </div>
             <p className="text-sm text-on-surface-variant">Khi công bố, trợ lý có thể dùng nội dung bên trên để trả lời khách hàng.</p>
-            {!enabled && <p className="text-sm text-error">Kho kiến thức AI đang tắt trên máy chủ.</p>}
           </>
         ) : (
           <fieldset disabled={busy} className="space-y-4">
@@ -87,11 +95,12 @@ export function KnowledgeUploadModal({ document, enabled, onClose, onPublish }: 
               />
               {file && <span className="block break-words text-on-surface-variant">Đã chọn {file.name}</span>}
               <span id="knowledge-upload-hint" className="block font-normal text-on-surface-variant">
-                PDF hoặc Word (.docx), tối đa 8 MB. Hỗ trợ OCR tối đa 5 trang mỗi tệp.
+                PDF hoặc Word (.docx), tối đa 8 MB.
               </span>
             </label>
           </fieldset>
         )}
+        {!enabled && <p className="text-sm text-on-surface-variant">Kho kiến thức AI đang tắt trên máy chủ.</p>}
         {error && <p role="alert" className="text-sm text-error">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className="btn-secondary" disabled={busy} onClick={() => {
@@ -100,9 +109,14 @@ export function KnowledgeUploadModal({ document, enabled, onClose, onPublish }: 
           }}>
             {preview ? "Quay lại" : "Hủy"}
           </button>
-          <button type="submit" className="btn-primary" disabled={busy || !file || !title.trim() || Boolean(preview && !enabled)}
-            aria-busy={busy}>
-            {preview ? busy ? "Đang gửi…" : "Công bố" : busy ? "Đang đọc tệp…" : "Xem trước"}
+          {!preview && (
+            <button type="submit" className="btn-secondary" disabled={!canSubmit} aria-busy={actionInProgress === "preview"}>
+              {actionInProgress === "preview" ? "Đang đọc tệp…" : "Xem trước"}
+            </button>
+          )}
+          <button type="button" className="btn-primary" disabled={!canSubmit || !enabled}
+            aria-busy={actionInProgress === "publish"} onClick={() => void runAction("publish")}>
+            {actionInProgress === "publish" ? "Đang công bố…" : "Công bố"}
           </button>
         </div>
       </form>
