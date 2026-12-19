@@ -15,10 +15,13 @@ class OrderTrackingScreen extends ConsumerStatefulWidget {
   const OrderTrackingScreen({
     required this.orderId,
     this.embedded = false,
+    this.embeddedHeaderBuilder,
     super.key,
   });
   final String orderId;
   final bool embedded;
+  final Widget Function(BuildContext context, bool hasMap)?
+  embeddedHeaderBuilder;
   @override
   ConsumerState<OrderTrackingScreen> createState() =>
       _OrderTrackingScreenState();
@@ -292,6 +295,7 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
     final points = _routePoints;
     if (widget.embedded) {
       final display = _displayPoints;
+      final hasMap = display.isNotEmpty;
       final theme = Theme.of(context);
       final isProvider =
           ref.watch(authControllerProvider).user?.role == UserRole.provider;
@@ -301,7 +305,7 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
       final etaLabel = route == null
           ? null
           : 'Dự kiến di chuyển: ${((route!['durationSeconds'] as num) / 60).ceil()} phút';
-      return Card(
+      final trackingCard = Card(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -402,7 +406,7 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
                 ],
               ),
             ),
-            if (display.isNotEmpty)
+            if (hasMap)
               _buildMap(
                 display,
                 hasRoute: points.isNotEmpty,
@@ -441,6 +445,16 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen>
               ),
           ],
         ),
+      );
+      final buildHeader = widget.embeddedHeaderBuilder;
+      if (buildHeader == null) return trackingCard;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          buildHeader(context, hasMap),
+          const SizedBox(height: 12),
+          trackingCard,
+        ],
       );
     }
     return Scaffold(

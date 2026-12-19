@@ -3,6 +3,7 @@ import type { RequestUser } from "../middlewares/authContext";
 import { Order } from "../models/order.model";
 import { Payment } from "../models/payment.model";
 import { Provider } from "../models/provider.model";
+import { RepairQuotation } from "../models/repairQuotation.model";
 import { Service } from "../models/service.model";
 import { Wallet } from "../models/wallet.model";
 import { WalletTransaction } from "../models/walletTransaction.model";
@@ -110,6 +111,66 @@ const providerNetEarningExpression = {
     { $multiply: ["$amount", -1] },
   ],
 };
+
+// Khoản nhận trực tiếp theo báo giá được xác nhận trên báo giá, ngoài sổ giao dịch ví.
+const directQuotationIncome = (providerId: Types.ObjectId, query: DashboardQuery): PipelineStage.UnionWith => ({
+  $unionWith: {
+    coll: RepairQuotation.collection.name,
+    pipeline: [
+      { $match: {
+        providerId,
+        isDeleted: false,
+        directPaymentConfirmedAt: { $type: "date", ...dateMatch(query, "directPaymentConfirmedAt").directPaymentConfirmedAt },
+        directPaymentConfirmedAmount: { $gt: 0 },
+      } },
+      { $lookup: {
+        from: Order.collection.name,
+        localField: "orderId",
+        foreignField: "_id",
+        pipeline: [
+          { $match: { providerId, isDeleted: false, inspectionRequired: true, status: "completed", paymentStatus: "paid" } },
+          { $project: { currentQuotationId: 1, orderCode: 1 } },
+        ],
+        as: "order",
+      } },
+      { $unwind: "$order" },
+      { $match: { $expr: { $eq: ["$order.currentQuotationId", "$_id"] } } },
+      { $project: {
+        relatedOrderId: "$orderId",
+        type: { $literal: "provider_earning" },
+        direction: { $literal: "in" },
+        status: { $literal: "success" },
+        isDeleted: { $literal: false },
+        description: { $literal: "Nhận trực tiếp tiền sửa chữa theo báo giá" },
+        amount: "$directPaymentConfirmedAmount",
+        createdAt: "$directPaymentConfirmedAt",
+        metadata: {
+          orderCode: "$order.orderCode",
+          paymentMethod: { $literal: "direct" },
+          affectsWalletBalance: { $literal: false },
+          grossAmount: "$directPaymentConfirmedAmount",
+          platformFee: { $literal: 0 },
+          netEarning: "$directPaymentConfirmedAmount",
+        },
+      } },
+    ],
+  },
+});
+
+const providerGrossExpression = {
+  $cond: [{ $eq: ["$type", "provider_earning"] }, "$amount", 0],
+};
+
+const providerEarningSeries = (format: string, label: string): PipelineStage.FacetPipelineStage[] => [
+  { $group: {
+    _id: formatGroup(format, "createdAt", "Asia/Ho_Chi_Minh"),
+    amount: { $sum: providerNetEarningExpression },
+    grossAmount: { $sum: providerGrossExpression },
+    count: { $sum: 1 },
+  } },
+  { $sort: { _id: 1 } },
+  { $project: { _id: 0, [label]: "$_id", amount: 1, grossAmount: 1, count: 1 } },
+];
 
 const baseWithdrawalMatch = (query: DashboardQuery) => ({
   isDeleted: false,
@@ -532,14 +593,11 @@ export const getProviderOverview = async (user: RequestUser, query: DashboardQue
 
   const [wallet, monthlyEarnings, completedOrders, pendingWithdrawals] = await Promise.all([
     Wallet.findOne({ userId: providerUserId, isDeleted: false }),
-    sumAggregate(
-      WalletTransaction,
-      {
-        ...providerSettlementMatch(providerDateQuery as DashboardQuery),
-        userId: providerUserId,
-      },
-      providerNetEarningExpression,
-    ),
+    WalletTransaction.aggregate<{ total: number }>([
+      { $match: { ...providerSettlementMatch(providerDateQuery), userId: providerUserId } },
+      directQuotationIncome(provider._id, providerDateQuery),
+      { $group: { _id: null, total: { $sum: providerNetEarningExpression } } },
+    ]),
     Order.countDocuments({
       ...baseOrderMatch(query),
       providerId: provider._id,
@@ -560,7 +618,7 @@ export const getProviderOverview = async (user: RequestUser, query: DashboardQue
   return {
     walletBalance: wallet?.balance || 0,
     pendingBalance: wallet?.pendingBalance || 0,
-    monthlyEarnings,
+    monthlyEarnings: monthlyEarnings[0]?.total ?? 0,
     completedOrders,
     averageRating: provider.averageRating || 0,
     availabilityStatus: provider.availabilityStatus || "offline",
@@ -624,10 +682,6 @@ const attachServiceNames = async (items: EarningTransactionItem[]) => {
 export const getProviderEarnings = async (user: RequestUser, query: DashboardQuery) => {
   const provider = await getProviderForUser(user.id);
   const providerUserId = new Types.ObjectId(user.id);
-  const transactionMatch = {
-    ...providerSettlementMatch(query),
-    userId: providerUserId,
-  };
   const completedOrderMatch = {
     ...baseOrderMatch(query),
     providerId: provider._id,
@@ -636,23 +690,8 @@ export const getProviderEarnings = async (user: RequestUser, query: DashboardQue
   const skip = (query.page - 1) * query.limit;
   const sortDirection = query.sortOrder === "asc" ? 1 : -1;
 
-  const [
-    earningsByDay,
-    earningsByWeek,
-    earningsByMonth,
-    completedOrderCount,
-    completedOrderAmount,
-    recentTransactionsResult,
-  ] = await Promise.all([
-    seriesAggregate(WalletTransaction, transactionMatch, "%Y-%m-%d", providerNetEarningExpression, "day", "createdAt", "Asia/Ho_Chi_Minh"),
-    seriesAggregate(WalletTransaction, transactionMatch, "%G-W%V", providerNetEarningExpression, "week", "createdAt", "Asia/Ho_Chi_Minh"),
-    seriesAggregate(WalletTransaction, transactionMatch, "%Y-%m", providerNetEarningExpression, "month", "createdAt", "Asia/Ho_Chi_Minh"),
+  const [completedOrderCount, [report]] = await Promise.all([
     Order.countDocuments(completedOrderMatch),
-    sumAggregate(
-      WalletTransaction,
-      transactionMatch,
-      providerNetEarningExpression,
-    ),
     WalletTransaction.aggregate([
       {
         $match: {
@@ -660,10 +699,22 @@ export const getProviderEarnings = async (user: RequestUser, query: DashboardQue
           userId: providerUserId,
         },
       },
+      directQuotationIncome(provider._id, query),
       {
         $facet: {
+          byDay: [{ $match: providerSettlementMatch(query) }, ...providerEarningSeries("%Y-%m-%d", "day")],
+          byWeek: [{ $match: providerSettlementMatch(query) }, ...providerEarningSeries("%G-W%V", "week")],
+          byMonth: [{ $match: providerSettlementMatch(query) }, ...providerEarningSeries("%Y-%m", "month")],
+          totals: [
+            { $match: providerSettlementMatch(query) },
+            { $group: {
+              _id: null,
+              amount: { $sum: providerNetEarningExpression },
+              grossAmount: { $sum: providerGrossExpression },
+            } },
+          ],
           items: [
-            { $sort: { createdAt: sortDirection } },
+            { $sort: { createdAt: sortDirection, _id: sortDirection } },
             { $skip: skip },
             { $limit: query.limit },
             {
@@ -690,17 +741,18 @@ export const getProviderEarnings = async (user: RequestUser, query: DashboardQue
     ]),
   ]);
 
-  const recentTransactions = recentTransactionsResult[0] || { items: [], total: [] };
+  const recentTransactions = report || { items: [], total: [] };
   const total = recentTransactions.total[0]?.count || 0;
   const items = await attachServiceNames(recentTransactions.items);
 
   return {
-    earningsByDay,
-    earningsByWeek,
-    earningsByMonth,
+    earningsByDay: report?.byDay ?? [],
+    earningsByWeek: report?.byWeek ?? [],
+    earningsByMonth: report?.byMonth ?? [],
     completedOrders: {
       count: completedOrderCount,
-      amount: completedOrderAmount,
+      amount: report?.totals[0]?.amount ?? 0,
+      grossAmount: report?.totals[0]?.grossAmount ?? 0,
     },
     recentTransactions: {
       items,

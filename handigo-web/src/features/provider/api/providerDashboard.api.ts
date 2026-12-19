@@ -10,6 +10,7 @@ interface ProviderOverview {
 export interface ProviderEarningPoint {
   day: string;
   amount: number;
+  grossAmount?: number;
   count?: number;
 }
 
@@ -22,6 +23,7 @@ export interface ProviderMonthlyEarningPoint {
 export interface ProviderEarnings {
   earningsByDay: ProviderEarningPoint[];
   earningsByMonth: ProviderMonthlyEarningPoint[];
+  completedOrders?: { grossAmount?: number };
 }
 
 const data = <T>(response: { data: { data: T } }) => response.data.data;

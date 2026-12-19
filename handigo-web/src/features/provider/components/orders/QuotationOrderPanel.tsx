@@ -15,7 +15,7 @@ interface QuotationOrderPanelProps {
   isUnconfirmedAppointment: boolean;
   showQuotationForm: boolean | undefined;
   onStart: () => void | Promise<void>;
-  onCreateQuotation: (payload: CreateQuotationPayload) => Promise<boolean>;
+  onCreateQuotation: (payload: CreateQuotationPayload, startAfterSave: boolean) => Promise<boolean>;
   onCancel: () => void;
   onComplete: (files: File[], note: string) => void | Promise<void>;
   onConfirmPayment: (quotationId: string, expectedRevision: number) => Promise<boolean>;
@@ -36,10 +36,11 @@ export function QuotationOrderPanel({
 }: QuotationOrderPanelProps) {
   const appliedDepositAmount = getAppliedQuotationDeposit(order);
   const [editing, setEditing] = useState(false);
-  const canEdit = !isUnconfirmedAppointment && ['accepted', 'in_progress'].includes(order.status)
+  const canEdit = !isUnconfirmedAppointment && order.customerNoShow?.status !== 'pending' && ['accepted', 'in_progress'].includes(order.status)
     && (order.status !== 'accepted' || (!!order.arrival && order.arrival.providerId === order.providerId?._id))
     && (!quotation || ['saved', 'approved'].includes(quotation.quotation.status));
   const showForm = canEdit && (showQuotationForm || editing);
+  const startAfterSave = order.status === 'accepted';
   const usableQuotation = quotation && (quotation.quotation.status === 'saved' || quotation.quotation.status === 'approved');
   return (
     <>
@@ -138,7 +139,7 @@ export function QuotationOrderPanel({
             orderId={order._id}
             serviceName={order.serviceId.name}
             onSubmit={async (payload) => {
-              const succeeded = await onCreateQuotation(payload);
+              const succeeded = await onCreateQuotation(payload, startAfterSave);
               if (succeeded) setEditing(false);
               return succeeded;
             }}

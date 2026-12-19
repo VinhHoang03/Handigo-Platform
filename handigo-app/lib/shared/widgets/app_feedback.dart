@@ -243,10 +243,16 @@ class _TopToastState extends State<_TopToast>
 }
 
 class AppBottomSheet extends StatelessWidget {
-  const AppBottomSheet({required this.child, this.padding, super.key});
+  const AppBottomSheet({
+    required this.child,
+    this.padding,
+    this.backgroundColor,
+    super.key,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+  final Color? backgroundColor;
 
   static Future<T?> show<T>(
     BuildContext context, {
@@ -254,6 +260,7 @@ class AppBottomSheet extends StatelessWidget {
     bool isDismissible = true,
     bool enableDrag = true,
     bool useSafeArea = true,
+    Color? backgroundColor,
   }) => showModalBottomSheet<T>(
     useRootNavigator: true,
     context: context,
@@ -261,12 +268,17 @@ class AppBottomSheet extends StatelessWidget {
     isDismissible: isDismissible,
     enableDrag: enableDrag,
     useSafeArea: useSafeArea,
-    builder: (context) => AppBottomSheet(child: builder(context)),
+    backgroundColor: backgroundColor,
+    builder: (context) => AppBottomSheet(
+      backgroundColor: backgroundColor,
+      child: builder(context),
+    ),
   );
 
   @override
   Widget build(BuildContext context) => Material(
     color:
+        backgroundColor ??
         Theme.of(context).bottomSheetTheme.modalBackgroundColor ??
         Theme.of(context).colorScheme.surface,
     borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),

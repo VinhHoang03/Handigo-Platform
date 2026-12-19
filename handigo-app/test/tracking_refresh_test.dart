@@ -15,6 +15,8 @@ import 'package:handigo_app/features/auth/presentation/auth_controller.dart';
 import 'package:handigo_app/features/orders/domain/order_summary.dart';
 import 'package:handigo_app/features/orders/presentation/order_screens.dart';
 import 'package:handigo_app/features/orders/presentation/tracking_screen.dart';
+import 'package:handigo_app/features/provider/presentation/provider_order_detail_screen.dart';
+import 'package:handigo_app/features/provider/presentation/provider_order_directions_sheet.dart';
 import 'package:handigo_app/shared/widgets/map_surface.dart';
 
 class _Api extends ApiClient {
@@ -31,6 +33,75 @@ class _Api extends ApiClient {
 }
 
 void main() {
+  testWidgets('Thợ chỉ mở chỉ đường từ địa chỉ khi chưa có bản đồ', (
+    tester,
+  ) async {
+    final api = _Api();
+    addTearDown(api.close);
+    OrderDetail detail({required bool hasDestination}) => OrderDetail(
+      id: 'order',
+      code: 'HD-001',
+      serviceName: 'Sửa điều hòa',
+      status: 'accepted',
+      paymentStatus: 'unpaid',
+      paymentMethod: 'cash',
+      providerId: 'provider',
+      addressLabel: 'Địa chỉ kiểm thử',
+      addressLatitude: hasDestination ? 16.05 : null,
+      addressLongitude: hasDestination ? 108.2 : null,
+    );
+    var order = detail(hasDestination: false);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          realtimeConnectionProvider.overrideWithValue(null),
+          orderDetailProvider('order').overrideWith((ref) async => order),
+          orderQuotationProvider('order').overrideWith((ref) async => null),
+          mapViewBuilderProvider.overrideWithValue(
+            (map) => FlutterMap(
+              mapController: map.mapController,
+              options: map.options,
+              children: const [],
+            ),
+          ),
+        ],
+        child: const MaterialApp(
+          home: ProviderOrderDetailScreen(orderId: 'order'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final address = find.text('Địa chỉ kiểm thử');
+    final addressCard = find
+        .ancestor(of: address, matching: find.byType(Card))
+        .first;
+    final chevron = find.descendant(
+      of: addressCard,
+      matching: find.byIcon(Icons.chevron_right),
+    );
+    expect(find.byType(MapSurface), findsNothing);
+    expect(chevron, findsOneWidget);
+    await tester.tap(address);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProviderOrderDirectionsSheet), findsOneWidget);
+    await tester.tap(find.byTooltip('Đóng chỉ đường'));
+    await tester.pumpAndSettle();
+
+    order = detail(hasDestination: true);
+    ProviderScope.containerOf(
+      tester.element(find.byType(OrderTrackingScreen)),
+    ).invalidate(orderDetailProvider('order'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MapSurface), findsOneWidget);
+    expect(chevron, findsNothing);
+    await tester.tap(address);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProviderOrderDirectionsSheet), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Đối soát realtime giữ nguyên bản đồ khi chi tiết đơn đang tải lại',
     (tester) async {
@@ -98,7 +169,7 @@ void main() {
           tester.widget<MapSurface>(find.byType(MapSurface)).map.mapController,
           same(controller),
         );
-      pending.complete(order);
+        pending.complete(order);
         await tester.pumpAndSettle();
       }
       await tester.pumpWidget(const SizedBox());

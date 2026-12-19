@@ -28,6 +28,7 @@ export function useProviderRevenue() {
     ProviderMonthlyEarningPoint[]
   >([]);
   const [isLoadingEarnings, setIsLoadingEarnings] = useState(true);
+  const [grossRevenue, setGrossRevenue] = useState<number>();
   const [earningsError, setEarningsError] = useToastFeedback<string | null>(null, "error");
   const revenueRange = getRevenueRange(
     revenuePeriod,
@@ -48,6 +49,7 @@ export function useProviderRevenue() {
         if (!cancelled) {
           setRevenueEarnings(result.earningsByDay);
           setMonthlyRevenueEarnings(result.earningsByMonth);
+          setGrossRevenue(result.completedOrders?.grossAmount);
           setEarningsError(null);
         }
       })
@@ -146,5 +148,6 @@ export function useProviderRevenue() {
     revenueRange,
     revenueChart,
     revenueTotal,
+    grossRevenue,
   };
 }

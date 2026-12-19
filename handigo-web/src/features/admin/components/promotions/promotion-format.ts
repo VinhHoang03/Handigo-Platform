@@ -73,9 +73,9 @@ export const statusValue = (voucher: Voucher) => {
   return "inactive";
 };
 
-export const discountText = (voucher: Voucher) =>
+export const discountText = (voucher: Pick<Voucher, "discountType" | "discountValue">) =>
   voucher.discountType === "PERCENT"
-    ? `${voucher.discountValue}%${voucher.maxDiscountAmount ? ` tối đa ${money.format(voucher.maxDiscountAmount)}` : ""}`
+    ? `${voucher.discountValue}%`
     : money.format(voucher.discountValue);
 
 export const buildPayload = (form: VoucherFormState): VoucherPayload => ({

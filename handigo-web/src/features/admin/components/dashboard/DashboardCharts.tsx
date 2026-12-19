@@ -28,7 +28,7 @@ export function DashboardCharts({ orders, query }: {
   const label = (month: string) => `${Number(month.slice(5))}/${month.slice(0, 4)}`;
   const statusTitle = `Trạng thái các đơn hiện tại (tháng ${fromMonth === toMonth ? label(toMonth) : `${label(fromMonth)} – ${label(toMonth)}`})`;
   return <>
-    <section className="grid min-w-0 items-start gap-5 min-[80rem]:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)]">
+    <section className="grid min-w-0 items-start gap-5 min-[80rem]:grid-cols-[minmax(0,2fr)_minmax(340px,1fr)] min-[80rem]:[&:has(>div>article)>article]:[contain:size] min-[80rem]:[&:has(>div>article)>article]:self-stretch">
       <div className="min-w-0"><DashboardMonthlyTrend fromDate={query.fromDate} toDate={query.toDate} /></div>
       <DashboardRecentOrders />
     </section>
