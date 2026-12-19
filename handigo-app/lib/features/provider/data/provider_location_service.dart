@@ -14,7 +14,7 @@ class ProviderLocationService extends ChangeNotifier {
 
   /// Chu kỳ gửi vị trí tự động lên hệ thống khi thợ bật nhận việc.
   static const checkInterval = Duration(minutes: 2);
-  static const workingCheckInterval = Duration(seconds: 15);
+  static const workingCheckInterval = Duration(seconds: 5);
   static const maximumAccuracy = 300.0;
   static const arrivalMaximumAccuracy = 300.0;
 
@@ -45,15 +45,22 @@ class ProviderLocationService extends ChangeNotifier {
   void setWorking(bool value) {
     if (_working == value) return;
     _working = value;
-    if (_tracking) unawaited(check(force: true));
+    if (_tracking) {
+      final subscription = _positions;
+      _positions = null;
+      unawaited(subscription?.cancel());
+      unawaited(check(force: true));
+    }
   }
 
   LocationSettings get streamSettings {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 25,
-        intervalDuration: const Duration(seconds: 30),
+        distanceFilter: _working ? 5 : 25,
+        intervalDuration: _working
+            ? workingCheckInterval
+            : const Duration(seconds: 30),
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: 'Handigo đang bật nhận việc',
           notificationChannelName: 'Vị trí khi nhận việc',
@@ -67,15 +74,15 @@ class ProviderLocationService extends ChangeNotifier {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       return AppleSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 25,
+        distanceFilter: _working ? 5 : 25,
         allowBackgroundLocationUpdates: true,
         showBackgroundLocationIndicator: true,
         pauseLocationUpdatesAutomatically: false,
       );
     }
-    return const LocationSettings(
+    return LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: 25,
+      distanceFilter: _working ? 5 : 25,
     );
   }
 

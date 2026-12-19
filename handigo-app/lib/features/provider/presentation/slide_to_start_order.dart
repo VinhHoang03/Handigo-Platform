@@ -26,37 +26,54 @@ class _SlideToStartOrderState extends State<SlideToStartOrder> {
   @override
   void didUpdateWidget(covariant SlideToStartOrder oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_enabled) _progress = 0;
+    if (!_enabled && !_submitting) _progress = 0;
   }
 
   Future<void> _confirm() async {
     if (!_enabled) return;
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _progress = 1;
+    });
     try {
       await widget.onConfirmed();
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _submitting = false;
           _progress = 0;
         });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    const handleSize = 48.0;
+    const handleInset = 4.0;
+    const trackHeight = handleSize + 2 * handleInset;
+    const trackRadius = Radius.circular(16);
     final scheme = Theme.of(context).colorScheme;
     final working = widget.busy || _submitting;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final travel = (constraints.maxWidth - 56).clamp(0.0, double.infinity);
+        final travel = (constraints.maxWidth - trackHeight).clamp(
+          0.0,
+          double.infinity,
+        );
         final height =
-            56.0 +
+            trackHeight +
             (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(0, 28);
+        final handleLeft = handleInset + travel * _progress;
+        final fullyFilled = _progress == 1;
+        final trackColor = widget.enabled
+            ? scheme.surfaceContainerLow
+            : scheme.surfaceContainerHighest;
         return Semantics(
           excludeSemantics: true,
           label: widget.semanticLabel ?? widget.label,
-          value: '${(_progress * 100).round()}%',
+          value: working ? 'Đang xử lý' : '${(_progress * 100).round()}%',
+          liveRegion: working,
           increasedValue: '${((_progress + .25).clamp(0, 1) * 100).round()}%',
           decreasedValue: '0%',
           enabled: _enabled,
@@ -69,37 +86,54 @@ class _SlideToStartOrderState extends State<SlideToStartOrder> {
           onDecrease: !_enabled ? null : () => setState(() => _progress = 0),
           child: Container(
             height: height,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: _enabled || working
-                  ? scheme.primary
-                  : scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
+              color: fullyFilled ? scheme.primary : trackColor,
+              borderRadius: const BorderRadius.all(trackRadius),
             ),
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 58, right: 12),
-                    child: Center(
-                      child: Text(
-                        working ? 'Đang xử lý...' : widget.label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: _enabled || working
-                              ? scheme.onPrimary
-                              : scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+                if ((_enabled || _progress > 0) && !fullyFilled)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: handleLeft + handleSize + handleInset,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        borderRadius: const BorderRadius.only(
+                          topRight: trackRadius,
+                          bottomRight: trackRadius,
                         ),
                       ),
                     ),
                   ),
-                ),
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 100),
-                  curve: Curves.easeOut,
-                  left: 4 + travel * _progress,
-                  top: (height - 48) / 2,
+                if (_progress == 0 || fullyFilled)
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 58),
+                      child: Center(
+                        child: Text(
+                          working ? 'Đang xử lý...' : widget.label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: fullyFilled
+                                    ? scheme.onPrimary
+                                    : scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  key: const ValueKey('start-order-slide-position'),
+                  left: handleLeft,
+                  top: (height - handleSize) / 2,
                   child: GestureDetector(
                     key: const ValueKey('start-order-slide-handle'),
                     behavior: HitTestBehavior.opaque,
@@ -125,8 +159,8 @@ class _SlideToStartOrderState extends State<SlideToStartOrder> {
                           },
                     onHorizontalDragCancel: () => setState(() => _progress = 0),
                     child: Container(
-                      width: 48,
-                      height: 48,
+                      width: handleSize,
+                      height: handleSize,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(12),

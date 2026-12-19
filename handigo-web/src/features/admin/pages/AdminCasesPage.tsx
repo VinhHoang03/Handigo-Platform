@@ -87,7 +87,7 @@ export default function AdminCasesPage() {
       <CaseTabs tab={tab} onSwitch={switchTab} />
 
       <TableToolbar
-        fieldsClassName={tab === "reports" ? "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]" : "sm:grid-cols-2"}
+        activeFilterCount={tab === "reports" ? [query.status, query.reportType].filter(Boolean).length : undefined}
         search={{
           value: query.keyword || "",
           onChange: (value) => setQuery((current) => ({ ...current, page: 1, keyword: value || undefined })),

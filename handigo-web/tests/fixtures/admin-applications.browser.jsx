@@ -28,7 +28,10 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const check = (value, message) => { if (!value) throw new Error(message); };
 async function run() {
   await wait(100);
-  const buttons = [...document.querySelectorAll('section button')];
+  const buttons = [...document.querySelectorAll('.application-summary-grid button')];
+  const filterToggle = document.querySelector('.application-filters button[aria-controls]');
+  const filterPanel = document.getElementById(filterToggle.getAttribute('aria-controls'));
+  check(filterPanel.hidden && filterToggle.getAttribute('aria-expanded') === 'false', 'Bộ lọc phải thu gọn khi mở trang.');
   for (const [index, status, type] of [[1, 'pending', ''], [2, 'pending', 'service_addition'], [3, 'approved', ''], [4, 'rejected', ''], [0, '', '']]) {
     buttons[index].click();
     await wait(20);
@@ -38,12 +41,18 @@ async function run() {
     check(document.querySelector('#admin-application-status').value === status && document.querySelector('#admin-application-type').value === type, 'Select không đồng bộ với thẻ.');
     check(buttons[index].getAttribute('aria-pressed') === 'true', 'Thẻ đang chọn không được đánh dấu.');
   }
+  filterToggle.click();
+  await wait(20);
+  check(!filterPanel.hidden && filterToggle.getAttribute('aria-expanded') === 'true', 'Không mở được bộ lọc.');
   const select = document.querySelector('#admin-application-status');
   select.value = 'resubmitted';
   select.dispatchEvent(new Event('change', { bubbles: true }));
   await wait(20);
   check(window.__applicationQuery.status === 'resubmitted', 'Không lọc được hồ sơ gửi lại.');
   check(buttons.every(button => button.getAttribute('aria-pressed') === 'false'), 'Thẻ không đồng bộ khi lọc thủ công.');
+  filterToggle.click();
+  await wait(20);
+  check(filterPanel.hidden && select.value === 'resubmitted', 'Thu gọn làm mất bộ lọc đã chọn.');
   check(buttons[0].textContent.includes('173'), 'Thiếu số lượng hồ sơ.');
   root.render(<MemoryRouter><ToastProvider><ControllerFixture /></ToastProvider></MemoryRouter>);
   await wait(500);

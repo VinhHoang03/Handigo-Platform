@@ -27,7 +27,6 @@ export function ChatbotGate() {
   if (
     isInitializing ||
     !isAuthenticated ||
-    activeChatPopupCount > 0 ||
     isAuthenticationPath(location.pathname) ||
     (normalizedRole !== "CUSTOMER" && normalizedRole !== "PROVIDER")
   ) {
@@ -36,5 +35,10 @@ export function ChatbotGate() {
 
   const audience: ChatbotAudience = normalizedRole;
 
-  return <ChatbotWidget key={user?.id ?? user?._id} audience={audience} />;
+  // Chỉ ẩn khi có khung chat người thật: gỡ widget sẽ đóng luôn khung chat mở từ bên trong nó.
+  return (
+    <div className={activeChatPopupCount > 0 ? "hidden" : "contents"}>
+      <ChatbotWidget key={user?.id ?? user?._id} audience={audience} />
+    </div>
+  );
 }

@@ -295,7 +295,7 @@ export const getMyConversations = async(userId: string, role: UserRole, query: Q
       .sort({ "lastMessage.sentAt": -1, updatedAt: -1 })
       .skip(skip)
       .limit(limit)
-      .populate("orderId", "orderCode status")
+      .populate("orderId", "orderCode status providerId")
       .populate("customerId", "fullName avatar")
       .populate({
         path: "providerId",
@@ -331,7 +331,7 @@ export const getOrCreateConversationByOrder = async (
     });
   } finally { await session.endSession(); }
   const conversation = await Conversation.findById(conversationId)
-    .populate("orderId", "orderCode status")
+    .populate("orderId", "orderCode status providerId")
     .populate("customerId", "fullName avatar")
     .populate({
       path: "providerId",

@@ -223,6 +223,8 @@ void main() {
     (tester) async {
       final h = _Harness();
       await h.show(tester, detail: true);
+      expect(find.text('Không liên hệ được khách'), findsNothing);
+      await tap(tester, find.byTooltip('Tác vụ đơn hàng'));
       await tap(tester, find.text('Không liên hệ được khách'));
       await tester.enterText(
         find.byType(TextFormField),
@@ -251,11 +253,15 @@ void main() {
     (tester) async {
       final h = _Harness()..api.eligible = false;
       await h.show(tester, detail: true);
+      await tap(tester, find.byTooltip('Tác vụ đơn hàng'));
       await tap(tester, find.text('Không liên hệ được khách'));
       expect(find.text('Cần chờ thêm sau khi đến nơi.'), findsOneWidget);
       expect(find.byType(ProviderNoShowScreen), findsNothing);
       expect(h.api.reports, 0);
       h.api.eligible = true;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      await tap(tester, find.byTooltip('Tác vụ đơn hàng'));
       await tap(tester, find.text('Không liên hệ được khách'));
       expect(find.byType(ProviderNoShowScreen), findsOneWidget);
       expect(h.api.reports, 0);

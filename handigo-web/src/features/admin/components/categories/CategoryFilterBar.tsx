@@ -16,9 +16,11 @@ interface CategoryFilterBarProps {
 export function CategoryFilterBar({ search, onSearchChange, statusFilter, onStatusFilterChange, sortOrder, onSortOrderChange, onCreate }: CategoryFilterBarProps) {
   return (
     <TableToolbar
+      activeFilterCount={Number(Boolean(statusFilter)) + Number(sortOrder === "desc")}
+      fieldsClassName="sm:grid-cols-2"
       search={{ value: search, onChange: onSearchChange, placeholder: 'Tìm kiếm danh mục...' }}
       filters={
-        <div className="flex w-full gap-3">
+        <>
           <FormSelect
             value={statusFilter}
             id="admin-category-status" label="Trạng thái"
@@ -36,7 +38,7 @@ export function CategoryFilterBar({ search, onSearchChange, statusFilter, onStat
             <option value="asc">Tên A–Z</option>
             <option value="desc">Tên Z–A</option>
           </FormSelect>
-        </div>
+        </>
       }
       actions={
         <>

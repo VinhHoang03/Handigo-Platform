@@ -31,6 +31,7 @@ function dashboard({ status = 'offline', conflict = false } = {}) {
     mongoose: { Types },
     '../models/order.model': {}, '../models/payment.model': {}, '../models/wallet.model': {},
     '../models/walletTransaction.model': {}, '../models/withdrawRequest.model': {}, '../models/service.model': {},
+    '../models/repairQuotation.model': {},
     '../utils/appError': { AppError },
     '../sockets/socketServer': { emitToUser: (...args) => events.push(args) },
     '../models/provider.model': { Provider: {
@@ -122,6 +123,7 @@ test('Điều phối tức thời loại provider mất kết nối, lịch hẹ
     './providerWalletEligibility.service': { getEligibleProviderUserIds: async () => [userId] },
     '../utils/logger': { createLogger: () => ({ info() {} }) },
     './providerSchedule.service': {}, '../utils/bookingPolicy': { calculateDuration: () => 60 },
+    './providerMatching.service': {},
     '../sockets/socketServer': { getOnlineUserIds: async () => connectedIds },
   });
   const options = { serviceId: String(new Types.ObjectId()), latitude: 10, longitude: 106,

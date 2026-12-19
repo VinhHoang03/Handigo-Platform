@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Mic, MicOff, Phone, PhoneOff } from 'lucide-react';
 import { InitialsAvatar } from '@/components/common/InitialsAvatar';
@@ -83,35 +83,102 @@ function CallPanel() {
     ended: message,
   }[phase];
 
+  const isLive = phase === 'connecting' || phase === 'connected';
+  const isIncoming = phase === 'incoming';
+
   return createPortal(
-    <div className="fixed inset-0 z-[180] grid place-items-center bg-black/60 p-4">
-      <div role="dialog" aria-modal="true" aria-label={`Cuộc gọi với ${peerName}`} className="flex w-full max-w-sm flex-col items-center gap-3 rounded-3xl bg-surface p-8 text-center text-on-surface shadow-2xl">
-        <InitialsAvatar name={peerName} className="h-20 w-20" />
-        <p className="text-xl font-bold">{peerName}</p>
-        {orderCode && <p className="text-xs text-on-surface-variant">Đơn {orderCode}</p>}
-        <p role="status" className="text-sm text-on-surface-variant">
-          {phase === 'connected' && connectedAt ? <CallDuration since={connectedAt} /> : status}
-        </p>
+    <div className="fixed inset-0 z-[180] flex items-center justify-center bg-on-surface/60 p-4 backdrop-blur-sm">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Cuộc gọi với ${peerName}`}
+        className="w-full max-w-[28rem] overflow-hidden rounded-3xl bg-surface-container-lowest text-on-surface shadow-2xl"
+      >
+        <div className="flex flex-col items-center gap-3 bg-gradient-to-b from-primary to-primary-pressed px-8 pb-8 pt-10 text-center text-on-primary">
+          <InitialsAvatar name={peerName} className="h-24 w-24 ring-4 ring-white/40" textClassName="text-3xl" />
+          <p className="font-headline-md text-2xl font-semibold">{peerName}</p>
+          {orderCode && (
+            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">Đơn {orderCode}</span>
+          )}
+          <p role="status" className="mt-1 min-h-6 text-base font-medium text-white/90">
+            {phase === 'connected' && connectedAt ? <CallDuration since={connectedAt} /> : status}
+          </p>
+        </div>
+
         <audio ref={audioRef} autoPlay />
-        <div className="mt-4 flex items-center justify-center gap-6">
+
+        <div className="px-8 py-8">
           {phase === 'ended' ? (
-            <button type="button" onClick={reset} className="rounded-full border border-outline-variant px-6 py-2 text-sm font-semibold">Đóng</button>
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={reset}
+                className="rounded-full border border-outline-variant px-8 py-3 text-sm font-semibold text-on-surface transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Đóng
+              </button>
+            </div>
           ) : (
-            <>
-              {phase === 'incoming' && (
-                <button type="button" onClick={() => void actions?.accept()} aria-label="Nghe máy" className="rounded-full bg-primary p-4 text-on-primary"><Phone aria-hidden="true" size={24} /></button>
+            <div className="flex items-start justify-center gap-8">
+              {isIncoming && (
+                <CallControl
+                  label="Nghe máy"
+                  tone="accept"
+                  onClick={() => void actions?.accept()}
+                  icon={<Phone aria-hidden="true" size={26} />}
+                />
               )}
-              {(phase === 'connecting' || phase === 'connected') && (
-                <button type="button" onClick={actions?.toggleMute} aria-label={muted ? 'Bật micro' : 'Tắt micro'} aria-pressed={muted} className="rounded-full border border-outline-variant p-4">
-                  {muted ? <MicOff aria-hidden="true" size={24} /> : <Mic aria-hidden="true" size={24} />}
-                </button>
+              {isLive && (
+                <CallControl
+                  label={muted ? 'Bật micro' : 'Tắt micro'}
+                  tone="neutral"
+                  pressed={muted}
+                  onClick={actions?.toggleMute}
+                  icon={muted ? <MicOff aria-hidden="true" size={26} /> : <Mic aria-hidden="true" size={26} />}
+                />
               )}
-              <button type="button" onClick={actions?.hangUp} aria-label={phase === 'incoming' ? 'Từ chối' : 'Kết thúc cuộc gọi'} className="rounded-full bg-error p-4 text-on-error"><PhoneOff aria-hidden="true" size={24} /></button>
-            </>
+              <CallControl
+                label={isIncoming ? 'Từ chối' : 'Kết thúc'}
+                tone="danger"
+                onClick={actions?.hangUp}
+                icon={<PhoneOff aria-hidden="true" size={26} />}
+              />
+            </div>
           )}
         </div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+type CallControlProps = {
+  label: string;
+  tone: 'accept' | 'neutral' | 'danger';
+  icon: ReactNode;
+  onClick?: () => void;
+  pressed?: boolean;
+};
+
+const toneClass: Record<CallControlProps['tone'], string> = {
+  accept: 'bg-success text-white hover:brightness-110',
+  neutral: 'bg-surface-container text-on-surface hover:bg-surface-container-high',
+  danger: 'bg-error text-on-error hover:brightness-110',
+};
+
+function CallControl({ label, tone, icon, onClick, pressed }: CallControlProps) {
+  return (
+    <div className="flex w-24 flex-col items-center gap-2">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        aria-pressed={pressed}
+        className={`grid h-16 w-16 place-items-center rounded-full shadow-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${toneClass[tone]}`}
+      >
+        {icon}
+      </button>
+      <span className="text-center text-sm font-medium text-on-surface-variant">{label}</span>
+    </div>
   );
 }

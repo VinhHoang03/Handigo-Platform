@@ -1,5 +1,6 @@
 import { InitialsAvatar } from "@/components/common/InitialsAvatar";
 import type { Conversation } from "../types/chat.types";
+import { conversationOrderLabel } from "../utils/activeConversations";
 
 const formatMessageTime = (value?: string) => {
   if (!value) return "";
@@ -38,6 +39,7 @@ export function ConversationListItem({
           <span className={`truncate text-sm ${unread ? "font-bold text-on-surface" : "font-semibold text-on-surface"}`}>{partnerName}</span>
           <span className="shrink-0 text-[11px] text-on-surface-variant">{formatMessageTime(conversation.lastMessage?.sentAt)}</span>
         </span>
+        <span className="mt-0.5 block truncate text-[11px] text-on-surface-variant">{conversationOrderLabel(conversation)}</span>
         <span className="mt-1 flex items-center gap-2">
           <span className={`truncate text-xs ${unread ? "font-semibold text-on-surface" : "text-on-surface-variant"}`}>
             {conversation.lastMessage?.messageType === "image" ? "Đã gửi một hình ảnh" : conversation.lastMessage?.content || "Chưa có tin nhắn"}

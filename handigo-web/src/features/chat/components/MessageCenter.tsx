@@ -1,10 +1,10 @@
 import { useToastFeedback } from "@/components/common/Toast";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/features/auth/store/auth.store";
-import { createAuthenticatedSocket } from "@/realtime/authenticatedSocket";
 import { chatApi } from "../api/chat.api";
 import type { Conversation } from "../types/chat.types";
-import { conversationGroupKey, groupConversations } from "../utils/conversationGroups";
+import { acquireChatSocket } from "../realtime/chatSocket";
+import { isActiveOrderConversation } from "../utils/activeConversations";
 import { ChatPopup } from "./ChatPopup";
 import { ConversationListItem } from "./ConversationListItem";
 import { ConversationListSkeleton } from "./ConversationListSkeleton";
@@ -43,15 +43,14 @@ function AccountMessageCenter() {
     return !seenAt || new Date(sentAt).getTime() > new Date(seenAt).getTime();
   }, [currentUserId, role]);
 
-  const groups = useMemo(() => groupConversations(items), [items]);
-  const unreadCount = groups.filter((group) => group.some(isUnread)).length;
+  const unreadCount = items.filter(isUnread).length;
   const load = useCallback(async (showLoading = false) => {
     const revision = ++requestRevision.current;
     try {
       if (showLoading) setLoading(true);
       setError("");
       const result = await chatApi.allConversations();
-      if (requestRevision.current === revision) setItems(result);
+      if (requestRevision.current === revision) setItems(result.filter(isActiveOrderConversation));
     } catch {
       if (requestRevision.current === revision) setError("Không thể tải danh sách tin nhắn.");
     } finally {
@@ -78,7 +77,7 @@ function AccountMessageCenter() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    const { socket, dispose } = createAuthenticatedSocket();
+    const { socket, release } = acquireChatSocket();
     const refresh = () => void load();
     const refreshVisible = () => { if (document.visibilityState === "visible") refresh(); };
     socket.on("connect", refresh);
@@ -98,7 +97,7 @@ function AccountMessageCenter() {
       socket.off("order:updated", refresh);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refreshVisible);
-      dispose();
+      release();
     };
   }, [isAuthenticated, load]);
 
@@ -145,22 +144,20 @@ function AccountMessageCenter() {
               ) : items.length === 0 ? (
                 <div className="p-8 text-center text-on-surface-variant">
                   <MessagesSquare aria-hidden="true" size={36} />
-                  <p className="mt-2 text-sm">Bạn chưa có cuộc trò chuyện nào.</p>
+                  <p className="mt-2 text-sm">Chưa có cuộc trò chuyện nào cho đơn đang thực hiện.</p>
                 </div>
-              ) : groups.map((group) => {
-                const conversation = group[0];
+              ) : items.map((conversation) => {
                 const customer = typeof conversation.customerId === "object" ? conversation.customerId : undefined;
                 const providerUser = typeof conversation.providerId === "object" && typeof conversation.providerId.userId === "object" ? conversation.providerId.userId : undefined;
                 const partner = role === "PROVIDER" ? customer : providerUser;
                 const partnerName = partner?.fullName || "Người dùng Handigo";
-                const unread = group.some(isUnread);
                 return (
                   <ConversationListItem
-                    key={conversationGroupKey(conversation)}
+                    key={conversation._id}
                     conversation={conversation}
                     partnerName={partnerName}
                     partnerAvatar={partner?.avatar}
-                    unread={unread}
+                    unread={isUnread(conversation)}
                     onOpen={openConversation}
                   />
                 );
@@ -173,7 +170,6 @@ function AccountMessageCenter() {
       {selected && (
         <ChatPopup
           conversation={selected}
-          relatedConversations={groups.find((group) => conversationGroupKey(group[0]) === conversationGroupKey(selected))}
           open
           onClose={() => {
             setSelected(null);

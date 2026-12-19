@@ -26,7 +26,7 @@ export function useProviderCalendarRevenue(visibleMonth: Date) {
   }, [fromDate, toDate]);
 
   const current = result?.fromDate === fromDate ? result : null;
-  const earningsByDay = new Map((current?.earnings ?? []).map(({ day, amount }) => [day, amount]));
+  const earningsByDay = new Map((current?.earnings ?? []).map(({ day, grossAmount, amount }) => [day, grossAmount ?? amount]));
   return {
     earningsByDay,
     total: [...earningsByDay.values()].reduce((sum, amount) => sum + amount, 0),

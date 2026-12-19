@@ -32,6 +32,7 @@ interface ProviderRevenueChartProps {
   earningsError: string | null;
   revenueChart: RevenueChartItem[];
   revenueTotal: number;
+  grossRevenue?: number;
   revenueLabel: string;
 }
 
@@ -55,6 +56,7 @@ export function ProviderRevenueChart({
   earningsError,
   revenueChart,
   revenueTotal,
+  grossRevenue,
   revenueLabel,
 }: ProviderRevenueChartProps) {
   const dateFieldId = useId();
@@ -123,20 +125,28 @@ export function ProviderRevenueChart({
 
   return (
     <ChartCard
-      title="Thu nhập"
+      title="Thu nhập sau phí"
       loading={isLoadingEarnings}
       error={earningsError || undefined}
       isEmpty={revenueTotal === 0}
       emptyMessage="Chưa phát sinh thu nhập trong khoảng thời gian này."
       height={256}
-      action={
+      action={!isLoadingEarnings && !earningsError && (
         <div className="text-right">
           <p className="text-sm font-bold text-primary tabular-nums">
             {chartMoney.format(revenueTotal)}
           </p>
           <p className="text-xs text-on-surface-variant">{revenueLabel}</p>
+          {grossRevenue !== undefined && (
+            <p className="mt-1 text-xs text-on-surface-variant">
+              Doanh thu trước phí{" "}
+              <span className="block font-semibold tabular-nums sm:inline">
+                {chartMoney.format(grossRevenue)}
+              </span>
+            </p>
+          )}
         </div>
-      }
+      )}
       toolbar={
         <div className="mb-5 rounded-xl border border-outline-variant/35 bg-surface-container-low/70 p-2.5">
           <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
@@ -280,7 +290,7 @@ export function ProviderRevenueChart({
     >
       <BarChart
         data={revenueChart.map((item) => ({ label: item.label, fullLabel: item.fullLabel, value: item.amount }))}
-        ariaLabel={`Doanh thu ${revenueLabel}`}
+        ariaLabel={`Thu nhập sau phí ${revenueLabel}`}
         height={256}
         singleColor
         barCategoryGap="28%"
