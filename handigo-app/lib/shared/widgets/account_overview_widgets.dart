@@ -21,6 +21,7 @@ class AccountFinancialStatCard extends StatelessWidget {
     this.primary = false,
     this.subtitle,
     this.footer,
+    this.valueStyle,
     super.key,
   });
 
@@ -29,6 +30,7 @@ class AccountFinancialStatCard extends StatelessWidget {
   final bool primary;
   final String? subtitle;
   final Widget? footer;
+  final TextStyle? valueStyle;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -67,10 +69,11 @@ class AccountFinancialStatCard extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Text(
             value,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: primary ? Colors.white : accountInk,
-              fontWeight: FontWeight.w800,
-            ),
+            style: (valueStyle ?? Theme.of(context).textTheme.titleMedium)
+                ?.copyWith(
+                  color: primary ? Colors.white : accountInk,
+                  fontWeight: FontWeight.w800,
+                ),
           ),
         ),
         if (subtitle != null) ...[

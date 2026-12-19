@@ -98,7 +98,11 @@ class _Api extends ApiClient {
     if (path == '/dashboard/earnings') {
       return {
         'data': {
-          'completedOrders': {'count': 1, 'amount': 80000},
+          'completedOrders': {
+            'count': 1,
+            'amount': 80000,
+            'grossAmount': 100000,
+          },
           'earningsByDay': [
             {'day': '2026-11-02', 'amount': 80000},
           ],
@@ -328,11 +332,12 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     await _period(tester, 'Tháng này');
     await tester.scrollUntilVisible(
-      find.text('Thu nhập dịch vụ sau phí'),
+      find.text('Sau phí nền tảng'),
       150,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.byType(AccountFinancialStatCard), findsOneWidget);
+    expect(find.text('Doanh thu trước phí'), findsOneWidget);
     await tester.tap(find.text('Ví'));
     await tester.pumpAndSettle();
     expect(find.text('Ví Handigo'), findsOneWidget);

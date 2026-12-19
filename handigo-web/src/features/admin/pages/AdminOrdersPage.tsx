@@ -1,16 +1,20 @@
+import { AdminFilterBar } from "@/components/common/dashboard/AdminFilterBar";
 import { useCallback, useEffect, useState } from "react";
-import { ListChecks, Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { AsyncState } from "@/components/common/AsyncState";
 import { FormSelect } from "@/components/common/FormSelect";
 import { useToast } from "@/components/common/Toast";
 import { DataTable } from "@/components/common/dashboard/DataTable";
 import { Pagination } from "@/components/common/Pagination";
 import { getErrorMessage } from "@/utils/apiError";
-import { ORDER_STATUS_ORDER, orderStatusLabels } from "@/utils/orderStatus";
+import { ORDER_STATUS_ORDER, orderStatusLabels, type OrderStatus } from "@/utils/orderStatus";
+import { currentDashboardMonth } from "../components/dashboard/dashboard-period";
 import { AdminPageTitle, AdminRefreshButton } from "../components/shared/AdminPageHeader";
 import { AdminDatePicker } from "../components/shared/AdminDatePicker";
+import { AdminSearchField } from "../components/shared/AdminSearchField";
 import { AdminFeedbackDetailModal } from "../components/feedback/AdminFeedbackDetailModal";
 import { OrderMobileList } from "../components/orders/OrderMobileList";
+import { OrderQuickOverview } from "../components/orders/OrderQuickOverview";
 import { OrderScanModal } from "../components/system-configs/OrderScanModal";
 import {
   ORDER_PAYMENT_METHOD_LABELS,
@@ -41,6 +45,8 @@ export default function AdminOrdersPage() {
   const [scanReport, setScanReport] = useState<OrderScanReport | null>(null);
   const [processing, setProcessing] = useState(false);
   const [scanError, setScanError] = useState("");
+  const [overviewRevision, setOverviewRevision] = useState(0);
+  const month = currentDashboardMonth();
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -108,6 +114,19 @@ export default function AdminOrdersPage() {
     if (key === "optionId") setSelectedOptionName("");
     patch({ [key]: undefined });
   };
+  const selectedMonthStatus = fromDate === month.fromDate && toDate === month.toDate &&
+    !keywordInput.trim() && activeFilters.every(({ key }) => key === "status" || key === "fromDate" || key === "toDate")
+    ? status ?? ""
+    : null;
+  const filterMonth = (nextStatus?: OrderStatus) => {
+    setKeywordInput("");
+    setSelectedOptionName("");
+    patch({ ...emptyFilters, ...month, status: nextStatus });
+  };
+  const refreshOrders = () => {
+    setOverviewRevision((current) => current + 1);
+    void load();
+  };
 
   const scanOrders = async () => {
     if (scanning) return;
@@ -131,7 +150,7 @@ export default function AdminOrdersPage() {
       if (failed || skipped) {
         addToast(`Đã chạy xử lý. ${failed} lượt lỗi, ${skipped} đơn đã thay đổi từ lúc quét.`, failed ? "error" : "info");
       } else addToast("Đã xử lý các đơn trong báo cáo.", "success");
-      void load();
+      refreshOrders();
     } catch (cause) {
       setScanError(getErrorMessage(cause, "Không thể xử lý các đơn đã quét."));
     } finally {
@@ -147,53 +166,26 @@ export default function AdminOrdersPage() {
           <p className="mt-1 text-sm text-on-surface-variant">{total.toLocaleString("vi-VN")} đơn hàng phù hợp</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-secondary inline-flex items-center gap-2" disabled={scanning} onClick={() => void scanOrders()} aria-busy={scanning}>
-            <ListChecks aria-hidden="true" size={18} />
-            {scanning ? "Đang quét đơn…" : "Quét đơn"}
-          </button>
-          <AdminRefreshButton onRefresh={() => void load()} loading={loading} />
+          <AdminRefreshButton onRefresh={refreshOrders} loading={loading} />
         </div>
       </header>
 
-      <section aria-label="Bộ lọc đơn hàng" className="application-filters grid gap-4 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 sm:grid-cols-2 xl:grid-cols-12">
-        <label htmlFor="admin-order-keyword" className="min-w-0 sm:col-span-2 xl:col-span-6">
-          <span className="application-filter-label">Tìm kiếm</span>
-          <span className="relative block">
-            <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-            <input id="admin-order-keyword" type="search" autoComplete="off" maxLength={100} className="application-search" placeholder="Mã đơn, tên hoặc SĐT khách hàng…"
-              value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} />
-          </span>
-        </label>
-        <FormSelect id="admin-order-status" label="Trạng thái đơn" className="xl:col-span-3" value={query.status || ""} onValueChange={(value) => patch({ status: value || undefined })}>
-          <option value="">Tất cả trạng thái</option>
-          {ORDER_STATUS_ORDER.map((value) => countOption(facets?.status, value, orderStatusLabels[value], query.status))}
-        </FormSelect>
-        <FormSelect id="admin-order-payment-status" label="Trạng thái thanh toán" className="xl:col-span-3" value={query.paymentStatus || ""} onValueChange={(value) => patch({ paymentStatus: (value || undefined) as AdminOrderQuery["paymentStatus"] })}>
-          <option value="">Tất cả thanh toán</option>
-          {Object.entries(ORDER_PAYMENT_STATUS_LABELS).map(([value, label]) => countOption(facets?.paymentStatus, value, label, query.paymentStatus))}
-        </FormSelect>
-        <FormSelect id="admin-order-payment-method" label="Phương thức thanh toán" className="xl:col-span-3" value={query.paymentMethod || ""} onValueChange={(value) => patch({ paymentMethod: (value || undefined) as AdminOrderQuery["paymentMethod"] })}>
-          <option value="">Tất cả phương thức</option>
-          {Object.entries(ORDER_PAYMENT_METHOD_LABELS).map(([value, label]) => countOption(facets?.paymentMethod, value, label, query.paymentMethod))}
-        </FormSelect>
-        <FormSelect id="admin-order-type" label="Loại đơn" className="xl:col-span-3" value={query.orderType || ""} onValueChange={(value) => patch({ orderType: (value || undefined) as AdminOrderQuery["orderType"] })}>
-          <option value="">Tất cả loại đơn</option>
-          {Object.entries(ORDER_TYPE_LABELS).map(([value, label]) => countOption(facets?.orderType, value, label, query.orderType))}
-        </FormSelect>
-        <FormSelect id="admin-order-option" label="Hạng mục dịch vụ" className="sm:col-span-2 xl:col-span-6" value={query.optionId || ""} onValueChange={(value) => {
-          setSelectedOptionName(optionFacets.find((facet) => facet.optionId === value)?.name ?? "");
-          patch({ optionId: value || undefined });
-        }}>
-          <option value="">{optionFacets.length ? "Tất cả hạng mục" : "Không có hạng mục trong danh sách hiện tại"}</option>
-          {query.optionId && !optionFacets.some((facet) => facet.optionId === query.optionId) && <option value={query.optionId}>{selectedOptionName || "Hạng mục đã chọn"} (không còn trong danh sách)</option>}
-          {optionFacets.map((facet) => <option key={facet.optionId} value={facet.optionId}>{facet.name} ({facet.count})</option>)}
-        </FormSelect>
-        <div className="application-filter-date xl:col-span-3"><AdminDatePicker id="admin-order-from-date" label="Từ ngày tạo" value={query.fromDate || ""} max={query.toDate || undefined} onChange={(value) => patch({ fromDate: value || undefined })} /></div>
-        <div className="application-filter-date xl:col-span-3"><AdminDatePicker id="admin-order-to-date" label="Đến ngày tạo" value={query.toDate || ""} min={query.fromDate || undefined} onChange={(value) => patch({ toDate: value || undefined })} /></div>
-        {activeFilters.length > 0 && (
-          <div className="flex items-start gap-3 border-t border-outline-variant/30 pt-4 sm:col-span-2 xl:col-span-12">
+      <OrderQuickOverview month={month} revision={overviewRevision} selectedStatus={selectedMonthStatus}
+        scanning={scanning} onFilter={filterMonth} onOpenOrder={setDetailId} onScan={() => void scanOrders()} />
+
+      <AdminFilterBar
+        label="Bộ lọc đơn hàng"
+        activeCount={activeFilters.filter(({ key }) => key !== "keyword").length}
+        fieldsClassName="sm:grid-cols-2 lg:grid-cols-4"
+        search={
+          <AdminSearchField id="admin-order-keyword" compact maxLength={100}
+            placeholder="Mã đơn, tên hoặc SĐT khách hàng…" value={keywordInput}
+            onValueChange={setKeywordInput} />
+        }
+        footer={activeFilters.length > 0 && (
+          <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2" role="group" aria-label="Bộ lọc đang áp dụng">
-              <span className="text-xs font-semibold text-on-surface-variant">Đang lọc:</span>
+              <span className="text-xs font-semibold text-on-surface-variant">Đang lọc</span>
               {activeFilters.map((filter) => (
                 <span key={filter.key} className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-primary/10 py-1 pl-3 pr-1 text-xs font-semibold text-primary">
                   <span className="truncate">{filter.label}</span>
@@ -206,7 +198,35 @@ export default function AdminOrdersPage() {
             <button type="button" onClick={resetFilters} className="inline-flex min-h-8 shrink-0 items-center rounded-full px-3 text-xs font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary">Xóa bộ lọc</button>
           </div>
         )}
-      </section>
+      >
+        <FormSelect id="admin-order-status" label="Trạng thái đơn" value={query.status || ""} onValueChange={(value) => patch({ status: value || undefined })}>
+          <option value="">Tất cả trạng thái</option>
+          {ORDER_STATUS_ORDER.map((value) => countOption(facets?.status, value, orderStatusLabels[value], query.status))}
+        </FormSelect>
+        <FormSelect id="admin-order-payment-status" label="Trạng thái thanh toán" value={query.paymentStatus || ""} onValueChange={(value) => patch({ paymentStatus: (value || undefined) as AdminOrderQuery["paymentStatus"] })}>
+          <option value="">Tất cả thanh toán</option>
+          {Object.entries(ORDER_PAYMENT_STATUS_LABELS).map(([value, label]) => countOption(facets?.paymentStatus, value, label, query.paymentStatus))}
+        </FormSelect>
+        <FormSelect id="admin-order-payment-method" label="Phương thức thanh toán" value={query.paymentMethod || ""} onValueChange={(value) => patch({ paymentMethod: (value || undefined) as AdminOrderQuery["paymentMethod"] })}>
+          <option value="">Tất cả phương thức</option>
+          {Object.entries(ORDER_PAYMENT_METHOD_LABELS).map(([value, label]) => countOption(facets?.paymentMethod, value, label, query.paymentMethod))}
+        </FormSelect>
+        <FormSelect id="admin-order-type" label="Loại đơn" value={query.orderType || ""} onValueChange={(value) => patch({ orderType: (value || undefined) as AdminOrderQuery["orderType"] })}>
+          <option value="">Tất cả loại đơn</option>
+          {Object.entries(ORDER_TYPE_LABELS).map(([value, label]) => countOption(facets?.orderType, value, label, query.orderType))}
+        </FormSelect>
+        <FormSelect id="admin-order-option" label="Hạng mục dịch vụ" value={query.optionId || ""} onValueChange={(value) => {
+          setSelectedOptionName(optionFacets.find((facet) => facet.optionId === value)?.name ?? "");
+          patch({ optionId: value || undefined });
+        }}>
+          <option value="">{optionFacets.length ? "Tất cả hạng mục" : "Không có hạng mục trong danh sách hiện tại"}</option>
+          {query.optionId && !optionFacets.some((facet) => facet.optionId === query.optionId) && <option value={query.optionId}>{selectedOptionName || "Hạng mục đã chọn"} (không còn trong danh sách)</option>}
+          {optionFacets.map((facet) => <option key={facet.optionId} value={facet.optionId}>{facet.name} ({facet.count})</option>)}
+        </FormSelect>
+        <div className="application-filter-date"><AdminDatePicker id="admin-order-from-date" label="Từ ngày tạo" value={query.fromDate || ""} max={query.toDate || undefined} onChange={(value) => patch({ fromDate: value || undefined })} /></div>
+        <div className="application-filter-date"><AdminDatePicker id="admin-order-to-date" label="Đến ngày tạo" value={query.toDate || ""} min={query.fromDate || undefined} onChange={(value) => patch({ toDate: value || undefined })} /></div>
+
+      </AdminFilterBar>
 
       <AsyncState loading={loading} error={error} empty={!items.length} emptyMessage="Không có đơn hàng phù hợp." onRetry={() => void load()}>
         <div className="hidden md:block">

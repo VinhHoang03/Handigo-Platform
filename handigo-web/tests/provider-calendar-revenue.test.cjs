@@ -47,7 +47,7 @@ test('Lấy đủ ngày trong tháng, kể cả tháng nhuận, và cộng doanh
   assert.equal(f.render(month).loading, true);
   assert.equal(f.requests[0].fromDate, '2024-02-01');
   assert.equal(f.requests[0].toDate, '2024-02-29');
-  f.requests[0].resolve({ earningsByDay: [{ day: '2024-02-01', amount: 100000 }, { day: '2024-02-29', amount: 250000 }] });
+  f.requests[0].resolve({ earningsByDay: [{ day: '2024-02-01', amount: 80000, grossAmount: 100000 }, { day: '2024-02-29', amount: 250000 }] });
   await settle();
   const result = f.render(month);
   assert.equal(result.loading, false);

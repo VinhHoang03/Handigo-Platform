@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -120,7 +122,7 @@ class _QuotationEditorScreenState extends ConsumerState<QuotationEditorScreen> {
       (item) =>
           item.title.text.trim().isEmpty ||
           item.title.text.trim().length > 200 ||
-          !_types.containsKey(item.type) ||
+          !_quotationItemTypes.containsKey(item.type) ||
           _integer(item.quantity.text, 1, 1000) != null ||
           _amount(item.price.text) != null,
     )) {
@@ -144,6 +146,8 @@ class _QuotationEditorScreenState extends ConsumerState<QuotationEditorScreen> {
       error = null;
     });
     widget.onBusyChanged?.call(true);
+    final onSaved = widget.onSaved;
+    final embedded = widget.embedded;
     try {
       await ref.read(providerRepositoryProvider).saveQuotation(
         widget.order.id,
@@ -166,10 +170,9 @@ class _QuotationEditorScreenState extends ConsumerState<QuotationEditorScreen> {
         },
         current: _initialQuotation,
       );
-      if (!mounted) return;
-      if (widget.embedded) {
-        await widget.onSaved?.call();
-      } else {
+      if (embedded) {
+        await onSaved?.call();
+      } else if (mounted) {
         Navigator.pop(context, true);
       }
     } catch (failure) {
@@ -322,125 +325,183 @@ class _QuotationEditorScreenState extends ConsumerState<QuotationEditorScreen> {
           );
     final drafts = [draft];
     final itemCount = TextEditingController(text: '1');
+    final scrollController = ScrollController();
     var visibleCount = 1;
     final maximumCount = 100 - items.length;
     final key = GlobalKey<FormState>();
+    final repository = ref.read(providerRepositoryProvider);
+    final orderId = widget.order.id;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final surface = scheme.surfaceContainerLowest;
+    final dividerColor = scheme.onSurface.withValues(alpha: .12);
+    final inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: scheme.onSurface.withValues(alpha: .28)),
+    );
     final accepted = await AppBottomSheet.show<bool>(
       context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
+      backgroundColor: surface,
+      builder: (context) => Theme(
+        data: theme.copyWith(
+          dividerTheme: theme.dividerTheme.copyWith(color: dividerColor),
+          inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+            fillColor: surface,
+            enabledBorder: inputBorder,
+            border: inputBorder,
           ),
-          child: SingleChildScrollView(
-            child: Form(
-              key: key,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          index == null
-                              ? 'Thêm hạng mục báo giá'
-                              : 'Chỉnh sửa hạng mục',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Đóng form hạng mục',
-                        onPressed: () => Navigator.pop(context, false),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    index == null
-                        ? 'Chọn số hạng mục, rồi nhập thông tin cho từng phần.'
-                        : 'Nhập thông tin và số lượng để tính thành tiền.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  if (index == null) ...[
-                    TextFormField(
-                      controller: itemCount,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.next,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(3),
-                      ],
-                      decoration: InputDecoration(
-                        labelText: 'Số hạng mục báo giá',
-                        helperText:
-                            'Có thể thêm tối đa $maximumCount hạng mục.',
-                        prefixIcon: const Icon(
-                          Icons.format_list_numbered_rounded,
-                        ),
-                      ),
-                      validator: (value) => _integer(value, 1, maximumCount),
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      onChanged: (value) {
-                        final count = int.tryParse(value);
-                        if (count == null ||
-                            count < 1 ||
-                            count > maximumCount) {
-                          return;
-                        }
-                        update(() {
-                          while (drafts.length < count) {
-                            drafts.add(_ItemDraft());
-                          }
-                          visibleCount = count;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-                  for (var i = 0; i < visibleCount; i++) ...[
-                    if (index == null) ...[
-                      Text(
-                        'Hạng mục ${i + 1}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    KeyedSubtree(
-                      key: ObjectKey(drafts[i]),
-                      child: _itemFields(drafts[i], update),
-                    ),
-                    if (i < visibleCount - 1) ...[const Divider(height: 32)],
-                  ],
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: () {
-                      if (key.currentState!.validate()) {
-                        Navigator.pop(context, true);
-                      }
-                    },
-                    icon: const Icon(Icons.check_rounded),
-                    label: Text(
-                      visibleCount == 1
-                          ? 'Xác nhận hạng mục'
-                          : 'Xác nhận $visibleCount hạng mục',
-                    ),
-                  ),
-                ],
+        ),
+        child: StatefulBuilder(
+          builder: (context, update) {
+            void setCount(int count) => update(() {
+              while (drafts.length < count) {
+                drafts.add(_ItemDraft());
+              }
+              visibleCount = count;
+            });
+
+            void stepCount(int count) {
+              itemCount.text = '$count';
+              setCount(count);
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
               ),
-            ),
-          ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .82,
+                ),
+                child: Form(
+                  key: key,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              index == null
+                                  ? 'Thêm hạng mục báo giá'
+                                  : 'Chỉnh sửa hạng mục',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Đóng form hạng mục',
+                            onPressed: () => Navigator.pop(context, false),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 16),
+                      Flexible(
+                        child: _itemSheetScroll(
+                          context,
+                          scrollController,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (index == null) ...[
+                                _stepper(
+                                  context,
+                                  decreaseLabel: 'Giảm số hạng mục',
+                                  increaseLabel: 'Tăng số hạng mục',
+                                  onDecrease: visibleCount > 1
+                                      ? () => stepCount(visibleCount - 1)
+                                      : null,
+                                  onIncrease: visibleCount < maximumCount
+                                      ? () => stepCount(visibleCount + 1)
+                                      : null,
+                                  child: TextFormField(
+                                    controller: itemCount,
+                                    keyboardType: TextInputType.number,
+                                    textAlign: TextAlign.center,
+                                    textInputAction: TextInputAction.next,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(3),
+                                    ],
+                                    decoration: const InputDecoration(
+                                      labelText: 'Số hạng mục báo giá',
+                                    ),
+                                    validator: (value) =>
+                                        _integer(value, 1, maximumCount),
+                                    autovalidateMode:
+                                        AutovalidateMode.onUserInteraction,
+                                    onChanged: (value) {
+                                      final count = int.tryParse(value);
+                                      if (count == null ||
+                                          count < 1 ||
+                                          count > maximumCount) {
+                                        return;
+                                      }
+                                      setCount(count);
+                                    },
+                                  ),
+                                ),
+                                const Divider(height: 26),
+                              ],
+                              for (var i = 0; i < visibleCount; i++) ...[
+                                if (visibleCount > 1) ...[
+                                  Text(
+                                    'Hạng mục ${i + 1}',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
+                                KeyedSubtree(
+                                  key: ObjectKey(drafts[i]),
+                                  child: _itemFields(
+                                    context,
+                                    drafts[i],
+                                    update,
+                                    (query) => repository.quotationHistory(
+                                      orderId,
+                                      query,
+                                    ),
+                                  ),
+                                ),
+                                if (i < visibleCount - 1) ...[
+                                  const Divider(height: 28),
+                                ],
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 12),
+                      const SizedBox(height: 4),
+                      FilledButton(
+                        onPressed: () {
+                          if (key.currentState!.validate()) {
+                            Navigator.pop(context, true);
+                          }
+                        },
+                        child: Text(
+                          visibleCount == 1
+                              ? 'Xác nhận hạng mục'
+                              : 'Xác nhận $visibleCount hạng mục',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
     // Chờ sheet kết thúc hiệu ứng đóng trước khi giải phóng các ô nhập.
     await Future<void>.delayed(const Duration(milliseconds: 300));
     itemCount.dispose();
+    scrollController.dispose();
     if (!mounted || accepted != true) {
       for (final entry in drafts) {
         entry.dispose();
@@ -461,208 +522,230 @@ class _QuotationEditorScreenState extends ConsumerState<QuotationEditorScreen> {
     });
   }
 
-  Widget _itemFields(_ItemDraft draft, StateSetter update) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      TextFormField(
-        controller: draft.title,
-        maxLength: 200,
-        textCapitalization: TextCapitalization.sentences,
-        textInputAction: TextInputAction.next,
-        decoration: const InputDecoration(
-          labelText: 'Tên hạng mục',
-          hintText: 'Ví dụ: Thay tụ điện',
-          prefixIcon: Icon(Icons.edit_note_rounded),
-        ),
-        validator: (value) =>
-            value == null || value.trim().isEmpty ? 'Nhập tên hạng mục.' : null,
+  Widget _itemSheetScroll(
+    BuildContext context,
+    ScrollController controller, {
+    required Widget child,
+  }) => ScrollConfiguration(
+    behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+    child: RawScrollbar(
+      controller: controller,
+      thumbVisibility: true,
+      thickness: 3,
+      radius: const Radius.circular(8),
+      crossAxisMargin: 2,
+      mainAxisMargin: 8,
+      thumbColor: Theme.of(context).colorScheme.primary.withValues(alpha: .48),
+      child: SingleChildScrollView(
+        controller: controller,
+        primary: false,
+        padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 10, 8),
+        child: child,
       ),
-      DropdownButtonFormField<String>(
-        initialValue: draft.type,
-        decoration: const InputDecoration(
-          labelText: 'Loại hạng mục',
-          prefixIcon: Icon(Icons.category_outlined),
-        ),
-        items: [
-          for (final entry in _types.entries)
-            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-        ],
-        onChanged: (value) => update(() => draft.type = value!),
-      ),
-      const SizedBox(height: 16),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: IconButton.filledTonal(
-              tooltip: 'Giảm số lượng',
-              style: IconButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: (int.tryParse(draft.quantity.text) ?? 1) <= 1
-                  ? null
-                  : () => update(() {
-                      draft.quantity.text =
-                          '${(int.parse(draft.quantity.text) - 1).clamp(1, 1000)}';
-                    }),
-              icon: const Icon(Icons.remove_rounded),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextFormField(
-              controller: draft.quantity,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.next,
-              textAlign: TextAlign.center,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(4),
-              ],
-              decoration: const InputDecoration(labelText: 'Số lượng'),
-              onChanged: (_) => update(() {}),
-              validator: (value) => _integer(value, 1, 1000),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: IconButton.filledTonal(
-              tooltip: 'Tăng số lượng',
-              style: IconButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: (int.tryParse(draft.quantity.text) ?? 0) >= 1000
-                  ? null
-                  : () => update(() {
-                      draft.quantity.text =
-                          '${((int.tryParse(draft.quantity.text) ?? 0) + 1).clamp(1, 1000)}';
-                    }),
-              icon: const Icon(Icons.add_rounded),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 16),
-      TextFormField(
-        controller: draft.price,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(
-          labelText: 'Đơn giá (đ)',
-          prefixIcon: Icon(Icons.payments_outlined),
-        ),
-        onChanged: (_) => update(() {}),
-        validator: _amount,
-      ),
-      const SizedBox(height: 16),
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Thành tiền', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 4),
-            Text(
-              _integer(draft.quantity.text, 1, 1000) == null &&
-                      _amount(draft.price.text) == null
-                  ? _money(
-                      int.parse(draft.quantity.text) *
-                          double.parse(draft.price.text),
-                    )
-                  : '—',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
+    ),
   );
 
-  static const _types = {
-    'material': 'Vật tư',
-    'labor': 'Nhân công',
-    'replacement_part': 'Linh kiện',
-    'other': 'Khác',
-  };
-  String _money(num value) =>
-      '${NumberFormat.decimalPattern('vi_VN').format(value)} đ';
+  Widget _stepper(
+    BuildContext context, {
+    required String decreaseLabel,
+    required String increaseLabel,
+    required VoidCallback? onDecrease,
+    required VoidCallback? onIncrease,
+    required Widget child,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+    );
+    final style = IconButton.styleFrom(
+      minimumSize: const Size(48, 52),
+      foregroundColor: scheme.primary,
+      side: BorderSide(color: scheme.onSurface.withValues(alpha: .22)),
+      shape: shape,
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IconButton.outlined(
+          tooltip: decreaseLabel,
+          style: style,
+          onPressed: onDecrease,
+          icon: const Icon(Icons.remove_rounded),
+        ),
+        const SizedBox(width: 4),
+        Expanded(child: child),
+        const SizedBox(width: 4),
+        IconButton.outlined(
+          tooltip: increaseLabel,
+          style: style.copyWith(
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? Colors.transparent
+                  : scheme.primary.withValues(alpha: .06),
+            ),
+          ),
+          onPressed: onIncrease,
+          icon: const Icon(Icons.add_rounded),
+        ),
+      ],
+    );
+  }
+
+  Widget _itemFields(
+    BuildContext context,
+    _ItemDraft draft,
+    StateSetter update,
+    Future<List<QuotationItem>> Function(String) search,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final count = int.tryParse(draft.quantity.text) ?? 0;
+    final quantity = _stepper(
+      context,
+      decreaseLabel: 'Giảm số lượng',
+      increaseLabel: 'Tăng số lượng',
+      onDecrease: count <= 1
+          ? null
+          : () => update(() {
+              draft.quantity.text = '${(count - 1).clamp(1, 1000)}';
+            }),
+      onIncrease: count >= 1000
+          ? null
+          : () => update(() {
+              draft.quantity.text = '${count + 1}';
+            }),
+      child: TextFormField(
+        controller: draft.quantity,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.next,
+        textAlign: TextAlign.center,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(4),
+        ],
+        decoration: const InputDecoration(
+          labelText: 'Số lượng',
+          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+        ),
+        onChanged: (_) => update(() {}),
+        validator: (value) => _integer(value, 1, 1000),
+      ),
+    );
+    final price = TextFormField(
+      controller: draft.price,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(labelText: 'Đơn giá (đ)'),
+      onChanged: (_) => update(() {}),
+      validator: _amount,
+    );
+    final amount = double.tryParse(draft.price.text);
+    final total =
+        count >= 1 && count <= 1000 && _amount(draft.price.text) == null
+        ? _money(count * amount!)
+        : '—';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _QuotationHistoryField(
+          controller: draft.title,
+          search: search,
+          onSelected: (item) => update(() {
+            draft.title.text = item.title;
+            draft.price.text = _priceText(item.unitPrice);
+            draft.type = _quotationItemTypes.containsKey(item.itemType)
+                ? item.itemType
+                : 'other';
+            draft.original = {
+              ...draft.original,
+              'description': item.description ?? '',
+            };
+          }),
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          key: ValueKey(draft.type),
+          initialValue: draft.type,
+          isExpanded: true,
+          dropdownColor: scheme.surfaceContainerLowest,
+          decoration: const InputDecoration(labelText: 'Loại hạng mục'),
+          items: [
+            for (final entry in _quotationItemTypes.entries)
+              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+          ],
+          onChanged: (value) => update(() => draft.type = value!),
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final useColumns =
+                constraints.maxWidth >= 330 &&
+                MediaQuery.textScalerOf(context).scale(14) <= 17;
+            if (useColumns) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 182, child: quantity),
+                  const SizedBox(width: 12),
+                  Expanded(child: price),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [quantity, const SizedBox(height: 10), price],
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('Thành tiền', style: theme.textTheme.labelLarge),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  total,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: scheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _itemCard(int index) {
     final item = items[index];
     final quantity = int.tryParse(item.quantity.text) ?? 1;
     final price = double.tryParse(item.price.text) ?? 0;
     final scheme = Theme.of(context).colorScheme;
-    return Card(
+    return Material(
       key: ObjectKey(item),
-      margin: const EdgeInsets.only(bottom: 8),
+      color: scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.onSurface.withValues(alpha: .14)),
+      ),
       child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: busy ? null : () => _editItem(index),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 4, 10),
           child: Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          item.title.text,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: item.type == 'labor'
-                                ? scheme.secondaryContainer
-                                : scheme.primaryFixed,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            _types[item.type] ?? 'Khác',
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'Số lượng $quantity × ${_money(price)} = ',
-                          ),
-                          TextSpan(
-                            text: _money(quantity * price),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+                child: QuotationItemDetails(
+                  title: item.title.text,
+                  itemType: item.type,
+                  quantity: quantity,
+                  unitPrice: price,
                 ),
               ),
               IconButton(
@@ -744,13 +827,14 @@ class _QuotationEditorScreenState extends ConsumerState<QuotationEditorScreen> {
                     : null,
               ),
             ),
-          for (var i = 0; i < items.length; i++) _itemCard(i),
+          for (var i = 0; i < items.length; i++) ...[
+            _itemCard(i),
+            const SizedBox(height: 8),
+          ],
           if (items.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                'Chưa có hạng mục. Thêm thủ công, quét ảnh hoặc dùng giọng nói AI.',
-              ),
+              child: Text('Chưa có hạng mục báo giá.'),
             ),
           OutlinedButton.icon(
             onPressed: busy || items.length >= 100 ? null : _editItem,
@@ -758,13 +842,9 @@ class _QuotationEditorScreenState extends ConsumerState<QuotationEditorScreen> {
             label: const Text('Thêm hạng mục báo giá'),
           ),
           const SizedBox(height: 12),
-          Text(
-            'Tổng báo giá: ${_money(total)}',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          Text('Cọc đã áp dụng: ${_money(widget.order.appliedDeposit)}'),
-          Text(
-            'Thu trực tiếp: ${_money((total - widget.order.appliedDeposit).clamp(0, double.infinity))}',
+          QuotationAmountSummary(
+            total: total,
+            deposit: widget.order.appliedDeposit,
           ),
           const SizedBox(height: 12),
           if (widget.onCancel != null)
@@ -774,7 +854,7 @@ class _QuotationEditorScreenState extends ConsumerState<QuotationEditorScreen> {
             ),
           FilledButton(
             onPressed: busy ? null : save,
-            child: Text(busy ? 'Đang xử lý...' : 'Lưu báo giá'),
+            child: Text(busy ? 'Đang xử lý...' : 'Lưu lịch sử sửa chữa'),
           ),
         ],
       ),
@@ -789,6 +869,134 @@ class _QuotationEditorScreenState extends ConsumerState<QuotationEditorScreen> {
     );
   }
 }
+
+const _quotationItemTypes = {
+  'material': 'Vật tư',
+  'labor': 'Nhân công',
+  'replacement_part': 'Linh kiện',
+  'other': 'Khác',
+};
+
+class QuotationItemDetails extends StatelessWidget {
+  const QuotationItemDetails({
+    required this.title,
+    required this.itemType,
+    required this.quantity,
+    required this.unitPrice,
+    super.key,
+  });
+
+  final String title, itemType;
+  final int quantity;
+  final double unitPrice;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(title, style: theme.textTheme.titleSmall),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: .24),
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: Text(
+                  _quotationItemTypes[itemType] ?? 'Khác',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.primary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: 'Số lượng $quantity × ${_money(unitPrice)} = '),
+              TextSpan(
+                text: _money(quantity * unitPrice),
+                style: TextStyle(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class QuotationAmountSummary extends StatelessWidget {
+  const QuotationAmountSummary({
+    required this.total,
+    required this.deposit,
+    super.key,
+  });
+
+  final num total, deposit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dividerColor = scheme.onSurface.withValues(alpha: .16);
+
+    Widget amountRow(String label, num value, TextStyle? style) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: Text(label, style: style)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(_money(value), textAlign: TextAlign.end, style: style),
+        ),
+      ],
+    );
+
+    return Column(
+      children: [
+        Divider(height: 16, color: dividerColor),
+        amountRow('Tổng báo giá:', total, theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        amountRow(
+          'Cọc đã áp dụng:',
+          deposit,
+          theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        Divider(height: 16, color: dividerColor),
+        amountRow(
+          'Thu trực tiếp:',
+          (total - deposit).clamp(0, double.infinity),
+          theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
+        ),
+      ],
+    );
+  }
+}
+
+String _money(num value) =>
+    '${NumberFormat.decimalPattern('vi_VN').format(value)} đ';
+
+String _priceText(double value) =>
+    value.toString().replaceFirst(RegExp(r'\.0$'), '');
 
 String? _integer(String? value, int min, int max) {
   final number = int.tryParse(value ?? '');
@@ -813,7 +1021,7 @@ class _ItemDraft {
     this.original = const {},
   }) : title = TextEditingController(text: name),
        quantity = TextEditingController(text: '$count'),
-       price = TextEditingController(text: '$amount');
+       price = TextEditingController(text: _priceText(amount));
   factory _ItemDraft.fromItem(QuotationItem item) => _ItemDraft(
     name: item.title,
     count: item.quantity,
@@ -823,10 +1031,143 @@ class _ItemDraft {
   );
   final TextEditingController title, quantity, price;
   String type;
-  final Map<String, dynamic> original;
+  Map<String, dynamic> original;
   void dispose() {
     title.dispose();
     quantity.dispose();
     price.dispose();
   }
+}
+
+class _QuotationHistoryField extends StatefulWidget {
+  const _QuotationHistoryField({
+    required this.controller,
+    required this.search,
+    required this.onSelected,
+  });
+
+  final TextEditingController controller;
+  final Future<List<QuotationItem>> Function(String) search;
+  final ValueChanged<QuotationItem> onSelected;
+
+  @override
+  State<_QuotationHistoryField> createState() => _QuotationHistoryFieldState();
+}
+
+class _QuotationHistoryFieldState extends State<_QuotationHistoryField> {
+  Timer? _timer;
+  int _request = 0;
+  List<QuotationItem> _items = [];
+  String? _message;
+
+  void _onChanged(String value) {
+    _timer?.cancel();
+    final request = ++_request;
+    final query = value.trim();
+    setState(() {
+      _items = [];
+      _message = query.length >= 2 ? 'Đang tìm hạng mục tương tự…' : null;
+    });
+    if (query.length < 2) return;
+    _timer = Timer(const Duration(milliseconds: 450), () async {
+      try {
+        final items = await widget.search(query);
+        if (!mounted || request != _request) return;
+        setState(() {
+          _items = items.take(3).toList();
+          _message = items.isEmpty ? 'Chưa có hạng mục tương tự.' : null;
+        });
+      } catch (_) {
+        if (!mounted || request != _request) return;
+        setState(
+          () => _message = 'Chưa tải được gợi ý. Bạn có thể nhập thủ công.',
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextFormField(
+        controller: widget.controller,
+        maxLength: 200,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.next,
+        decoration: const InputDecoration(
+          labelText: 'Tên hạng mục',
+          hintText: 'Ví dụ: Thay tụ điện',
+          counterText: '',
+        ),
+        onChanged: _onChanged,
+        validator: (value) =>
+            value == null || value.trim().isEmpty ? 'Nhập tên hạng mục.' : null,
+      ),
+      if (_message != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              _message!,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ),
+      if (_items.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Material(
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: .22),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+                child: Text(
+                  'Gợi ý từ lịch sử sửa chữa',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+              for (var i = 0; i < _items.length; i++) ...[
+                if (i > 0) const Divider(height: 1, indent: 12, endIndent: 12),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  title: Text(_items[i].title),
+                  subtitle: Text(
+                    'Đơn giá tham khảo: ${_money(_items[i].unitPrice)}',
+                  ),
+                  trailing: Icon(
+                    Icons.add_rounded,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  onTap: () {
+                    widget.onSelected(_items[i]);
+                    setState(() => _items = []);
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
 }

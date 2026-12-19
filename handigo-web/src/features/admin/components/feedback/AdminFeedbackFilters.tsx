@@ -1,3 +1,4 @@
+import { AdminFilterBar } from "@/components/common/dashboard/AdminFilterBar";
 import { FormSelect } from '@/components/common/FormSelect';
 import type { FeedbackQuery } from '@/features/feedback/types/feedback.types';
 import type { FeedbackList } from '@/features/feedback/types/feedback.types';
@@ -33,14 +34,18 @@ export function AdminFeedbackFilters({
     { label: 'Mới nhất', active: query.sort === 'newest', filter: { sort: query.sort === 'newest' ? undefined : 'newest' as const } },
   ];
   return (
-    <section className="space-y-3 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4" aria-label="Bộ lọc đánh giá">
-    <div className="application-filters grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(16rem,2fr)_1fr_1fr_1.4fr]">
-      <AdminSearchField
-        id="admin-feedback-keyword"
-        placeholder="Nội dung, tên khách hàng, mã đơn…"
-        value={query.keyword || ''}
-        onValueChange={(value) => onChange({ ...query, keyword: value, page: 1 })}
-      />
+    <AdminFilterBar
+      label="Bộ lọc đánh giá"
+      search={
+        <AdminSearchField
+          id="admin-feedback-keyword" compact
+          placeholder="Nội dung, tên khách hàng, mã đơn…"
+          value={query.keyword || ''}
+          onValueChange={(value) => onChange({ ...query, keyword: value, page: 1 })}
+        />
+      }
+      activeCount={[query.rating || query.ratingBelow, query.isVisible !== undefined, query.categoryId, query.hasImages, query.replied === false, query.sort === 'newest'].filter(Boolean).length}
+    >
       <FormSelect
         id="admin-feedback-rating"
         label="Số sao"
@@ -70,17 +75,16 @@ export function AdminFeedbackFilters({
         <option value="">Tất cả danh mục dịch vụ</option>
         {categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}
       </FormSelect>
-    </div>
-    <AdminToastNotice message={categoryError ? 'Không tải được danh mục dịch vụ.' : ''} />
-    <div className="flex flex-wrap items-center gap-2 text-xs">
-      <span className="text-on-surface-variant">Lọc nhanh:</span>
-      {quickFilters.map(({ label, count, active, filter }) => <button key={label} type="button" aria-pressed={active}
-        onClick={() => onChange({ ...query, ...filter, page: 1 })}
-        className={`rounded-full border px-3 py-1.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-primary ${active ? 'border-primary bg-primary/10 text-primary' : 'border-outline-variant/40 bg-surface-container-low text-on-surface-variant'}`}>
-        {label}{count !== undefined && ` (${count})`}
-      </button>)}
-      <button type="button" className="px-2 py-1.5 text-primary underline" onClick={() => onChange({ page: 1, limit: 30 })}>Xóa bộ lọc</button>
-    </div>
-    </section>
+      <AdminToastNotice message={categoryError ? 'Không tải được danh mục dịch vụ.' : ''} />
+      <div className="flex flex-wrap items-center gap-2 text-xs sm:col-span-2 lg:col-span-3">
+        <span className="text-on-surface-variant">Lọc nhanh:</span>
+        {quickFilters.map(({ label, count, active, filter }) => <button key={label} type="button" aria-pressed={active}
+          onClick={() => onChange({ ...query, ...filter, page: 1 })}
+          className={`rounded-full border px-3 py-1.5 hover:border-primary focus-visible:outline-2 focus-visible:outline-primary ${active ? 'border-primary bg-primary/10 text-primary' : 'border-outline-variant/40 bg-surface-container-low text-on-surface-variant'}`}>
+          {label}{count !== undefined && ` (${count})`}
+        </button>)}
+        <button type="button" className="px-2 py-1.5 text-primary underline" onClick={() => onChange({ page: 1, limit: 30 })}>Xóa bộ lọc</button>
+      </div>
+    </AdminFilterBar>
   );
 }

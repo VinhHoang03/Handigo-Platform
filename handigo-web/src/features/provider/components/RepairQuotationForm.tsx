@@ -470,9 +470,7 @@ export function RepairQuotationForm({
           disabled={inputBusy}
           className="btn-primary col-span-2 row-start-1 w-full sm:w-auto"
         >
-          {busy
-              ? 'Đang lưu báo giá…'
-              : initialQuotation ? 'Lưu thay đổi' : 'Lưu báo giá'}
+          {busy ? 'Đang xử lý…' : 'Lưu lịch sử sửa chữa'}
         </button>
       </div>
 

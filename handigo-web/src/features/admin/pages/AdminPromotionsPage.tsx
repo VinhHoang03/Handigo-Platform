@@ -1,10 +1,12 @@
 import { useToastFeedback } from "@/components/common/Toast";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Plus } from "lucide-react";
 import { AsyncState } from "@/components/common/AsyncState";
 import { DashboardShell } from "@/components/common/DashboardShell";
 import { Pagination } from "@/components/common/Pagination";
 import { DataTable } from "@/components/common/dashboard/DataTable";
 import { TableSkeleton } from "@/components/common/dashboard/TableSkeleton";
+import { AdminRefreshButton } from "../components/shared/AdminPageHeader";
 import { voucherApi } from "../api/voucher.api";
 import { PromotionConfirmDialogs } from "../components/promotions/PromotionConfirmDialogs";
 import { PromotionHeader } from "../components/promotions/PromotionHeader";
@@ -22,8 +24,14 @@ import {
 import type { Voucher, VoucherQuery } from "../types/voucher.types";
 import { AutomaticPromotionsPanel } from '../components/promotions/AutomaticPromotionsPanel';
 
+const sections = [
+  ["automatic", "Tự động"],
+  ["vouchers", "Mã giảm giá"],
+  ["rewards", "Gói đổi điểm"],
+] as const;
+
 export default function AdminPromotionsPage() {
-  const [automatic, setAutomatic] = useState(false);
+  const [section, setSection] = useState<(typeof sections)[number][0]>("automatic");
   const [query, setQuery] = useState<VoucherQuery>({
     page: 1,
     limit: 10,
@@ -33,11 +41,12 @@ export default function AdminPromotionsPage() {
   });
   const [items, setItems] = useState<Voucher[]>([]);
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useToastFeedback<string>("", "error");
+  const [, setError] = useToastFeedback<string>("", "error");
   // Chỉ lỗi tải danh sách mới thay bảng; lỗi thao tác không xóa dữ liệu đang xem.
   const [loadError, setLoadError] = useState("");
-  const [notice, setNotice] = useToastFeedback<string>("", "success");
+  const [, setNotice] = useToastFeedback<string>("", "success");
   const [busy, setBusy] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit" | null>(null);
   const [form, setForm] = useState<VoucherFormState>(emptyForm);
@@ -56,6 +65,7 @@ export default function AdminPromotionsPage() {
       };
       const result = await voucherApi.list(params);
       setItems(result.items);
+      setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages || 1);
     } catch (err) {
       const loadMessage = getErrorMessage(err);
@@ -66,16 +76,10 @@ export default function AdminPromotionsPage() {
   }, [query, setError]);
 
   useEffect(() => {
+    if (section !== "vouchers") return;
     const timer = window.setTimeout(() => void load(), 250);
     return () => window.clearTimeout(timer);
-  }, [load]);
-
-  const stats = useMemo(() => {
-    const active = items.filter((item) => item.status === "ACTIVE" && item.isActive).length;
-    const inactive = items.filter((item) => item.status === "INACTIVE" || !item.isActive).length;
-    const used = items.reduce((total, item) => total + item.usedCount, 0);
-    return { active, inactive, used };
-  }, [items]);
+  }, [load, section]);
 
   const openCreate = () => {
     setEditing(null);
@@ -159,35 +163,55 @@ export default function AdminPromotionsPage() {
 
   const columns = buildVoucherColumns({ onEdit: openEdit, onToggle: setToggleTarget, onDelete: setDeleteTarget });
 
-  const tabs = <div className="flex flex-wrap gap-2">{([[false, "Mã giảm giá nhập mã"], [true, "Khuyến mãi tự động"]] as const).map(([value, label]) => <button key={label} type="button" aria-pressed={automatic === value} onClick={() => setAutomatic(value)} className="min-h-11 rounded-xl border border-outline-variant px-4 text-sm font-semibold text-on-surface-variant aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary">{label}</button>)}</div>;
+  const tabs = (
+    <div role="group" aria-label="Loại khuyến mãi" className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-1">
+      {sections.map(([value, label]) => (
+        <button key={value} type="button" aria-pressed={section === value} onClick={() => setSection(value)}
+          className="min-h-10 rounded-lg px-3 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+          {label}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <DashboardShell role="ADMIN">
-      {automatic ? <AutomaticPromotionsPanel tabs={tabs} /> : <>
-      <div className="space-y-6">
-        <PromotionHeader tabs={tabs} stats={stats} notice={notice} error={error} onCreate={openCreate} onRefresh={() => void load()} loading={loading} />
-
-        <RewardOffersPanel />
-
-        <h2 className="text-lg font-bold text-on-surface">Mã giảm giá đã phát hành</h2>
-
-        <PromotionToolbar query={query} onQueryChange={setQuery} />
-
-        <AsyncState
-          loading={loading}
-          error={loadError}
-          onRetry={load}
-          skeleton={<TableSkeleton columns={columns.length} rowCount={query.limit || 10} />}
-        >
-          <DataTable
-            columns={columns}
-            rows={items}
-            rowKey={(voucher) => voucher.id}
-            emptyState={<div className="p-10 text-center text-on-surface-variant">Chưa có mã giảm giá phù hợp.</div>}
-            minWidthClassName="min-w-[900px]"
-          />
-        </AsyncState>
-        <Pagination page={query.page || 1} totalPages={totalPages} onChange={(page) => setQuery((current) => ({ ...current, page }))} />
+      {section === "automatic" ? <AutomaticPromotionsPanel tabs={tabs} /> :
+      section === "rewards" ? <RewardOffersPanel tabs={tabs} /> : <>
+      <div className="space-y-4">
+        <PromotionHeader tabs={tabs} actions={
+          <>
+            <AdminRefreshButton onRefresh={() => void load()} loading={loading} />
+            <button type="button" onClick={openCreate} className="btn-primary inline-flex items-center gap-2">
+              <Plus aria-hidden="true" size={18} /> Tạo mã giảm giá
+            </button>
+          </>
+        }>
+          <section aria-label="Danh sách mã giảm giá"
+            className="min-w-0 space-y-3 md:space-y-0 md:overflow-hidden md:rounded-2xl md:border md:border-outline-variant/40 md:bg-surface-container-lowest md:[&_.application-filters]:rounded-none md:[&_.application-filters]:border-0 md:[&_.data-table]:rounded-none md:[&_.data-table]:border-0">
+            <PromotionToolbar query={query} onQueryChange={setQuery} />
+            <AsyncState
+              loading={loading}
+              error={loadError}
+              onRetry={load}
+              skeleton={<TableSkeleton columns={columns.length} rowCount={query.limit || 10} />}
+            >
+              <DataTable
+                columns={columns}
+                rows={items}
+                rowKey={(voucher) => voucher.id}
+                emptyState={<div className="p-10 text-center text-on-surface-variant">Chưa có mã giảm giá phù hợp.</div>}
+                minWidthClassName="min-w-[700px]"
+              />
+            </AsyncState>
+            {!loading && !loadError && total > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 md:border-t md:border-outline-variant/40 md:px-4 md:py-3">
+                <p className="text-sm text-on-surface-variant">{total.toLocaleString("vi-VN")} mã phù hợp</p>
+                <Pagination page={query.page || 1} totalPages={totalPages} onChange={(page) => setQuery((current) => ({ ...current, page }))} />
+              </div>
+            )}
+          </section>
+        </PromotionHeader>
       </div>
 
       <VoucherModal
