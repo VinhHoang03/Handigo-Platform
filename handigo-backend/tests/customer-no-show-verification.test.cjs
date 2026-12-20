@@ -521,7 +521,7 @@ test('Tin khách trả lời ghi dấu trên đơn trước khi tạo tin; tin c
     const events = [];
     const provider = { _id: new Types.ObjectId(), userId: new Types.ObjectId() };
     const order = { _id: new Types.ObjectId(), customerId: new Types.ObjectId(), providerId: provider._id, status: 'accepted' };
-    const conversation = { _id: new Types.ObjectId(), orderId: order._id, providerId: provider._id, customerId: order.customerId, async save() { events.push('conversation'); } };
+    const conversation = { _id: new Types.ObjectId(), scope: 'order', orderId: order._id, providerId: provider._id, customerId: order.customerId, async save() { events.push('conversation'); } };
     const session = { async withTransaction(work) { return work(); }, async endSession() {} };
     const chat = load('services/chat.service.ts', {
       mongoose: { Types, async startSession() { return session; } }, '../utils/appError': { AppError },
@@ -530,6 +530,13 @@ test('Tin khách trả lời ghi dấu trên đơn trước khi tạo tin; tin c
       '../models/order.model': { Order: {
         findOne: async () => order,
         exists: () => query(true),
+        findOneAndUpdate(filter, update, options) {
+          assert.equal(options.session, session);
+          assert.equal(String(filter._id), String(order._id));
+          assert.ok(filter.status.$in.includes(order.status));
+          assert.equal(update.$inc.__v, 1);
+          return query(order);
+        },
         async updateMany(filter, update, options) {
           assert.equal(options.session, session);
           assert.equal(options.runValidators, true);

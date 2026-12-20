@@ -826,7 +826,12 @@ Future<void> main() async {
     );
     await tester.tap(find.byTooltip('Tải lại vị trí'));
     await tester.pumpAndSettle();
-    expect(find.text('Quyền vị trí đang bị chặn.'), findsOneWidget);
+    final error = find.text('Quyền vị trí đang bị chặn.');
+    expect(find.descendant(of: find.byType(SnackBar), matching: error), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(error, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -845,7 +850,7 @@ Future<void> main() async {
         }
       },
     );
-    expect(find.text('Chưa lấy được vị trí hiện tại.'), findsOneWidget);
+    expect(find.text('Vị trí chưa đủ chính xác hoặc đã cũ.'), findsOneWidget);
     expect(find.text('Thử lại vị trí'), findsNothing);
     final reload = find.byTooltip('Tải lại vị trí');
     expect(
@@ -855,7 +860,7 @@ Future<void> main() async {
     await tester.tap(reload);
     await tester.pumpAndSettle();
     expect(attempts, 2);
-    expect(find.text('Chưa lấy được vị trí hiện tại.'), findsNothing);
+    expect(find.text('Vị trí chưa đủ chính xác hoặc đã cũ.'), findsNothing);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -965,11 +970,13 @@ Future<void> main() async {
     );
     expect(body.bottom, lessThanOrEqualTo(navigation.top));
     expect(find.byTooltip('Chọn kỳ thống kê'), findsOneWidget);
-    expect(find.text('Thời gian thống kê'), findsOneWidget);
+    expect(find.text('Hôm nay'), findsOneWidget);
     await tester.tap(find.text('Ví'));
     await tester.pumpAndSettle();
     expect(find.text('Ví Handigo'), findsOneWidget);
     expect(find.byType(ProviderWalletBalanceCard), findsOneWidget);
+    expect(find.text('Nạp ví').hitTestable(), findsOneWidget);
+    expect(find.text('Rút tiền').hitTestable(), findsOneWidget);
     expect(find.text('Tài khoản ngân hàng'), findsOneWidget);
     await tester.tap(find.text('Lịch hẹn').last);
     await tester.pumpAndSettle();
@@ -1062,35 +1069,39 @@ Future<void> main() async {
     List<dynamic>? submittedAttachments;
     final dio = Dio(BaseOptions(baseUrl: 'https://example.test'));
     dio.interceptors.add(
-      InterceptorsWrapper(onRequest: (request, handler) {
-        if (request.path == '/orders/attachments') {
-          final multipart = request.data as FormData;
-          expect(multipart.fields, isEmpty);
-          expect(multipart.files.single.key, 'image');
-          final url = 'https://example.test/anh-${++uploaded}.png';
-          return handler.resolve(
-            Response<Map<String, dynamic>>(
-              requestOptions: request,
-              statusCode: 201,
-              data: {'data': {'url': url}},
-            ),
-          );
-        }
-        if (request.path == '/support-tickets' && request.method == 'POST') {
-          final body = request.data as Map<String, dynamic>;
-          submittedAttachments = body['attachments'] as List<dynamic>;
-          return handler.resolve(
-            Response<Map<String, dynamic>>(
-              requestOptions: request,
-              statusCode: 201,
-              data: {
-                'data': {'_id': 'ticket', 'subject': body['subject']},
-              },
-            ),
-          );
-        }
-        handler.next(request);
-      }),
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          if (request.path == '/orders/attachments') {
+            final multipart = request.data as FormData;
+            expect(multipart.fields, isEmpty);
+            expect(multipart.files.single.key, 'image');
+            final url = 'https://example.test/anh-${++uploaded}.png';
+            return handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: request,
+                statusCode: 201,
+                data: {
+                  'data': {'url': url},
+                },
+              ),
+            );
+          }
+          if (request.path == '/support-tickets' && request.method == 'POST') {
+            final body = request.data as Map<String, dynamic>;
+            submittedAttachments = body['attachments'] as List<dynamic>;
+            return handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: request,
+                statusCode: 201,
+                data: {
+                  'data': {'_id': 'ticket', 'subject': body['subject']},
+                },
+              ),
+            );
+          }
+          handler.next(request);
+        },
+      ),
     );
     await _showScreen(tester, const SupportScreen(), dio: dio);
     await tester.tap(find.byTooltip('Tạo mới'));
@@ -1106,10 +1117,9 @@ Future<void> main() async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
 
-    final list = find.descendant(
-      of: find.byType(Form),
-      matching: find.byType(Scrollable),
-    ).first;
+    final list = find
+        .descendant(of: find.byType(Form), matching: find.byType(Scrollable))
+        .first;
     for (var count = 0; count < 10; count++) {
       final add = find.text('Thêm ảnh ($count/10)');
       await tester.scrollUntilVisible(add, 200, scrollable: list);
@@ -1304,10 +1314,7 @@ Future<void> main() async {
     await tester.tap(day);
     await tester.pumpAndSettle();
     expect(find.text(scheduleDayLabel(next)), findsOneWidget);
-    expect(
-      find.text(scheduleDayLabel(next)).hitTestable(),
-      findsOneWidget,
-    );
+    expect(find.text(scheduleDayLabel(next)).hitTestable(), findsOneWidget);
     expect(find.text('Bảo dưỡng máy giặt'), findsOneWidget);
     expect(find.text('Vệ sinh máy lạnh'), findsNothing);
     final todayDay = find.byKey(
@@ -1396,6 +1403,7 @@ Future<void> main() async {
       await _showScreen(
         tester,
         const ProviderOrderDetailScreen(orderId: 'detail'),
+        status: 'completed',
       );
       expect(find.text('Trạng thái công việc'), findsNothing);
       expect(
@@ -1420,28 +1428,26 @@ Future<void> main() async {
     },
   );
 
-  testWidgets('Menu chi tiết provider có tải lại và báo cáo, nút hủy hiện riêng', (
-    tester,
-  ) async {
-    await _showScreen(
-      tester,
-      const ProviderOrderDetailScreen(orderId: 'detail'),
-      status: 'accepted',
-    );
-    expect(
-      find.text('Hủy đơn dịch vụ', skipOffstage: false),
-      findsOneWidget,
-    );
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    expect(find.text('Tải lại đơn'), findsOneWidget);
-    expect(find.text('Báo cáo đơn'), findsOneWidget);
-    expect(find.text('Hủy đơn'), findsNothing);
-    await tester.tap(find.text('Báo cáo đơn'));
-    await tester.pumpAndSettle();
-    expect(find.text('Báo cáo vấn đề'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'Menu chi tiết provider có tải lại và báo cáo, nút hủy hiện riêng',
+    (tester) async {
+      await _showScreen(
+        tester,
+        const ProviderOrderDetailScreen(orderId: 'detail'),
+        status: 'accepted',
+      );
+      expect(find.text('Hủy đơn dịch vụ', skipOffstage: false), findsNothing);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      expect(find.text('Tải lại đơn'), findsOneWidget);
+      expect(find.text('Báo cáo đơn'), findsOneWidget);
+      expect(find.text('Hủy đơn dịch vụ'), findsOneWidget);
+      await tester.tap(find.text('Báo cáo đơn'));
+      await tester.pumpAndSettle();
+      expect(find.text('Báo cáo vấn đề'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final status in ['accepted', 'in_progress', 'completed', 'cancelled']) {
     testWidgets('Nút chi tiết phù hợp trạng thái $status', (tester) async {

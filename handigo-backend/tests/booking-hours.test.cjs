@@ -16,7 +16,8 @@ function load(file) {
 }
 const backend = load('../src/utils/bookingPolicy.ts');
 const web = load('../../handigo-web/src/features/booking/components/step2Helpers.ts');
-const { bookingSchema } = require('../dist/ai/tools/implementations/booking.schemas');
+require('ts-node').register({ transpileOnly: true, project: require.resolve('../tsconfig.json') });
+const { bookingSchema } = require('../src/ai/tools/implementations/booking.schemas');
 for (const [time, allowed] of [['07:59', false], ['08:00', true], ['12:30', true], ['20:59', true], ['21:00', true], ['21:01', false], ['23:59', false]]) {
   test(`Giới hạn giờ Việt Nam ${time}: ${allowed}`, () => {
     const instant = new Date(`2030-10-04T${time}:00+07:00`);

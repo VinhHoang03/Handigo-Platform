@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { AsyncState } from "@/components/common/AsyncState";
 import { DataTable, type DataTableColumn } from "@/components/common/dashboard/DataTable";
 import { TableSkeleton } from "@/components/common/dashboard/TableSkeleton";
 import { Modal } from "@/components/common/Modal";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { useToast } from "@/components/common/Toast";
 import { voucherApi } from "../../api/voucher.api";
 import type { AdminRewardOffer } from "../../types/voucher.types";
 import { getErrorMessage, money } from "./promotion-format";
+import { PromotionHeader } from "./PromotionHeader";
 
 type OfferForm = {
   id: string; name: string; points: string; discountValue: string;
@@ -23,7 +25,7 @@ const emptyForm: OfferForm = {
 const inputClass = "w-full rounded-xl border border-outline-variant bg-surface p-3 outline-none focus:ring-2 focus:ring-primary/30";
 const buttonClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
 
-export function RewardOffersPanel() {
+export function RewardOffersPanel({ tabs }: { tabs: ReactNode }) {
   const { addToast } = useToast();
   const [offers, setOffers] = useState<AdminRewardOffer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -79,17 +81,18 @@ export function RewardOffersPanel() {
     { key: "points", header: "Điểm đổi", render: (offer) => <strong className="text-primary">{offer.points.toLocaleString("vi-VN")} điểm</strong> },
     { key: "discount", header: "Ưu đãi", render: (offer) => <div><p>{offer.discountType === "PERCENT" ? `${offer.discountValue}%` : money.format(offer.discountValue)}</p>{offer.maxDiscountAmount != null && <p className="mt-1 text-xs text-on-surface-variant">Tối đa {money.format(offer.maxDiscountAmount)}</p>}</div> },
     { key: "scope", header: "Áp dụng", render: (offer) => <div><p>{offer.applicableOrderType === "variable_price" ? "Phí cọc đơn báo giá" : "Đơn giá cố định"}</p><p className="mt-1 text-xs text-on-surface-variant">Đơn từ {money.format(offer.minOrderAmount)}</p></div> },
-    { key: "status", header: "Trạng thái", render: (offer) => offer.isActive ? "Đang mở đổi" : "Ngừng đổi" },
+    { key: "status", header: "Trạng thái", render: (offer) => <StatusBadge value={offer.isActive ? "active" : "inactive"} /> },
     { key: "actions", header: "Thao tác", render: (offer) => <div className="flex items-center gap-2"><button type="button" disabled={busy} onClick={() => edit(offer)} aria-label={`Sửa gói ${offer.name}`} className={`${buttonClass} text-primary hover:bg-primary/10`}><Pencil aria-hidden="true" size={18} /></button><button type="button" disabled={busy} onClick={() => void toggle(offer)} className={`${buttonClass} bg-surface-container-low`}>{offer.isActive ? "Tạm dừng" : "Mở đổi"}</button></div> },
   ];
-  return <section className="space-y-4 rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-5" aria-labelledby="reward-offers-heading">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 id="reward-offers-heading" className="text-lg font-bold">Gói đổi điểm thưởng</h2><p className="mt-1 text-sm text-on-surface-variant">Hạn dùng mã được thiết lập tại Cấu hình hệ thống → Chính sách. Chỉnh sửa gói không thay đổi mã đã cấp cho khách.</p></div>
-      <button type="button" disabled={busy || loading || Boolean(error)} onClick={() => { setForm(emptyForm); setMode("create"); }} className={`${buttonClass} bg-primary text-on-primary`}><Plus aria-hidden="true" size={18} />Thêm gói</button>
-    </div>
-    <AsyncState loading={loading} error={error} onRetry={load} skeleton={<TableSkeleton columns={6} rowCount={5} />}>
-      <DataTable columns={columns} rows={offers} rowKey={(offer) => offer.id} minWidthClassName="min-w-[800px]" emptyState={<p className="p-5 text-center text-on-surface-variant">Chưa có gói đổi điểm.</p>} />
-    </AsyncState>
+  return <div className="space-y-4">
+    <PromotionHeader tabs={tabs} actions={
+      <button type="button" disabled={busy || loading || Boolean(error)} onClick={() => { setForm(emptyForm); setMode("create"); }} className="btn-primary inline-flex items-center gap-2"><Plus aria-hidden="true" size={18} />Thêm gói đổi điểm</button>
+    }>
+      <p className="text-sm text-on-surface-variant">Hạn dùng mã lấy từ Chính sách hệ thống. Thay đổi gói chỉ áp dụng cho các lần đổi tiếp theo.</p>
+      <AsyncState loading={loading} error={error} onRetry={load} skeleton={<TableSkeleton columns={6} rowCount={5} />}>
+        <DataTable columns={columns} rows={offers} rowKey={(offer) => offer.id} minWidthClassName="min-w-[800px]" emptyState={<p className="p-5 text-center text-on-surface-variant">Chưa có gói đổi điểm.</p>} />
+      </AsyncState>
+    </PromotionHeader>
     <Modal open={mode !== null} onClose={() => { if (!busy) setMode(null); }} title={mode === "edit" ? "Sửa gói đổi điểm" : "Thêm gói đổi điểm"} size="md" closeOnEsc={!busy} closeOnOverlayClick={!busy}>
       <form onSubmit={(event) => void save(event)} className="space-y-4">
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
@@ -112,5 +115,5 @@ export function RewardOffersPanel() {
         <div className="flex justify-end gap-3"><button type="button" disabled={busy} onClick={() => setMode(null)} className={`${buttonClass} bg-surface-container-low`}>Hủy</button><button type="submit" disabled={busy} className={`${buttonClass} bg-primary text-on-primary`}>{busy ? "Đang lưu…" : "Lưu gói"}</button></div>
       </form>
     </Modal>
-  </section>;
+  </div>;
 }

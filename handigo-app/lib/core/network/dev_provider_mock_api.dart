@@ -573,7 +573,14 @@ Map<String, dynamic> _earnings(Map<String, dynamic> q) {
     (sum, e) => sum + ((e['settlementDetails'] as Map)['netEarning'] as int),
   );
   return {
-    'completedOrders': {'amount': netTotal, 'count': earnings.length},
+    'completedOrders': {
+      'amount': netTotal,
+      'grossAmount': earnings.fold<int>(
+        0,
+        (sum, e) => sum + (e['amount'] as int),
+      ),
+      'count': earnings.length,
+    },
     'earningsByDay': [
       for (final entry in byDay.entries)
         {'day': entry.key, 'amount': entry.value},

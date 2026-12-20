@@ -6,8 +6,9 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const { z } = require('zod');
 const { randomUUID } = require('node:crypto');
-const { newSession } = require('../dist/ai/agent/agent-state');
-const { manageBookingPlan, recordPlannedBooking, bookingPlanView, bookingPlanSchema } = require('../dist/ai/agent/booking-plan');
+require('ts-node').register({ transpileOnly: true, project: require.resolve('../tsconfig.json') });
+const { newSession } = require('../src/ai/agent/agent-state');
+const { manageBookingPlan, recordPlannedBooking, bookingPlanView, bookingPlanSchema } = require('../src/ai/agent/booking-plan');
 const user = { id: '111111111111111111111111', role: 'CUSTOMER' };
 const serviceId = '222222222222222222222222', addressId = '333333333333333333333333';
 const items = () => [

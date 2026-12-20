@@ -1,0 +1,24 @@
+{
+  "name": "handigo-platform",
+  "private": true,
+  "scripts": {
+    "test:e2e": "npm --prefix handigo-web run test:e2e --",
+    "test:e2e:headed": "npm --prefix handigo-web run test:e2e -- --headed",
+    "test:e2e:report": "npm --prefix handigo-web run test:e2e:report",
+    "dev:test": "npm --prefix handigo-backend run dev:test",
+    "test:seed": "npm --prefix handigo-backend run test:seed",
+    "test": "node scripts/run-tests.mjs node",
+    "test:list": "node scripts/run-tests.mjs list",
+    "test:db:check": "node --env-file=handigo-backend/.env.test.local handigo-backend/src/scripts/checkTestDatabase.cjs",
+    "test:unit": "node scripts/run-tests.mjs unit",
+    "test:backend": "node scripts/run-tests.mjs backend",
+    "test:web": "node scripts/run-tests.mjs web",
+    "test:scripts": "node scripts/run-tests.mjs scripts",
+    "test:legacy": "node scripts/run-tests.mjs legacy",
+    "test:integration": "node scripts/run-tests.mjs integration",
+    "test:browser": "node scripts/run-tests.mjs browser",
+    "test:app": "node scripts/run-tests.mjs app",
+    "test:smoke": "node scripts/run-tests.mjs smoke",
+    "test:all": "node scripts/run-tests.mjs all"
+  }
+}

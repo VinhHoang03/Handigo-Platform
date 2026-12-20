@@ -48,6 +48,7 @@ const ProviderHomePage = () => {
               earningsError={data.earningsError}
               revenueChart={data.revenueChart}
               revenueTotal={data.revenueTotal}
+              grossRevenue={data.grossRevenue}
               revenueLabel={data.revenueRange.label}
             />
 

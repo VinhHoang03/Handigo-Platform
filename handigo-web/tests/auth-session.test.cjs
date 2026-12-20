@@ -336,8 +336,9 @@ test('Provider chưa được duyệt vẫn bị chặn sau khôi phục phiên'
     if (config.url === '/auth/me') return response(config, { user: { ...user, role: 'PROVIDER', providerOnboardingStatus: 'PENDING_REVIEW' } });
   } });
   await runtime.auth.restoreSession();
-  assert.equal(runtime.guard({ roles: ['PROVIDER'] }).props.to, '/register-provider');
-  assert.equal(runtime.guard({ roles: ['PROVIDER'], allowUnapprovedProvider: true }), 'Nội dung được bảo vệ');
+  assert.equal(runtime.guard({ roles: ['PROVIDER'] }).props.to, '/customer/profile?tab=applications');
+  assert.equal(runtime.guard({ roles: ['PROVIDER'], allowUnapprovedProvider: true }).props.to, '/customer/profile?tab=applications');
+  assert.equal(runtime.guard({ roles: ['CUSTOMER'] }), 'Nội dung được bảo vệ');
 });
 
 test('Đăng nhập và đăng xuất sau khởi tạo thất bại vẫn cập nhật đúng phiên và lựa chọn ghi nhớ', async () => {

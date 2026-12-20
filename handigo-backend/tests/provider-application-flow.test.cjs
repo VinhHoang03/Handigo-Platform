@@ -47,6 +47,7 @@ function setup(applicationType = 'initial', status = 'pending', failCommit = fal
       findOne() {
         return {
           session: async () => application,
+          select() { return this; },
           populate() { return this; },
           then(resolve) { return Promise.resolve(application).then(resolve); },
         };
@@ -73,6 +74,11 @@ function setup(applicationType = 'initial', status = 'pending', failCommit = fal
     '../models/session.model': { Session: models.Session },
     '../models/service.model': { Service: models.Service },
     '../utils/serviceImageResponse': { serviceImageResponse: (value) => value },
+    '../utils/identityDocumentNumber': loadSource('../src/utils/identityDocumentNumber.ts', {
+      'node:crypto': require('node:crypto'),
+      './appError': { AppError: Error },
+    }),
+    '../utils/logger': { createLogger: () => ({ info() {} }) },
     '../utils/appError': { AppError: class extends Error {
       constructor(message, statusCode) { super(message); this.statusCode = statusCode; }
     } },

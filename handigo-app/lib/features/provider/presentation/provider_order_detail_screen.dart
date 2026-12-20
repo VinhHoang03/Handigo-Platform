@@ -99,8 +99,11 @@ class _ProviderOrderDetailScreenState
             tooltip: 'Tác vụ đơn hàng',
             icon: const Icon(Icons.more_vert),
             enabled: !busy,
-            color: Colors.white,
+            color: scheme.surfaceContainerLowest,
             surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
             itemBuilder: (_) => [
               _orderMenuItem(
                 value: 'reload',
@@ -113,6 +116,21 @@ class _ProviderOrderDetailScreenState
                   icon: Icons.flag_outlined,
                   label: 'Báo cáo đơn',
                 ),
+              if (order != null &&
+                  (_canReportNoShow(order) || _canCancel(order)))
+                const PopupMenuDivider(),
+              if (order != null && _canReportNoShow(order))
+                _orderMenuItem(
+                  value: 'no-show',
+                  icon: Icons.phone_missed_outlined,
+                  label: 'Không liên hệ được khách',
+                ),
+              if (order != null && _canCancel(order))
+                _orderMenuItem(
+                  value: 'cancel',
+                  icon: Icons.cancel_outlined,
+                  label: 'Hủy đơn dịch vụ',
+                ),
             ],
             onSelected: (action) {
               final current = ref
@@ -123,6 +141,10 @@ class _ProviderOrderDetailScreenState
                 _reloadOrder();
               } else if (current != null && action == 'report') {
                 showOrderReport(context, current);
+              } else if (current != null && action == 'no-show') {
+                _reportNoShow(current);
+              } else if (current != null && action == 'cancel') {
+                _cancelOrder(current);
               }
             },
           ),
@@ -141,72 +163,17 @@ class _ProviderOrderDetailScreenState
         data: (order) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => AppBottomSheet.show<void>(
-                  context,
-                  builder: (_) => ProviderOrderDirectionsSheet(order: order),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: scheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.location_on_outlined,
-                          color: scheme.onSecondaryContainer,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Địa chỉ',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              order.addressLabel?.isNotEmpty == true
-                                  ? order.addressLabel!
-                                  : 'Chưa có thông tin địa chỉ',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (order.canTrack) ...[
+            if (order.canTrack)
               OrderTrackingScreen(
                 key: ValueKey('tracking-${order.id}'),
                 orderId: order.id,
                 embedded: true,
-              ),
-              const SizedBox(height: 12),
-            ],
+                embeddedHeaderBuilder: (context, hasMap) =>
+                    _addressCard(context, order, showDirections: !hasMap),
+              )
+            else
+              _addressCard(context, order, showDirections: true),
+            const SizedBox(height: 12),
             OrderDetailOverview(order: order, providerView: true),
             if (order.orderType == 'scheduled' &&
                 !order.hasArrived &&
@@ -222,46 +189,21 @@ class _ProviderOrderDetailScreenState
                 },
               ),
             ],
-            if (_canReportNoShow(order) ||
-                order.customerNoShowStatus != null) ...[
+            if (order.customerNoShowStatus != null) ...[
               const SizedBox(height: 12),
               _DetailSection(
                 title: 'Liên hệ khách hàng',
                 icon: Icons.person_off_outlined,
-                child: order.customerNoShowStatus == null
-                    ? OutlinedButton.icon(
-                        onPressed: busy ? null : () => _reportNoShow(order),
-                        icon: const Icon(Icons.phone_missed_outlined),
-                        label: const Text('Không liên hệ được khách'),
-                      )
-                    : Text(switch (order.customerNoShowStatus) {
-                        'pending' =>
-                          'Báo cáo khách không có mặt đang chờ duyệt. Chưa thể lập báo giá hoặc bắt đầu làm việc.',
-                        'approved' =>
-                          'Báo cáo đã được chấp thuận. Kết quả xử lý đơn và ví đã được cập nhật.',
-                        'rejected' =>
-                          'Báo cáo không được chấp thuận. Bạn có thể tiếp tục làm việc hoặc liên hệ hỗ trợ.',
-                        _ =>
-                          'Báo cáo khách không có mặt đã được ghi nhận. Vui lòng tải lại để xem kết quả.',
-                      }),
-              ),
-            ],
-            if (order.status == 'accepted' &&
-                order.currentQuotationId == null &&
-                quotationLoaded &&
-                quotation == null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: scheme.error,
-                  side: BorderSide(color: scheme.error.withValues(alpha: 0.3)),
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                onPressed: busy || !_canCancel(order)
-                    ? null
-                    : () => _cancelOrder(order),
-                icon: const Icon(Icons.cancel_outlined),
-                label: const Text('Hủy đơn dịch vụ'),
+                child: Text(switch (order.customerNoShowStatus) {
+                  'pending' =>
+                    'Báo cáo khách không có mặt đang chờ duyệt. Chưa thể lập báo giá hoặc bắt đầu làm việc.',
+                  'approved' =>
+                    'Báo cáo đã được chấp thuận. Kết quả xử lý đơn và ví đã được cập nhật.',
+                  'rejected' =>
+                    'Báo cáo không được chấp thuận. Bạn có thể tiếp tục làm việc hoặc liên hệ hỗ trợ.',
+                  _ =>
+                    'Báo cáo khách không có mặt đã được ghi nhận. Vui lòng tải lại để xem kết quả.',
+                }),
               ),
             ],
             const SizedBox(height: 12),
@@ -346,7 +288,9 @@ class _ProviderOrderDetailScreenState
         ),
       ),
       bottomNavigationBar:
-          order == null || !['accepted', 'in_progress'].contains(order.status)
+          order == null ||
+              !['accepted', 'in_progress'].contains(order.status) ||
+              (_canSaveAndStart(order) && _showsQuotationEditor(order))
           ? null
           : Container(
               decoration: BoxDecoration(
@@ -412,6 +356,68 @@ class _ProviderOrderDetailScreenState
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _addressCard(
+    BuildContext context,
+    OrderDetail order, {
+    required bool showDirections,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: showDirections
+            ? () => AppBottomSheet.show<void>(
+                context,
+                builder: (_) => ProviderOrderDirectionsSheet(order: order),
+              )
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.location_on_outlined,
+                  color: scheme.onSecondaryContainer,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Địa chỉ', style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 4),
+                    Text(
+                      order.addressLabel?.isNotEmpty == true
+                          ? order.addressLabel!
+                          : 'Chưa có thông tin địa chỉ',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+              if (showDirections) ...[
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -838,9 +844,22 @@ class _ProviderOrderDetailScreenState
     enabled: enabled,
     child: Row(
       children: [
-        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+        Icon(
+          icon,
+          size: 20,
+          color: value == 'cancel'
+              ? Theme.of(context).colorScheme.error
+              : Theme.of(context).colorScheme.primary,
+        ),
         const SizedBox(width: 12),
-        Text(label),
+        Flexible(
+          child: Text(
+            label,
+            style: value == 'cancel'
+                ? TextStyle(color: Theme.of(context).colorScheme.error)
+                : null,
+          ),
+        ),
       ],
     ),
   );
@@ -853,15 +872,57 @@ class _ProviderOrderDetailScreenState
     );
   }
 
+  bool _showsQuotationEditor(OrderDetail order) =>
+      quotationLoaded &&
+      order.canEditQuotation &&
+      (order.status != 'accepted' || order.hasArrived) &&
+      (quotation == null || (editingQuotation && quotation!.usable));
+
+  bool _canSaveAndStart(OrderDetail order) =>
+      order.status == 'accepted' && !orderId.startsWith('preview-');
+
+  Future<void> _onQuotationSaved({required bool startAfterSave}) async {
+    if (!mounted) return;
+    String? startError;
+    try {
+      if (startAfterSave) {
+        try {
+          await ref.read(providerRepositoryProvider).startOrder(orderId);
+        } catch (error) {
+          startError = _message(error);
+        }
+      }
+      if (!mounted) return;
+      ref.invalidate(orderDetailProvider(orderId));
+      if (startAfterSave) {
+        ref.invalidate(providerOrdersProvider);
+        ref.invalidate(providerOrderPageProvider);
+        ref.invalidate(providerOverviewProvider);
+      }
+      await _loadQuotation();
+      if (mounted && startAfterSave) {
+        AppToast.show(
+          context,
+          startError == null
+              ? 'Đã lưu lịch sử sửa chữa và bắt đầu thực hiện công việc.'
+              : 'Đã lưu lịch sử sửa chữa. Chưa thể bắt đầu thực hiện công việc. $startError',
+          type: startError == null ? AppToastType.success : AppToastType.error,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          editingQuotation = false;
+        });
+      }
+    }
+  }
+
   Widget _quotationSummary(OrderDetail order) => _DetailSection(
     title: 'Báo giá sửa chữa',
     icon: Icons.request_quote_outlined,
-    child:
-        quotationLoaded &&
-            order.canEditQuotation &&
-            (order.status != 'accepted' || order.hasArrived) &&
-            (quotation == null || editingQuotation) &&
-            (quotation == null || quotation!.usable)
+    child: _showsQuotationEditor(order)
         ? QuotationEditorScreen(
             key: ValueKey((order.id, quotation?.id)),
             order: order,
@@ -873,19 +934,8 @@ class _ProviderOrderDetailScreenState
             onBusyChanged: (value) {
               if (mounted) setState(() => busy = value);
             },
-            onSaved: () async {
-              try {
-                ref.invalidate(orderDetailProvider(orderId));
-                await _loadQuotation();
-              } finally {
-                if (mounted) {
-                  setState(() {
-                    busy = false;
-                    editingQuotation = false;
-                  });
-                }
-              }
-            },
+            onSaved: () =>
+                _onQuotationSaved(startAfterSave: _canSaveAndStart(order)),
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -907,17 +957,18 @@ class _ProviderOrderDetailScreenState
                 const Text('Chưa ghi nhận thanh toán tiền cọc.'),
               if (quotation != null) ...[
                 for (final item in quotation!.items)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(item.title),
-                    subtitle: Text(
-                      '${item.quantity} × ${_money(item.unitPrice)}',
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: QuotationItemDetails(
+                      title: item.title,
+                      itemType: item.itemType,
+                      quantity: item.quantity,
+                      unitPrice: item.unitPrice,
                     ),
                   ),
-                Text('Tổng báo giá: ${_money(quotation!.finalAmount)}'),
-                Text('Cọc đã áp dụng: ${_money(order.appliedDeposit)}'),
-                Text(
-                  'Thu trực tiếp: ${_money((quotation!.finalAmount - order.appliedDeposit).clamp(0, double.infinity))}',
+                QuotationAmountSummary(
+                  total: quotation!.finalAmount,
+                  deposit: order.appliedDeposit,
                 ),
                 if (quotationLoaded &&
                     quotation!.usable &&

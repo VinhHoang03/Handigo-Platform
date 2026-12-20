@@ -39,6 +39,7 @@ function hook(service, applicationId) {
   };
   const { useProviderApplication } = load('hooks/useProviderApplication.ts', {
     react, '../services/providerApplication.service': { providerApplicationService: service },
+    '../api/providerApplication.api': { providerApplicationApi: { withEditNumbers: async value => value } },
     '@/components/common/Toast': { useToastFeedback: (initial) => react.useState(initial) },
   });
   return () => { cursor = 0; return useProviderApplication(applicationId); };
@@ -198,6 +199,7 @@ test('Thông báo duyệt ban đầu giải thích và kết thúc phiên, bổ 
     useRef: (value) => ({ current: value }),
     useEffect() {}, useCallback: (callback) => callback,
   };
+  const user = { role: 'CUSTOMER' };
   const { useNotificationFeed } = load('../../components/common/notification-bell/useNotificationFeed.ts', {
     react,
     '@/features/notification/api/notification.api': { notificationApi: {} },
@@ -209,10 +211,10 @@ test('Thông báo duyệt ban đầu giải thích và kết thúc phiên, bổ 
     './useNotificationReadActions': { useNotificationReadActions: () => ({}) },
     './useNotificationSocket': { useNotificationSocket: (_enabled, callback) => { receive = callback; } },
     '../Toast': { useToast: () => ({ addToast: (...args) => toasts.push(args) }) },
-    '@/features/auth/store/auth.store': { useAuthStore: { getState: () => ({ logout: () => { logouts++; } }) } },
+    '@/features/auth/store/auth.store': { useAuthStore: { getState: () => ({ user, logout: () => { logouts++; } }) } },
     '@/features/auth/api/auth.api': { getMeApi: async () => ({ id: 'nguoi-dung' }) },
   });
-  useNotificationFeed('PROVIDER', { onReassignmentRequired() {} });
+  useNotificationFeed('CUSTOMER', { onReassignmentRequired() {} });
   receive({ type: 'SYSTEM', content: 'Đã duyệt dịch vụ.', data: {
     providerApplicationId: 'bo-sung', status: 'approved', applicationType: 'service_addition',
   } });
@@ -223,6 +225,12 @@ test('Thông báo duyệt ban đầu giải thích và kết thúc phiên, bổ 
   assert.equal(logouts, 1);
   assert.equal(toasts[1][0], 'Vui lòng đăng nhập lại.');
   assert.equal(toasts[1][2], 0);
+  user.role = 'PROVIDER';
+  useNotificationFeed('PROVIDER', { onReassignmentRequired() {} });
+  receive({ type: 'SYSTEM', content: 'Đã duyệt.', data: {
+    providerApplicationId: 'ban-dau', status: 'approved', applicationType: 'initial',
+  } });
+  assert.equal(logouts, 1, 'Thông báo lặp không đăng xuất phiên thợ mới');
 });
 
 function formSync(provider, storage = new Map()) {
@@ -336,6 +344,7 @@ test('Gửi, gửi lại và lưu nháp không còn yêu cầu hoặc gửi khu 
   };
   const { providerApplicationService } = load('services/providerApplication.service.ts', {
     '../api/providerApplication.api': { providerApplicationApi: api },
+    '../components/providerDescriptionStepHelpers': load('components/providerDescriptionStepHelpers.ts'),
     '../utils/providerApplicationValidation': load('utils/providerApplicationValidation.ts'),
   });
   const form = {
