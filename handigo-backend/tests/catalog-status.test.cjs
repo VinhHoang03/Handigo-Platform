@@ -1,17 +1,18 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const imagePath = require.resolve('../dist/services/serviceImage.service');
+require('ts-node').register({ transpileOnly: true, project: require.resolve('../tsconfig.json') });
+const imagePath = require.resolve('../src/services/serviceImage.service');
 require.cache[imagePath] = { id: imagePath, filename: imagePath, loaded: true, exports: { validateNewServiceImages: async () => {} } };
-const { Category } = require('../dist/models/category.model');
-const { Service } = require('../dist/models/service.model');
-const { ServiceOption } = require('../dist/models/serviceOption.model');
-const { Feedback } = require('../dist/models/feedback.model');
-const { Order } = require('../dist/models/order.model');
-const { getOptionsByServiceId } = require('../dist/services/serviceOption.service');
-const categories = require('../dist/services/category.service');
-const services = require('../dist/services/service.service');
-const { catalogStatus, catalogStatusFilter } = require('../dist/utils/catalogStatus');
+const { Category } = require('../src/models/category.model');
+const { Service } = require('../src/models/service.model');
+const { ServiceOption } = require('../src/models/serviceOption.model');
+const { Feedback } = require('../src/models/feedback.model');
+const { Order } = require('../src/models/order.model');
+const { getOptionsByServiceId } = require('../src/services/serviceOption.service');
+const categories = require('../src/services/category.service');
+const services = require('../src/services/service.service');
+const { catalogStatus, catalogStatusFilter } = require('../src/utils/catalogStatus');
 const id = '507f1f77bcf86cd799439011';
 const categoryId = '507f1f77bcf86cd799439012';
 const chain = items => ({ sort() { return this; }, skip() { return this; }, limit() { return Promise.resolve(items); }, populate() { return this; } });
