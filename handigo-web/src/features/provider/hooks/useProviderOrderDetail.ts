@@ -10,6 +10,7 @@ import { getCurrentCoordinates } from './useProviderAvailability';
 import { providerDashboardApi } from '../api/providerDashboard.api';
 import { getProviderCancellationReasons } from '../utils/providerOrder.utils';
 import { createAuthenticatedSocket } from '@/realtime/authenticatedSocket';
+import { getErrorMessage } from '@/utils/apiError';
 
 /** State, tải dữ liệu và các thao tác của trang chi tiết đơn dịch vụ (thợ). */
 export function useProviderOrderDetail(orderId: string | undefined, navigate: NavigateFunction) {
@@ -295,16 +296,35 @@ export function useProviderOrderDetail(orderId: string | undefined, navigate: Na
     navigate('/provider/orders', { replace: true });
   };
 
-  const handleCreateQuotation = async (payload: Parameters<typeof providerOrderApi.createQuotation>[1]) => {
+  const handleCreateQuotation = async (
+    payload: Parameters<typeof providerOrderApi.createQuotation>[1],
+    startAfterSave = false,
+  ) => {
     if (!orderId || !currentOrder) return false;
-    const succeeded = await runAction(async () => {
+    let startError: string | null = null;
+    const succeeded = await runAction(async (isCurrent) => {
       if (quotation) {
         await providerOrderApi.updateQuotation(orderId, quotation.quotation._id, quotation.quotation.revision ?? 0, payload);
       } else {
         await providerOrderApi.createQuotation(orderId, payload);
       }
-    }, 'Không thể lưu báo giá.');
-    if (succeeded) addToast('Đã lưu báo giá.', 'success');
+      if (startAfterSave && isCurrent()) {
+        try {
+          await providerOrderApi.startOrder(orderId);
+        } catch (failure) {
+          startError = getErrorMessage(failure, 'Vui lòng thử lại.');
+        }
+      }
+    }, 'Không thể lưu lịch sử sửa chữa.');
+    if (succeeded) {
+      if (startError) {
+        setError(`Đã lưu lịch sử sửa chữa. Chưa thể bắt đầu thực hiện công việc. ${startError}`);
+      } else {
+        addToast(startAfterSave
+          ? 'Đã lưu lịch sử sửa chữa và bắt đầu thực hiện công việc.'
+          : 'Đã lưu lịch sử sửa chữa.', 'success');
+      }
+    }
     return succeeded;
   };
 

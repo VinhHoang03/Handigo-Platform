@@ -121,7 +121,7 @@ export default function ProviderSchedulePage() {
               </div>
 
               <div className="mb-md rounded-2xl bg-primary/5 px-4 py-3" aria-live="polite" aria-busy={revenue.loading}>
-                <p className="text-sm text-on-surface-variant">Doanh thu tháng {month + 1}/{year}</p>
+                <p className="text-sm text-on-surface-variant">Doanh thu trước phí tháng {month + 1}/{year}</p>
                 {revenue.loading ? <p className="mt-1 text-sm">Đang tải doanh thu…</p>
                   : revenue.error ? <p className="mt-1 text-sm text-error" role="alert">{revenue.error}</p>
                     : <>

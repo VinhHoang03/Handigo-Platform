@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../app/providers/app_providers.dart';
 import '../../../core/network/api_exception.dart';
@@ -88,6 +87,7 @@ class _ProviderIncomeScreenState extends ConsumerState<ProviderIncomeScreen>
             [
               'notification:new',
               'order:updated',
+              'quotation:updated',
               'connect',
             ].contains(event.name)) {
           _refreshFinances(ref);
@@ -226,7 +226,7 @@ class _ProviderIncomeScreenState extends ConsumerState<ProviderIncomeScreen>
                     width: double.infinity,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8EDF3),
+                        color: accountPrimarySoft,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Padding(
@@ -334,20 +334,12 @@ class _IncomeTabItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
-          height: 42,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? accountPrimary : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: accountPrimary.withValues(alpha: 0.28),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ]
-                : null,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -360,9 +352,7 @@ class _IncomeTabItem extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 1,
                   textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
@@ -450,6 +440,7 @@ class _IncomePeriodDropdown extends StatelessWidget {
           ),
       ],
       child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -514,7 +505,7 @@ class _IncomeCompareRow extends ConsumerWidget {
     if (diff == 0) {
       detail = 'Không đổi';
     } else if (previous == 0) {
-      detail = 'Kỳ trước chưa có thu nhập';
+      detail = 'Chưa có thu nhập';
     } else {
       final percent = diff.abs() / previous * 100;
       final sign = up ? '+' : '-';
@@ -528,10 +519,10 @@ class _IncomeCompareRow extends ConsumerWidget {
         const SizedBox(width: 4),
         Expanded(
           child: Text(
-            '$detail $label',
+            '$label · $detail',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: color,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),
@@ -548,6 +539,10 @@ class _IncomeContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(providerIncomeProvider(range));
+    final formatter = DateFormat('dd/MM/yyyy');
+    final from = formatter.format(range.from);
+    final to = formatter.format(range.to);
+    final dateLabel = from == to ? from : '$from – $to';
     final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: () async {
@@ -562,47 +557,22 @@ class _IncomeContent extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: accountSurface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: accountDivider),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Builder(
-                  builder: (context) {
-                    final title = AccountDetailSectionTitle(
-                      'Thời gian thống kê',
-                      subtitle:
-                          '${DateFormat('dd/MM/yyyy').format(range.from)} – ${DateFormat('dd/MM/yyyy').format(range.to)}',
-                    );
-                    final dropdown = _IncomePeriodDropdown(
-                      range: range,
-                      onPeriod: onPeriod,
-                    );
-                    // Chữ phóng lớn: xếp dọc để dropdown không tràn ngang.
-                    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [title, const SizedBox(height: 8), dropdown],
-                      );
-                    }
-                    return Row(
-                      children: [
-                        Expanded(child: title),
-                        const SizedBox(width: 8),
-                        dropdown,
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              _IncomePeriodDropdown(range: range, onPeriod: onPeriod),
+              Text(
+                dateLabel,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: accountInk),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           state.when(
             loading: () =>
                 const Padding(padding: EdgeInsets.all(40), child: AppLoading()),
@@ -618,7 +588,8 @@ class _IncomeContent extends ConsumerWidget {
                   value: _money(data.amount),
                   icon: Icons.trending_up_rounded,
                   primary: true,
-                  subtitle: 'Thu nhập dịch vụ sau phí',
+                  valueStyle: Theme.of(context).textTheme.headlineMedium,
+                  subtitle: 'Sau phí nền tảng',
                   footer: range.period == ProviderIncomePeriod.today
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -630,7 +601,7 @@ class _IncomeContent extends ConsumerWidget {
                                 range.from.subtract(const Duration(days: 1)),
                                 ProviderIncomePeriod.today,
                               ),
-                              label: 'so với hôm qua',
+                              label: 'Hôm qua',
                             ),
                             const SizedBox(height: 6),
                             _IncomeCompareRow(
@@ -640,22 +611,19 @@ class _IncomeContent extends ConsumerWidget {
                                 range.from.subtract(const Duration(days: 7)),
                                 ProviderIncomePeriod.today,
                               ),
-                              label: 'so với cùng ngày tuần trước',
+                              label: 'Cùng ngày tuần trước',
                             ),
                           ],
                         )
                       : null,
                 ),
+                if (data.grossAmount case final grossAmount?)
+                  _value('Doanh thu trước phí', _money(grossAmount)),
                 const SizedBox(height: 20),
-                const AccountDetailSectionTitle(
-                  'Thu nhập theo đơn',
-                  subtitle: 'Chi tiết các khoản thu từ dịch vụ trong kỳ.',
-                ),
-                const SizedBox(height: 8),
+                const AccountDetailSectionTitle('Thu nhập theo đơn'),
                 if (data.groups.isEmpty)
                   const AppMessage(
-                    message:
-                        'Chưa có thu nhập dịch vụ trong khoảng thời gian này.',
+                    message: 'Chưa có thu nhập trong kỳ này.',
                     icon: Icons.receipt_long_outlined,
                   ),
                 for (final group in data.groups)
@@ -676,7 +644,10 @@ class _IncomeContent extends ConsumerWidget {
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
-                        _date(group.primary.createdAt),
+                        [
+                          _date(group.primary.createdAt),
+                          ?group.primary.paymentMethodLabel,
+                        ].join(' · '),
                         style: const TextStyle(color: accountMuted),
                       ),
                       trailing: Text(
@@ -777,9 +748,12 @@ void _showIncomeGroup(BuildContext context, ProviderIncomeGroup group) {
             const Divider(),
             _value('Thu nhập sau phí trong kỳ', _money(group.amount)),
             _value('Thời gian ghi nhận', _date(group.primary.createdAt)),
-            if (group.primary.paymentMethod == 'cash')
+            if (group.primary.paymentMethodLabel case final paymentMethod?)
+              _value('Thanh toán', paymentMethod),
+            if (group.primary.paymentMethod == 'cash' ||
+                group.primary.paymentMethod == 'direct')
               const Text(
-                'Khách thanh toán tiền mặt trực tiếp. Thu nhập này không đồng nghĩa số dư ví tăng tương ứng.',
+                'Khoản khách trả trực tiếp được ghi nhận vào thu nhập ngoài ví.',
               ),
             if (group.primary.orderId != null) ...[
               const SizedBox(height: 16),
@@ -846,9 +820,9 @@ class _FinanceWalletState extends ConsumerState<_FinanceWallet> {
                         .watch(providerWalletSummaryProvider)
                         .isLoading,
                     showBankButton: false,
+                    compact: true,
+                    actions: _FinanceWalletActions(balance: wallet.balance),
                   ),
-                  const SizedBox(height: 12),
-                  _FinanceWalletActions(balance: wallet.balance),
                 ],
               ),
             ),

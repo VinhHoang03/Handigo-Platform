@@ -87,6 +87,7 @@ function fixture() {
     return exports;
   }
   modules['../utils/providerOrder.utils'] = load('features/provider/utils/providerOrder.utils.ts');
+  modules['@/utils/apiError'] = load('utils/apiError.ts');
   const hook = load('features/provider/hooks/useProviderOrderDetail.ts').useProviderOrderDetail;
   const render = fn => {
     cursor = 0; const value = fn();
@@ -122,6 +123,27 @@ test('KH-43: báo giá A đến muộn không thay thế báo giá B', async () 
   app.requests[1].resolve({ ...order('B'), inspectionRequired: true }); await settle();
   quotation.resolve({ quotation: { _id: 'bao-gia-A' } }); await settle();
   assert.equal(app.detail('B').quotation.quotation._id, 'bao-gia-B');
+});
+
+test('Lưu lịch sử trước khi bắt đầu, giữ báo giá khi bước bắt đầu thất bại', async () => {
+  const app = fixture();
+  const saved = deferred();
+  app.api.createQuotation = async id => { app.actions.push(['save', id]); await saved.promise; };
+  app.api.startOrder = async id => {
+    app.actions.push(['start', id]);
+    throw { response: { data: { message: 'Bạn đang thực hiện một đơn khác.' } } };
+  };
+  app.detail('A'); await settle();
+  app.requests[0].resolve(order('A')); await settle();
+  const action = app.detail('A').handleCreateQuotation({ items: [] }, true);
+  assert.deepEqual(app.actions, [['save', 'A']]);
+  saved.resolve(); await settle();
+  assert.deepEqual(app.actions, [['save', 'A'], ['start', 'A']]);
+  app.requests[1].resolve({ ...order('A'), inspectionRequired: true });
+  assert.equal(await action, true);
+  const state = app.detail('A');
+  assert.equal(state.quotation.quotation._id, 'bao-gia-A');
+  assert.match(state.error, /Đã lưu lịch sử sửa chữa.*Bạn đang thực hiện một đơn khác/);
 });
 
 test('KH-43: lượt tải cũ cùng đơn và lỗi cũ không ghi đè dữ liệu mới', async () => {

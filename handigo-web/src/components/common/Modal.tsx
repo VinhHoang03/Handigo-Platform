@@ -15,6 +15,7 @@ interface ModalProps {
   placement?: 'center' | 'side';
   footer?: ReactNode;
   compact?: boolean;
+  fixedHeight?: boolean;
 }
 
 const sizeClass: Record<NonNullable<ModalProps['size']>, string> = {
@@ -30,6 +31,7 @@ const focusableSelector = [
   'textarea:not([disabled])',
   'input:not([disabled])',
   'select:not([disabled])',
+  'details > summary:first-of-type',
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
@@ -51,6 +53,7 @@ export function Modal({
   placement = 'center',
   footer,
   compact = false,
+  fixedHeight = false,
 }: ModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -106,11 +109,16 @@ export function Modal({
       const dialog = dialogRef.current;
       if (!dialog) return;
 
+      const closedDisclosures = Array.from(dialog.querySelectorAll('details:not([open])'));
       const focusable = Array.from(
         dialog.querySelectorAll<HTMLElement>(focusableSelector),
       ).filter((element) => {
         const style = window.getComputedStyle(element);
-        return style.display !== 'none' && style.visibility !== 'hidden';
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        if (element.matches(':disabled')) return false;
+        return !closedDisclosures.some(details =>
+          details.contains(element) && !details.querySelector(':scope > summary')?.contains(element),
+        );
       });
 
       if (focusable.length === 0) {
@@ -152,7 +160,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex max-h-[calc(100dvh-8px)] w-full min-w-0 max-w-full flex-col overflow-hidden rounded-t-3xl border border-outline-variant/30 bg-surface shadow-2xl sm:max-h-[calc(100dvh-48px)] sm:w-[calc(100vw-48px)] sm:rounded-3xl ${compact && placement === 'side' ? 'sm:max-w-[480px]' : sizeClass[size]} ${placement === 'side' && !compact ? 'sm:h-full' : ''}`}
+        className={`flex max-h-[calc(100dvh-8px)] w-full min-w-0 max-w-full flex-col overflow-hidden rounded-t-3xl border border-outline-variant/30 bg-surface shadow-2xl sm:max-h-[calc(100dvh-48px)] sm:w-[calc(100vw-48px)] sm:rounded-3xl ${compact && placement === 'side' ? 'sm:max-w-[480px]' : sizeClass[size]} ${fixedHeight ? 'h-[47.5rem]' : placement === 'side' && !compact ? 'sm:h-full' : ''}`}
       >
         <div className={`flex shrink-0 items-center justify-between border-b px-4 ${compact ? 'gap-2 py-3' : 'gap-4 py-4 sm:px-8'} ${danger ? 'border-error/20 bg-error/5' : 'border-outline-variant/40'}`}>
           <h2 id={titleId} className={`min-w-0 font-bold ${compact ? 'text-lg leading-6' : 'text-xl sm:text-headline-md'} ${danger ? 'text-error' : 'text-on-surface'}`}>
@@ -167,7 +175,7 @@ export function Modal({
             <X aria-hidden="true" size={20} />
           </button>
         </div>
-        <div ref={contentRef} className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 ${compact ? 'py-4' : 'py-5 sm:px-8 sm:py-6'}`}>
+        <div ref={contentRef} className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 ${compact ? 'py-4' : 'py-5 sm:px-8 sm:py-6'} ${fixedHeight ? '[scrollbar-gutter:stable]' : ''}`}>
           {children}
         </div>
         {footer && <div className={`shrink-0 border-t border-outline-variant/40 px-4 ${compact ? 'py-3' : 'py-4 sm:px-8'}`}>{footer}</div>}

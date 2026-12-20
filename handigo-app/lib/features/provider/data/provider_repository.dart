@@ -463,6 +463,26 @@ class ProviderRepository {
         .toList();
   }
 
+  Future<List<QuotationItem>> quotationHistory(
+    String orderId,
+    String query,
+  ) async {
+    final response = await _api.request(
+      '/orders/$orderId/quotation-agent/history',
+      authenticated: true,
+      query: {'query': query},
+    );
+    final data = response['data'];
+    final items = data is Map ? data['items'] : null;
+    if (items is! List) {
+      throw const FormatException('Lịch sử sửa chữa không hợp lệ.');
+    }
+    return items
+        .whereType<Map<String, dynamic>>()
+        .map(QuotationItem.fromJson)
+        .toList();
+  }
+
   Future<void> saveQuotation(
     String orderId,
     Map<String, dynamic> payload, {

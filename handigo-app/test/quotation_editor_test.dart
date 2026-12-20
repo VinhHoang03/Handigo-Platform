@@ -1,6 +1,10 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -48,7 +52,15 @@ class _Repository extends ProviderRepository {
   _Repository() : super(ApiClient(Dio(), CookieJar()));
   Map<String, dynamic>? saved, snapshot;
   RepairQuotation? current;
+  final operations = <String>[];
   bool fail = false;
+  bool failStart = false;
+  @override
+  Future<List<QuotationItem>> quotationHistory(
+    String orderId,
+    String query,
+  ) async => query == 'tụ điện' ? quotation.items : [];
+
   @override
   Future<void> saveQuotation(
     String id,
@@ -58,6 +70,13 @@ class _Repository extends ProviderRepository {
     if (fail) throw const ApiException('Chưa thể lưu báo giá.');
     saved = payload;
     this.current = current;
+    operations.add('lưu');
+  }
+
+  @override
+  Future<void> startOrder(String id) async {
+    operations.add('bắt đầu');
+    if (failStart) throw const ApiException('Bạn đang thực hiện một đơn khác.');
   }
 
   @override
@@ -109,21 +128,24 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [providerRepositoryProvider.overrideWithValue(repository)],
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: Scaffold(
-            body: MediaQuery(
-              data: MediaQueryData(
-                size: const Size(390, 844),
-                textScaler: TextScaler.linear(scale),
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: QuotationEditorScreen(
-                  order: order,
-                  quotation: initial,
-                  embedded: true,
-                  onSaved: onSaved,
+        child: RepaintBoundary(
+          key: const ValueKey('quotation-preview'),
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: MediaQuery(
+                data: MediaQueryData(
+                  size: const Size(390, 844),
+                  textScaler: TextScaler.linear(scale),
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: QuotationEditorScreen(
+                    order: order,
+                    quotation: initial,
+                    embedded: true,
+                    onSaved: onSaved,
+                  ),
                 ),
               ),
             ),
@@ -150,6 +172,29 @@ void main() {
     await tester.pump();
     await tap(tester, find.text('Điền vào báo giá'));
   }
+
+  testWidgets('Gợi ý từ lịch sử chỉ áp dụng sau khi thợ chọn', (tester) async {
+    final repository = _Repository();
+    await open(tester, repository, initial: null);
+    await tap(tester, find.text('Thêm hạng mục báo giá'));
+    await _saveQuotationPreview(tester, 'mac-dinh');
+    final title = find.widgetWithText(TextFormField, 'Tên hạng mục');
+    await tester.enterText(title, 'tụ điện');
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(title).controller!.text, 'tụ điện');
+    await _saveQuotationPreview(tester, 'goi-y');
+    await tap(tester, find.text('Thay tụ điện'));
+    expect(
+      tester.widget<TextFormField>(title).controller!.text,
+      'Thay tụ điện',
+    );
+    await tap(tester, find.text('Xác nhận hạng mục'));
+    await _saveQuotationPreview(tester, 'tong-hop');
+    await tap(tester, find.text('Lưu lịch sử sửa chữa'));
+    expect(repository.saved?['items'].single['unitPrice'], 180000);
+    expect(repository.saved?['items'].single['quantity'], 1);
+  });
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('Báo giá gọn hiển thị trực tiếp, tag sau tên, chữ $scale', (
@@ -217,7 +262,7 @@ void main() {
     await tap(tester, find.text('Xác nhận hạng mục'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Công sửa chữa'), findsOneWidget);
-    await tap(tester, find.text('Lưu báo giá'));
+    await tap(tester, find.text('Lưu lịch sử sửa chữa'));
     expect(saved, 1);
     expect(repository.saved!['items'], [
       containsPair('title', 'Công sửa chữa'),
@@ -283,6 +328,15 @@ void main() {
       findsNWidgets(3),
     );
     expect(find.text('Hạng mục 3'), findsOneWidget);
+    final scroll = find.byType(RawScrollbar);
+    final lastTitle = find.widgetWithText(TextFormField, 'Tên hạng mục').last;
+    expect(
+      tester.getTopRight(scroll).dx - tester.getTopRight(lastTitle).dx,
+      10,
+    );
+    await tester.ensureVisible(lastTitle);
+    await tester.pump(const Duration(milliseconds: 100));
+    await _saveQuotationPreview(tester, 'thanh-cuon');
     await tap(tester, find.text('Xác nhận 3 hạng mục'));
     expect(find.text('Nhập tên hạng mục.'), findsNWidgets(3));
     expect(repository.saved, isNull);
@@ -302,7 +356,7 @@ void main() {
     await tap(tester, find.text('Xác nhận 3 hạng mục'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Hạng mục báo giá (3)'), findsOneWidget);
-    await tap(tester, find.text('Lưu báo giá'));
+    await tap(tester, find.text('Lưu lịch sử sửa chữa'));
     final savedItems = repository.saved!['items'] as List;
     expect(savedItems.map((item) => item['title']), titles);
     expect(savedItems.map((item) => item['quantity']), [1, 2, 3]);
@@ -319,20 +373,28 @@ void main() {
     await open(tester, _Repository());
     await tap(tester, find.text('Thêm hạng mục báo giá'));
     final count = find.widgetWithText(TextFormField, 'Số hạng mục báo giá');
-    await tester.enterText(count, '3');
-    await tester.pumpAndSettle();
+    final decrease = find.byTooltip('Giảm số hạng mục');
+    final increase = find.byTooltip('Tăng số hạng mục');
+    expect(tester.widget<TextFormField>(count).controller!.text, '1');
+    final decreaseButton = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == 'Giảm số hạng mục',
+    );
+    expect(tester.widget<IconButton>(decreaseButton).onPressed, isNull);
+    await tap(tester, increase);
+    await tap(tester, increase);
+    expect(tester.widget<TextFormField>(count).controller!.text, '3');
     final thirdTitle = find.widgetWithText(TextFormField, 'Tên hạng mục').at(2);
     await tester.ensureVisible(thirdTitle);
     await tester.enterText(thirdTitle, 'Dây điện');
-    await tester.ensureVisible(count);
-    await tester.enterText(count, '2');
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
+    await tester.ensureVisible(count);
+    await tap(tester, decrease);
     expect(
       find.widgetWithText(TextFormField, 'Tên hạng mục'),
       findsNWidgets(2),
     );
-    await tester.enterText(count, '3');
-    await tester.pumpAndSettle();
+    await tap(tester, increase);
     expect(find.text('Dây điện'), findsOneWidget);
     await tester.enterText(count, '100');
     await tester.pumpAndSettle();
@@ -371,7 +433,7 @@ void main() {
         find.textContaining('Số lượng 2 × 200.000 đ = 400.000 đ'),
         findsOneWidget,
       );
-      await tap(tester, find.text('Lưu báo giá'));
+      await tap(tester, find.text('Lưu lịch sử sửa chữa'));
       expect(repository.current!.revision, 3);
     },
   );
@@ -388,7 +450,7 @@ void main() {
       findsOneWidget,
     );
     expect(repository.saved, isNull);
-    await tap(tester, find.text('Lưu báo giá'));
+    await tap(tester, find.text('Lưu lịch sử sửa chữa'));
     final item = (repository.saved!['items'] as List).single;
     expect(item['note'], 'Giữ ghi chú cũ');
     expect(item['quantity'], 2);
@@ -428,7 +490,7 @@ void main() {
   testWidgets('Không lưu báo giá rỗng', (tester) async {
     final repository = _Repository();
     await open(tester, repository, initial: null);
-    await tap(tester, find.text('Lưu báo giá'));
+    await tap(tester, find.text('Lưu lịch sử sửa chữa'));
     expect(repository.saved, isNull);
     expect(
       find.text('Vui lòng thêm ít nhất một hạng mục báo giá.'),
@@ -436,7 +498,7 @@ void main() {
     );
   });
   testWidgets(
-    'Báo giá đã lưu thu gọn, chỉ mở form khi chỉnh sửa và đóng sau khi lưu thành công',
+    'Lưu và bắt đầu bằng một nút, thử lại bước bắt đầu nếu bị từ chối',
     (tester) async {
       final repository = _Repository();
       final detail = OrderDetail(
@@ -470,7 +532,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(QuotationEditorScreen), findsNothing);
-      expect(find.text('Lưu báo giá'), findsNothing);
+      expect(find.text('Lưu lịch sử sửa chữa'), findsNothing);
       expect(find.text('Cập nhật thời gian hoàn tất'), findsNothing);
       await tester.scrollUntilVisible(
         find.text('Chỉnh sửa'),
@@ -491,6 +553,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.byType(QuotationEditorScreen), findsOneWidget);
+      expect(find.text('Bắt đầu thực hiện'), findsNothing);
       expect(find.text('Lập báo giá sửa chữa'), findsNothing);
       expect(find.text('Chỉnh sửa báo giá'), findsNothing);
       expect(find.text('Hạng mục báo giá (1)'), findsOneWidget);
@@ -516,19 +579,44 @@ void main() {
         findsOneWidget,
       );
       repository.fail = true;
-      await tap(tester, find.text('Lưu báo giá'));
+      final saveAndStart = find.text('Lưu lịch sử sửa chữa');
+      await tap(tester, saveAndStart);
       expect(find.text('Chưa thể lưu báo giá.'), findsOneWidget);
       expect(find.byType(QuotationEditorScreen), findsOneWidget);
+      expect(repository.operations, isEmpty);
       repository.fail = false;
-      await tap(tester, find.text('Lưu báo giá'));
+      repository.failStart = true;
+      await tap(tester, saveAndStart);
       expect(repository.saved, isNotNull);
+      expect(repository.operations, ['lưu', 'bắt đầu']);
       expect(find.byType(QuotationEditorScreen), findsNothing);
-      expect(find.text('Lưu báo giá'), findsNothing);
+      expect(saveAndStart, findsNothing);
       expect(find.text('Chỉnh sửa'), findsOneWidget);
+      repository.failStart = false;
+      await tap(tester, find.text('Bắt đầu thực hiện'));
+      expect(repository.operations, ['lưu', 'bắt đầu', 'bắt đầu']);
       expect(find.byType(ProviderOrderDetailScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
+}
+
+Future<void> _saveQuotationPreview(WidgetTester tester, String name) async {
+  if (!const bool.fromEnvironment('PROVIDER_PREVIEW')) return;
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(const ValueKey('quotation-preview')),
+  );
+  await tester.runAsync(() async {
+    final image = await boundary.toImage();
+    try {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File(
+        '.dart_tool/provider-quotation-$name.png',
+      ).writeAsBytes(bytes!.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
 }
 
 /// API giả báo lỗi ngay để khối theo dõi vị trí không giữ trạng thái tải vô hạn.

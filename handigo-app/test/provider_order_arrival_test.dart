@@ -349,10 +349,15 @@ void main() {
         await _show(tester, api, tracker);
         expect(find.text('Trượt để bắt đầu xử lý'), findsNothing);
         expect(find.text('Đã đến nơi'), findsOneWidget);
+        expect(find.text('Hủy đơn dịch vụ'), findsNothing);
+        await tester.tap(find.byTooltip('Tác vụ đơn hàng'));
+        await tester.pumpAndSettle();
         expect(
           find.text('Hủy đơn dịch vụ', skipOffstage: false),
           findsOneWidget,
         );
+        Navigator.of(tester.element(find.byTooltip('Tác vụ đơn hàng'))).pop();
+        await tester.pumpAndSettle();
         await _swipe(tester);
         await tester.pump();
         expect(api.events, ['gps']);
@@ -424,6 +429,8 @@ void main() {
   ) async {
     final api = _Api();
     await _show(tester, api, _Tracker(api));
+    await tester.tap(find.byTooltip('Tác vụ đơn hàng'));
+    await tester.pumpAndSettle();
     final cancelButton = find.text('Hủy đơn dịch vụ', skipOffstage: false);
     expect(cancelButton, findsOneWidget);
     await tester.ensureVisible(cancelButton);
@@ -458,6 +465,8 @@ void main() {
     (tester) async {
       final api = _Api();
       await _show(tester, api, _Tracker(api));
+      await tester.tap(find.byTooltip('Tác vụ đơn hàng'));
+      await tester.pumpAndSettle();
       final cancelButton = find.text('Hủy đơn dịch vụ', skipOffstage: false);
       await tester.ensureVisible(cancelButton);
       await tester.pumpAndSettle();

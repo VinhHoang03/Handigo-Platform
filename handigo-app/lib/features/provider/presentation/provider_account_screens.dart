@@ -1063,31 +1063,26 @@ class ProviderWalletScreen extends ConsumerWidget {
 
     final content = ListView(
       key: const PageStorageKey('provider-wallet'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: EdgeInsets.fromLTRB(16, embedded ? 12 : 16, 16, 28),
       children: [
         wallet.when(
           loading: () => const AppLoading(),
           error: (error, _) =>
               AppMessage(message: _message(error), onRetry: refresh),
-          data: (value) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ProviderWalletBalanceCard(
-                wallet: value,
-                summary: summary.asData?.value,
-                summaryLoading: summary.isLoading,
-              ),
-              if (actionsBuilder != null) ...[
-                const SizedBox(height: 12),
-                actionsBuilder!(value),
-              ],
-            ],
+          data: (value) => ProviderWalletBalanceCard(
+            wallet: value,
+            summary: summary.asData?.value,
+            summaryLoading: summary.isLoading,
+            compact: embedded,
+            actions: actionsBuilder?.call(value),
           ),
         ),
         const SizedBox(height: 20),
-        const AccountDetailSectionTitle(
+        AccountDetailSectionTitle(
           'Lịch sử giao dịch',
-          subtitle: 'Các biến động số dư ví theo thời gian gần nhất.',
+          subtitle: embedded
+              ? null
+              : 'Các biến động số dư ví theo thời gian gần nhất.',
         ),
         ref
             .watch(providerWalletTransactionsProvider)
@@ -1137,7 +1132,7 @@ class ProviderWalletScreen extends ConsumerWidget {
                             ),
                             title: Text(
                               item.description ?? _transactionType(item.type),
-                              maxLines: 1,
+                              maxLines: embedded ? 2 : 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
@@ -1163,9 +1158,11 @@ class ProviderWalletScreen extends ConsumerWidget {
                     ),
             ),
         const SizedBox(height: 24),
-        const AccountDetailSectionTitle(
+        AccountDetailSectionTitle(
           'Yêu cầu rút tiền',
-          subtitle: 'Theo dõi trạng thái duyệt và tài khoản nhận tiền.',
+          subtitle: embedded
+              ? null
+              : 'Theo dõi trạng thái duyệt và tài khoản nhận tiền.',
         ),
         ref
             .watch(providerWithdrawalsProvider)
@@ -1222,6 +1219,8 @@ class ProviderWalletBalanceCard extends StatelessWidget {
     this.summaryLoading = false,
     this.onBankAccounts,
     this.showBankButton = true,
+    this.compact = false,
+    this.actions,
     super.key,
   });
   final bool showBankButton;
@@ -1229,6 +1228,8 @@ class ProviderWalletBalanceCard extends StatelessWidget {
   final WalletSummary? summary;
   final bool summaryLoading;
   final VoidCallback? onBankAccounts;
+  final bool compact;
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context) {
@@ -1238,43 +1239,116 @@ class ProviderWalletBalanceCard extends StatelessWidget {
     final totalWithdrawn =
         wallet.totalWithdrawn ?? summary?.totalWithdrawals ?? 0;
     final stats = [
-      ('Số dư khả dụng', currentBalance, Icons.account_balance_wallet_outlined),
-      ('Đang chờ xử lý', wallet.pendingBalance, Icons.hourglass_top_rounded),
+      (
+        compact ? 'Chờ xử lý' : 'Đang chờ xử lý',
+        wallet.pendingBalance,
+        Icons.hourglass_top_rounded,
+      ),
       ('Tổng thu nhập', totalEarnings, Icons.trending_up_rounded),
       ('Đã rút', totalWithdrawn, Icons.payments_outlined),
     ];
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (summaryLoading) const LinearProgressIndicator(minHeight: 2),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final stacked =
-                constraints.maxWidth < 300 ||
-                MediaQuery.textScalerOf(context).scale(1) > 1.3;
-            final width = stacked
-                ? constraints.maxWidth
-                : (constraints.maxWidth - 10) / 2;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: stats.asMap().entries.map((entry) {
-                final (label, amount, icon) = entry.value;
-                final primary = entry.key == 0;
-                return SizedBox(
-                  width: width,
-                  child: AccountFinancialStatCard(
-                    label: label,
-                    value: _money(amount),
-                    icon: icon,
-                    primary: primary,
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
-        if (showBankButton) ...[
+        if (compact) ...[
+          AccountFinancialStatCard(
+            label: 'Số dư khả dụng',
+            value: _money(currentBalance),
+            icon: Icons.account_balance_wallet_outlined,
+            primary: true,
+            valueStyle: Theme.of(context).textTheme.headlineMedium,
+          ),
+          if (actions != null) ...[const SizedBox(height: 12), actions!],
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            color: accountSurface,
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, (label, amount, _)) in stats.indexed) ...[
+                    if (index > 0)
+                      const Divider(height: 1, color: accountDivider),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            label,
+                            style: const TextStyle(color: accountInk),
+                          ),
+                          Text(
+                            _money(amount),
+                            style: const TextStyle(
+                              color: accountInk,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ] else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked =
+                  constraints.maxWidth < 300 ||
+                  MediaQuery.textScalerOf(context).scale(1) > 1.3;
+              final width = stacked
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 10) / 2;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children:
+                    [
+                      (
+                        'Số dư khả dụng',
+                        currentBalance,
+                        Icons.account_balance_wallet_outlined,
+                      ),
+                      ...stats,
+                    ].asMap().entries.map((entry) {
+                      final (label, amount, icon) = entry.value;
+                      final primary = entry.key == 0;
+                      return SizedBox(
+                        width: width,
+                        child: AccountFinancialStatCard(
+                          label: label,
+                          value: _money(amount),
+                          icon: icon,
+                          primary: primary,
+                        ),
+                      );
+                    }).toList(),
+              );
+            },
+          ),
+        if (showBankButton && compact) ...[
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed:
+                  onBankAccounts ?? () => context.push('/provider/banks'),
+              icon: const Icon(Icons.account_balance_outlined, size: 20),
+              label: const Text('Tài khoản ngân hàng'),
+            ),
+          ),
+        ] else if (showBankButton) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -1285,6 +1359,10 @@ class ProviderWalletBalanceCard extends StatelessWidget {
             icon: const Icon(Icons.account_balance_outlined, size: 20),
             label: const Text('Tài khoản ngân hàng'),
           ),
+        ],
+        if (!compact && actions != null) ...[
+          const SizedBox(height: 12),
+          actions!,
         ],
       ],
     );

@@ -254,61 +254,71 @@ class _ProviderShellState extends State<ProviderShell> {
           ),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-        child: Material(
-          color: scheme.surfaceContainerLowest,
-          elevation: 8,
-          shadowColor: scheme.primary.withValues(alpha: .16),
-          borderRadius: BorderRadius.circular(28),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(5, 7, 5, 5),
-            child: Row(
-              children: [
-                for (final (tabIndex, label, icon, activeIcon) in const [
-                  (0, 'Tổng quan', Icons.home_outlined, Icons.home_rounded),
-                  (
-                    1,
-                    'Đơn hàng',
-                    Icons.assignment_outlined,
-                    Icons.assignment_rounded,
-                  ),
-                  (
-                    2,
-                    'Thu nhập',
-                    Icons.bar_chart_outlined,
-                    Icons.bar_chart_rounded,
-                  ),
-                  (
-                    3,
-                    'Lịch hẹn',
-                    Icons.calendar_month_outlined,
-                    Icons.calendar_month_rounded,
-                  ),
-                  (4, 'Tài khoản', Icons.person_outline, Icons.person_rounded),
-                ])
-                  Expanded(
-                    child: _ProviderNavItem(
-                      label: label,
-                      icon: icon,
-                      activeIcon: activeIcon,
-                      selected: activeIndex == tabIndex,
-                      emphasized: tabIndex == 2,
-                      onTap: () {
-                        if (widget.navigationShell case final shell?) {
-                          shell.goBranch(
-                            tabIndex,
-                            initialLocation: tabIndex == activeIndex,
-                          );
-                        } else {
-                          setState(() => index = tabIndex);
-                        }
-                      },
+      // Nền cùng màu với _ProviderShellBackground để vùng dưới thanh điều hướng
+      // không bị lộ nền đen của Scaffold (scaffold trong suốt).
+      bottomNavigationBar: ColoredBox(
+        color: const Color(0xFFF4F1FF),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+          child: Material(
+            color: scheme.surfaceContainerLowest,
+            elevation: 8,
+            shadowColor: scheme.primary.withValues(alpha: .16),
+            borderRadius: BorderRadius.circular(28),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(5, 7, 5, 5),
+              child: Row(
+                children: [
+                  for (final (tabIndex, label, icon, activeIcon) in const [
+                    (0, 'Tổng quan', Icons.home_outlined, Icons.home_rounded),
+                    (
+                      1,
+                      'Đơn hàng',
+                      Icons.assignment_outlined,
+                      Icons.assignment_rounded,
                     ),
-                  ),
-              ],
+                    (
+                      2,
+                      'Thu nhập',
+                      Icons.bar_chart_outlined,
+                      Icons.bar_chart_rounded,
+                    ),
+                    (
+                      3,
+                      'Lịch hẹn',
+                      Icons.calendar_month_outlined,
+                      Icons.calendar_month_rounded,
+                    ),
+                    (
+                      4,
+                      'Tài khoản',
+                      Icons.person_outline,
+                      Icons.person_rounded,
+                    ),
+                  ])
+                    Expanded(
+                      child: _ProviderNavItem(
+                        label: label,
+                        icon: icon,
+                        activeIcon: activeIcon,
+                        selected: activeIndex == tabIndex,
+                        emphasized: tabIndex == 2,
+                        onTap: () {
+                          if (widget.navigationShell case final shell?) {
+                            shell.goBranch(
+                              tabIndex,
+                              initialLocation: tabIndex == activeIndex,
+                            );
+                          } else {
+                            setState(() => index = tabIndex);
+                          }
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
