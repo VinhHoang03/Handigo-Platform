@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
 import { RouteGuard } from "./components/common/RouteGuard";
 import { ToastProvider, ToastContainer } from "./components/common/Toast";
 import { SystemAlertProvider } from "./components/common/SystemAlert";
@@ -42,6 +42,8 @@ function PageLoading() {
 }
 
 function ProviderAssignmentModalGate() {
+  const { pathname, search } = useLocation();
+  const inlineAssignmentId = pathname === "/provider/orders" ? new URLSearchParams(search).get("assignmentId") : null;
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const role = useAuthStore((state) => state.user?.role);
   const onboardingStatus = useAuthStore(
@@ -56,7 +58,7 @@ function ProviderAssignmentModalGate() {
 
   return (
     <Suspense fallback={null}>
-      <ProviderAssignmentModal />
+      <ProviderAssignmentModal inlineAssignmentId={inlineAssignmentId} />
     </Suspense>
   );
 }

@@ -164,6 +164,9 @@ const BookingHistoryPage = () => {
                 </button>
               )}
             </div>
+            <Link to="/customer/dashboard" className="shrink-0 text-sm font-semibold text-primary hover:underline">
+              Tổng quan của tôi
+            </Link>
             <Link
               to="/customer/bookings/new"
               className="w-full md:w-auto flex items-center justify-center gap-2 bg-primary text-on-primary px-lg py-3 rounded-xl font-label-md text-label-md shadow-md hover:bg-primary-hover transition-all active:scale-95"

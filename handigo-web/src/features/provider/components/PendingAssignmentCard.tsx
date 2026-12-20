@@ -69,7 +69,6 @@ export function PendingAssignmentCard({
           <h3 className="font-headline-md text-on-surface">{order.serviceId?.name}</h3>
           <p className="mt-1 text-sm text-on-surface-variant">
             {customer?.fullName || 'Khách hàng'}
-            {customer?.phone ? ` · ${customer.phone}` : ''}
           </p>
         </div>
 
@@ -123,7 +122,7 @@ export function PendingAssignmentCard({
 
         <div className="flex items-start gap-2 rounded-2xl bg-surface-container-low p-sm text-sm text-on-surface-variant">
           <ShieldCheck aria-hidden="true" size={16} className="text-primary" />
-          <span>Thông tin liên hệ và địa chỉ chi tiết sẽ hiển thị sau khi bạn nhận đơn thành công.</span>
+          <span>Thông tin liên hệ sẽ hiển thị sau khi bạn nhận đơn thành công.</span>
         </div>
 
         <div className="flex flex-col gap-sm sm:flex-row">

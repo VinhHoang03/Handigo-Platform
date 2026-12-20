@@ -27,6 +27,7 @@ const initial = () => ({
   orders: [{ _id: newOrder, customerId: customer, providerId: provider, createdAt: date(2), isDeleted: false }],
 });
 const matches = (row, filter) => Object.entries(filter).every(([key, expected]) =>
+  expected?.$ne !== undefined ? row[key] !== expected.$ne :
   expected?.$in ? expected.$in.some(value => String(value) === String(row[key])) : String(expected) === String(row[key]));
 
 async function execute(state, apply, fail = false) {
@@ -60,9 +61,9 @@ async function execute(state, apply, fail = false) {
     updateOne: (filter, changes, options) => query(() => update(collection, filter, changes, options, true)),
     updateMany: (filter, changes, options) => query(() => update(collection, filter, changes, options, false)),
     findOneAndUpdate: (filter, changes, options) => query(() => update(collection, filter, changes, options, true).row),
-    aggregate: async () => {
+    aggregate: async pipeline => {
       const groups = new Map();
-      for (const row of state.conversations.filter(row => !row.isDeleted)) {
+      for (const row of state.conversations.filter(row => matches(row, pipeline[0].$match))) {
         const key = `${row.customerId}:${row.providerId}`;
         const group = groups.get(key) ?? { _id: { customerId: row.customerId, providerId: row.providerId }, count: 0 };
         group.count++; groups.set(key, group);
@@ -97,6 +98,11 @@ async function execute(state, apply, fail = false) {
 
 (async () => {
   const state = initial(), original = copy(state);
+  const scoped = initial();
+  scoped.conversations[1].scope = 'order';
+  const scopedBefore = copy(scoped);
+  assert.equal((await execute(scoped, true)).backups.length, 0);
+  assert.deepEqual(scoped, scopedBefore, 'Không gộp cuộc trò chuyện riêng của đơn với lịch sử cũ.');
   assert.equal((await execute(state, false)).backups.length, 0);
   assert.deepEqual(state, original, 'Xem trước không ghi dữ liệu.');
   const result = await execute(state, true);

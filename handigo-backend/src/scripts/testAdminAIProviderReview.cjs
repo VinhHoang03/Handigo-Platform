@@ -36,12 +36,13 @@ async function run() {
     '../../utils/appError': { AppError }, '../../utils/logger': { createLogger: () => ({ warn() {} }) },
     '../llm/providers/provider-http': { postJson: async (_url, _headers, body) => {
       requests++;
-      assert(body.systemInstruction.parts[0].text.includes('chỉ đánh giá mô tả'));
+      assert.match(body.systemInstruction.parts[0].text, /mô tả, dịch vụ và ảnh hồ sơ/);
+      assert.match(body.systemInstruction.parts[0].text, /không cho đạt chỉ vì có URL/);
       return { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(responseOutput) }] } }] };
     }, ProviderHttpError: class extends Error {} },
     './admin-ai.validation': validation,
     './admin-ai.images': { prepareAdminImages: async images => {
-      assert.equal(images.length, responseOutput.complaintResolution ? 1 : 0, 'Hồ sơ thợ không cần gọi bộ phân tích ảnh.');
+      assert.equal(images.filter(item => item.imageUrl).length, responseOutput.complaintResolution ? 0 : 1);
       return { images: [], ready: new Map(), unavailable: [], parts: [] };
     }, validateImageAnalyses: result => { assert.equal(result.imageAnalyses.length, 0); }, imagesNeedReview: () => false },
   });
@@ -132,6 +133,11 @@ async function run() {
     identityDocument: { type: 'cccd', frontImageUrl: 'anh-truoc', backImageUrl: 'anh-sau' } };
   const job = { _id: 'tac-vu', configuredBy: 'admin', sourceId: 'hoso', sourceType: 'provider_application', feature: 'provider_application', policy, preview: false };
   const checks = source => [...criteria.evaluateCriteria(policy, source), ...output.checks];
+  assert.equal((await service.applyResult(job, row, output, checks(row), true)).status, 'manual');
+  assert.equal(approved, 0, 'Có URL nhưng thiếu phân tích ảnh phải chuyển duyệt thủ công.');
+  output.imageAnalyses = ['anh-truoc', 'anh-sau'].map(url => ({
+    url, status: 'analyzed', relevant: true, consistent: true, observations: ['Đúng loại giấy tờ'], uncertainties: [],
+  }));
   assert.equal(await service.applyResult(job, row, output, checks(row), true), null);
   assert.equal(approved, 1, 'Có ảnh và mô tả phù hợp phải gọi luồng duyệt hiện có.');
   const missingImage = { ...row, identityDocument: { type: 'cccd', frontImageUrl: 'anh-truoc' } };
@@ -198,6 +204,6 @@ async function run() {
     assert.equal(rejected.length, beforePreview, 'Tắt quyền, đổi dữ liệu hoặc hồ sơ đã xử lý phải chặn ghi từ chối.');
   }
   console.log('Đạt: quyền tự từ chối mặc định tắt; văn bản không cấp quyền; bật mới từ chối khi thiếu mô tả; preview và lỗi AI không từ chối; kiểm tra lại quyền Admin, công tắc, dữ liệu và trạng thái trước khi ghi.');
-  console.log('Đạt: chỉ kiểm tra ảnh đã nộp và mô tả phù hợp; không bắt phân tích ảnh; trích dẫn có dấu ngoặc kép/xuống dòng hợp lệ, bằng chứng bịa bị chặn; thiếu ảnh, sai mô tả và hồ sơ kết thúc không tự duyệt.');
+  console.log('Đạt kiểm tra phân tích ảnh hồ sơ, trích dẫn và điều kiện duyệt tự động.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

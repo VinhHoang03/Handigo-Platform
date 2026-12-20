@@ -10,6 +10,7 @@ import {
   getAdminRevenue,
   getAdminRevenueInsights,
   getDashboardOverview,
+  getCustomerDashboard,
   getProviderEarnings,
   updateProviderAvailability,
 } from "../controllers/dashboard.controller";
@@ -23,6 +24,7 @@ const dashboardRoutes = Router();
 dashboardRoutes.use(authMiddleware);
 dashboardRoutes.use(resourceIntensiveRateLimit);
 dashboardRoutes.get("/overview", getDashboardOverview);
+dashboardRoutes.get("/customer", roleMiddleware("CUSTOMER"), getCustomerDashboard);
 
 dashboardRoutes.get("/insights", roleMiddleware("ADMIN"), getAdminInsights);
 dashboardRoutes.get("/presence", roleMiddleware("ADMIN"), getAdminUserPresence);

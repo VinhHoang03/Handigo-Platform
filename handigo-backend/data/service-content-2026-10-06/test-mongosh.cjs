@@ -4,8 +4,10 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const payload = JSON.parse(fs.readFileSync(path.join(__dirname, 'content-update.json'), 'utf8'));
 const source = fs.readFileSync(path.join(__dirname, 'paste-into-mongosh.js'), 'utf8');
+const payloadPath = path.join(__dirname, 'content-update.json');
+const embedded = source.match(/const payload = (\{[\s\S]+?\n\});/);
+const payload = JSON.parse(fs.existsSync(payloadPath) ? fs.readFileSync(payloadPath, 'utf8') : embedded[1]);
 
 function fixture({ conflict = false, failWrite = false } = {}) {
   let state = {};

@@ -69,19 +69,21 @@ test('KH-31: lỗi của phiên cũ không xóa lần xác nhận thuộc phiên
   assert.equal(saved.get('attempt'), 'lần xác nhận của phiên mới');
 });
 
-test('Tạm mở giờ booking cả ngày nhưng vẫn chặn thời điểm đã qua', () => {
+test('Đặt ngay từ 08:00 đến 21:00 giờ Việt Nam, lịch hẹn bỏ qua thời điểm đã qua', () => {
   const context = { exports: {}, require: () => ({}) };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,
     '../src/features/booking/components/step2Helpers.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, context);
   const helpers = context.exports;
-  for (const hour of [0, 7, 21, 23]) {
+  for (const [time, allowed] of [['07:59', false], ['08:00', true], ['21:00', true], ['21:01', false]]) {
+    assert.equal(helpers.isWithinImmediateBookingHours(new Date(`2030-01-01T${time}:00+07:00`)), allowed);
+  }
+  for (const [hour, expected] of [[0, '01T08:00:00'], [7, '01T08:00:00'], [12, '01T12:45:00'], [21, '02T08:00:00'], [23, '02T08:00:00']]) {
     const now = new Date(2030, 0, 1, hour, 45, 30);
-    assert.equal(helpers.isWithinImmediateBookingHours(now), true);
     assert.equal(helpers.getEarliestScheduledAt(now).getHours(), hour);
-    assert.equal(helpers.getDefaultScheduledAt(now).slice(11), `${String(hour).padStart(2, '0')}:45:00`);
+    assert.equal(helpers.getDefaultScheduledAt(now), '2030-01-' + expected);
     assert.notEqual(helpers.getInitialScheduledAt('2029-01-01T10:00:00', now), '2029-01-01T10:00:00');
   }
-  assert.equal(helpers.timeSlots.length, 24);
+  assert.equal(helpers.timeSlots.length, 14);
 });

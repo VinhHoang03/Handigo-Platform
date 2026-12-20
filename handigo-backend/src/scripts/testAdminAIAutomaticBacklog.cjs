@@ -15,6 +15,7 @@ let state, generated, sequence;
 const copy = value => {
   if (value == null || typeof value !== 'object') return value;
   if (value instanceof Date) return new Date(value);
+  if (value instanceof mongoose.Types.ObjectId) return value.toHexString();
   if (Array.isArray(value)) return value.map(copy);
   return Object.fromEntries(Object.entries(value).filter(([, item]) => typeof item !== 'function').map(([key, item]) => [key, copy(item)]));
 };
@@ -51,6 +52,7 @@ const query = work => {
     then(onFulfilled, onRejected) { return Promise.resolve().then(resolve).then(onFulfilled, onRejected); } };
 };
 const model = collection => ({
+  exists: filter => query(() => state[collection].some(item => matches(item, filter))),
   find: filter => query(() => state[collection].filter(row => matches(row, filter))),
   findOne: filter => query(() => {
     const row = state[collection].find(item => matches(item, filter));
@@ -103,7 +105,8 @@ const context = {
   },
 };
 const dependencies = {
-  mongoose: { ...mongoose, startSession: async () => ({ withTransaction: work => work(), endSession: async () => {} }) },
+  mongoose: { ...mongoose, connection: { transaction: work => work({}) },
+    startSession: async () => ({ withTransaction: work => work(), endSession: async () => {} }) },
   '../../models/user.model': model('users'), '../../models/service.model': { Service: {} }, '../../models/category.model': { Category: {} },
   '../../services/providerApplication.service': {}, '../../services/serviceSuggestion.service': {}, './admin-ai.images': {},
   '../../utils/appError': { AppError }, './admin-ai.models': models, './admin-ai.validation': validation,
@@ -160,6 +163,7 @@ async function run() {
   assert.equal(state.assessments.length, 0, 'Tắt AI thì không tạo tác vụ.');
   state.configs[0].cursorAt = now;
   state.configs[0].cursorId = oid(99);
+  state.users.push({ _id: oid(900), role: 'ADMIN', status: 'active', isDeleted: false });
   await changeConfig('service_suggestion', oid(900), 1, { enabled: true });
   assert.equal(state.configs[0].cursorAt, null);
   await scanAutomaticSources();

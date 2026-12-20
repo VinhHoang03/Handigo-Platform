@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { requireRequestUser } from "../middlewares/authContext";
 import * as dashboardService from "../services/dashboard.service";
+import { loadCustomerDashboard } from "../services/customerDashboard.service";
 import * as adminDashboardService from "../services/adminDashboard.service";
 import { adminDashboardQuerySchema } from "../validations/adminDashboard.validator";
 import { getAdminMonthlyTrend as loadAdminMonthlyTrend } from "../services/adminMonthlyTrend.service";
@@ -14,6 +15,15 @@ import {
   providerAvailabilitySchema,
   providerDashboardQuerySchema,
 } from "../validations/dashboard.validator";
+
+export const getCustomerDashboard = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const data = await loadCustomerDashboard(requireRequestUser(req).id);
+    return res.json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+};
 
 export const getAdminInsights = async (req: Request, res: Response, next: NextFunction) => {
   try {
