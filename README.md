@@ -59,6 +59,11 @@ và chạy lại app. Hot reload không khắc phục lỗi DNS/Internet của e
 
 Hướng dẫn IDE và các lệnh kiểm tra nằm trong [README của app](handigo-app/README.md).
 
+## Kiểm thử
+
+Chạy `npm run test:list` ở thư mục gốc để xem danh sách hoặc `npm run test:unit`
+để kiểm tra nhanh. Xem [cách chạy từng nhóm, điều kiện và kết quả kiểm kê](docs/testing/README.md).
+
 ## Tài liệu tham khảo
 
 Các kế hoạch, báo cáo và ghi chú được tập hợp tại [note](note/README.md).

@@ -91,7 +91,7 @@ test('Hủy đơn phải xác nhận lại tiền hoàn mới khi thợ nhận �
       (value) => { busy = value; }, async () => { loaded++; });
   };
   await render().handleCancelOrder();
-  render().updateActionReason('Thay đổi lịch');
+  render().updateActionReason('Không còn nhu cầu sử dụng dịch vụ');
   await render().executePendingAction();
   assert.equal(calls.length, 1, 'Không tự hủy lại sau khi nhận tiền hoàn mới');
   assert.equal(calls[0].expectation.refundAmount, 40000);
@@ -105,7 +105,7 @@ test('Hủy đơn phải xác nhận lại tiền hoàn mới khi thợ nhận �
   assert.equal(render().pendingAction, null);
 
   await render().handleCancelOrder();
-  render().updateActionReason('Thay đổi lịch');
+  render().updateActionReason('Không còn nhu cầu sử dụng dịch vụ');
   failRefresh = true;
   // Giữ modal lỗi tải xem trước thì không được gửi yêu cầu hủy.
   await render().handleCancelOrder();
@@ -139,7 +139,7 @@ test('Hủy chuỗi lịch gửi số tiền đã xem của từng buổi và kh
       customerCancellationDeadline: new Date(Date.now() + 300000).toISOString() }, null, false, () => {}, async () => {});
   };
   await render().handleCancelSeries();
-  render().updateActionReason('Thay đổi lịch');
+  render().updateActionReason('Thời gian thực hiện không còn phù hợp');
   await render().executePendingAction();
   assert.equal(calls.length, 1);
   assert.equal(calls[0].expectations, items);
@@ -282,7 +282,8 @@ test('Form hủy của thợ chỉ xác nhận hủy nhận đơn và lý do h�
     '@/components/common/Modal': { Modal: 'modal' },
   });
   for (const reason of ['Khách hàng không đồng ý báo giá', 'Không thể sửa chữa hoặc thực hiện dịch vụ', 'Lý do khác']) {
-    const props = { reason, busy: false, canDeclineQuotation: true, explanation: '', error: '' };
+    const order = { status: 'accepted', inspectionRequired: true, providerId: { _id: 'tho' }, arrival: { providerId: 'tho' } };
+    const props = { order, reason, busy: false, explanation: '', error: '' };
     const confirmation = CancelConfirmationDialog(props);
     assert.equal(confirmation.props.title, 'Xác nhận hủy đơn?');
     assert.match(textContent(confirmation), /Bạn xác nhận hủy nhận đơn dịch vụ này/);

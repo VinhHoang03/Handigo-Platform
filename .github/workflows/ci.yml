@@ -1,6 +1,8 @@
 name: CI Handigo
 
 on:
+  workflow_dispatch:
+
   push:
     branches:
       - develop
@@ -20,6 +22,7 @@ concurrency:
 
 env:
   CI: 'true'
+  TZ: Asia/Ho_Chi_Minh
 
 jobs:
   backend:
@@ -69,3 +72,63 @@ jobs:
         run: npm run lint
       - name: Kiểm tra TypeScript và build web
         run: npm run build
+
+  tests:
+    name: ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: node
+            label: Kiểm thử Node.js và unit test
+            command: npm test
+          - suite: integration
+            label: Tích hợp backend với MongoDB tạm
+            command: npm run test:integration
+          - suite: e2e
+            label: Playwright trên Chromium
+            command: npm run test:e2e
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Thiết lập Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            handigo-backend/package-lock.json
+            handigo-web/package-lock.json
+      - name: Cài thư viện backend
+        run: npm ci --prefix handigo-backend
+      - name: Cài thư viện web
+        run: npm ci --prefix handigo-web
+      - name: Chuẩn bị MongoDB cho các bài kiểm thử tích hợp
+        if: matrix.suite == 'integration'
+        run: npm install --prefix "$RUNNER_TEMP/handigo-mongo" --ignore-scripts --no-fund --no-audit mongodb-memory-server@10.4.3
+      - name: Cài Chromium và thư viện hệ thống
+        if: matrix.suite == 'e2e'
+        working-directory: handigo-web
+        run: npx playwright install --with-deps chromium
+      - name: Chạy kiểm thử
+        shell: bash
+        env:
+          ADMIN_AI_TEST_RUNTIME: ${{ runner.temp }}/handigo-mongo
+          AGENT_CUSTOMER_TEST_RUNTIME: ${{ runner.temp }}/handigo-mongo
+        run: |
+          set -o pipefail
+          ${{ matrix.command }} 2>&1 | tee "${{ matrix.suite }}.log"
+      - name: Lưu kết quả kiểm thử
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: handigo-${{ matrix.suite }}-${{ github.run_attempt }}
+          path: |
+            ${{ matrix.suite }}.log
+            handigo-web/playwright-report/
+          retention-days: 7
+          if-no-files-found: warn

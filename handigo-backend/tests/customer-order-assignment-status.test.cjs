@@ -36,6 +36,7 @@ function setup(items, pending = []) {
       find(query) { calls.push(['assignments', query]); return chain(pending); },
     } },
     '../utils/orderAddress': { withOrderAddress: order => order },
+    '../utils/orderSettlement': { withPendingOrderSettlement: order => order },
   });
   return { service, calls };
 }

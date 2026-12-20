@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import type { User } from "@/features/auth/types/auth.types";
 import { maskEmail } from "@/features/profile/utils/userProfileForm.utils";
 import { getProfilePath, getRoleLabel, getWalletPath, type AppRole } from "./navbar.types";
-import { Gift, LifeBuoy, LogOut, ReceiptText, ShieldUser, User as UserIcon, Wallet } from "lucide-react";
+import { Gift, LayoutDashboard, LifeBuoy, LogOut, ReceiptText, ShieldUser, User as UserIcon, Wallet } from "lucide-react";
 
 interface NavbarAccountDropdownProps {
   user: User;
@@ -42,6 +42,10 @@ export function NavbarAccountDropdown({
         </Link>
         {currentRole === "CUSTOMER" && (
           <>
+            <Link to="/customer/dashboard" onClick={onNavigate} className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-sm text-on-surface-variant hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-primary">
+              <LayoutDashboard aria-hidden="true" size={20} />
+              Tổng quan của tôi
+            </Link>
             <Link to="/customer/rewards" onClick={onNavigate} className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-sm text-on-surface-variant hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-primary">
               <Gift aria-hidden="true" size={20} />
               Mã giảm giá & điểm thưởng

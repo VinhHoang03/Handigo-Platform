@@ -3,7 +3,7 @@ import { formatDateTime, formatMoney, shortAddress } from '../utils/providerOrde
 import { useProviderAssignmentGate } from './useProviderAssignmentGate';
 import { BellRing, Shield } from "lucide-react";
 
-export function ProviderAssignmentModal() {
+export function ProviderAssignmentModal({ inlineAssignmentId }: { inlineAssignmentId?: string | null } = {}) {
   const {
     assignment,
     order,
@@ -19,7 +19,7 @@ export function ProviderAssignmentModal() {
     handleReject,
   } = useProviderAssignmentGate();
 
-  if (!assignment || !order) return null;
+  if (!assignment || !order || assignment._id === inlineAssignmentId) return null;
 
   return (
     <Modal
@@ -48,7 +48,6 @@ export function ProviderAssignmentModal() {
               </h3>
               <p className="mt-1 text-sm text-on-surface-variant">
                 {customer?.fullName || 'Khách hàng'}
-                {customer?.phone ? ` · ${customer.phone}` : ''}
               </p>
             </div>
             <BellRing aria-hidden="true" size={24} className="rounded-full bg-primary p-2 text-on-primary" />

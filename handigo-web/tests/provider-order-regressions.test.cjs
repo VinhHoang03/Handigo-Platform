@@ -223,8 +223,11 @@ test('KH-42: mở thông báo chỉ hiển thị đề nghị tương ứng, kh�
   assert.equal(section.props.visible, true);
   assert.deepEqual(Array.from(section.props.assignments, item => item._id), ['de-nghi-B']);
   assert.equal(app.requests.length, 0);
+  await section.props.onAccept('de-nghi-A');
+  assert.equal(app.actions.length, 0);
   await section.props.onAccept('de-nghi-B');
   assert.deepEqual(app.actions, [['accept', 'de-nghi-B']]);
+  assert.equal(app.navigation[0][0], '/provider/orders/B');
 });
 
 for (const allowed of [true, false]) {
@@ -255,6 +258,9 @@ test('KH-42: mở tiếp thông báo khác trên cùng trang tải lại đề n
   assert.equal(calls, 2); assert.equal(section.props.loading, false);
   assert.deepEqual(Array.from(section.props.assignments, item => item._id), ['de-nghi-B']);
   assert.equal(app.requests.length, 0);
+  await section.props.onReject('de-nghi-B');
+  assert.deepEqual(app.actions, [['reject', 'de-nghi-B']]);
+  assert.equal(app.navigation[0][0], '/provider/orders');
 });
 
 test('KH-42: lỗi tải đề nghị có thông báo thử lại, không bị hiểu nhầm là hết hạn', async () => {
@@ -268,17 +274,19 @@ test('KH-42: lỗi tải đề nghị có thông báo thử lại, không bị h
 
 test('KH-41: thẻ và popup không lỗi khi địa chỉ null và hiển thị địa chỉ đầy đủ được gửi riêng', () => {
   for (const addressId of [null, { ward: 'Phường thử', province: 'Tỉnh thử', fullAddress: 'Địa chỉ bí mật' }]) {
-    const app = fixture(); const value = { ...order('A'), addressId };
+    const app = fixture(); const value = { ...order('A'), addressId, customerId: { fullName: 'Khách thử', phone: 'SĐT riêng' } };
     const assignment = { _id: 'de-nghi', orderId: value, responseDeadline: new Date(Date.now() + 60000).toISOString() };
     const utils = app.load('features/provider/utils/providerOrder.utils.ts');
     app.modules['../utils/providerOrder.utils'] = utils;
-    app.modules['./useProviderAssignmentGate'] = { useProviderAssignmentGate: () => ({ assignment, order: value }) };
+    app.modules['./useProviderAssignmentGate'] = { useProviderAssignmentGate: () => ({ assignment, order: value, customer: value.customerId }) };
     const Card = app.load('features/provider/components/PendingAssignmentCard.tsx').PendingAssignmentCard;
     const Modal = app.load('features/provider/components/ProviderAssignmentModal.tsx').ProviderAssignmentModal;
+    assert.equal(Modal({ inlineAssignmentId: assignment._id }), null);
     for (const tree of [app.render(() => Card({ assignment })), Modal()]) {
       const text = children(tree).map(item => item.props?.children).flat(Infinity).join(' ');
       const props = children(tree).map(item => item.props?.value).filter(Boolean).join(' ');
       assert.match(text + props, addressId ? /Địa chỉ bí mật/ : /Chưa có thông tin khu vực/);
+      assert.doesNotMatch(text + props, /SĐT riêng/);
     }
   }
 });

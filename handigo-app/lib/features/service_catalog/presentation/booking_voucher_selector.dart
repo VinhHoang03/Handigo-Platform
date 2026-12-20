@@ -99,64 +99,64 @@ class _BookingVoucherFieldState extends ConsumerState<BookingVoucherField> {
         ),
         if (vouchers != null) ...[
           const SizedBox(height: 8),
-          Container(
+          SizedBox(
             width: double.infinity,
-            decoration: BoxDecoration(
+            child: Material(
               color: theme.colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(12),
-            ),
-            child: vouchers.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(16),
-                child: AppLoading(),
-              ),
-              error: (_, _) => AppMessage(
-                message: 'Không thể tải voucher.',
-                onRetry: () => ref.invalidate(accountVouchersProvider),
-              ),
-              data: (items) {
-                final applicableType = widget.inspectionRequired
-                    ? 'variable_price'
-                    : 'fixed_price';
-                final available = items.where(
-                  (item) =>
-                      item.code.trim().isNotEmpty &&
-                      (item.applicableOrderType == null ||
-                          item.applicableOrderType == applicableType),
-                );
-                return Column(
-                  children: [
-                    ListTile(
-                      title: const Text('Không sử dụng voucher'),
-                      onTap: () => _select(''),
-                    ),
-                    if (available.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text(
-                          'Bạn chưa có voucher khả dụng cho dịch vụ này.',
-                        ),
-                      ),
-                    for (final voucher in available) ...[
-                      const Divider(height: 1, indent: 16, endIndent: 16),
+              child: vouchers.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: AppLoading(),
+                ),
+                error: (_, _) => AppMessage(
+                  message: 'Không thể tải voucher.',
+                  onRetry: () => ref.invalidate(accountVouchersProvider),
+                ),
+                data: (items) {
+                  final applicableType = widget.inspectionRequired
+                      ? 'variable_price'
+                      : 'fixed_price';
+                  final available = items.where(
+                    (item) =>
+                        item.code.trim().isNotEmpty &&
+                        (item.applicableOrderType == null ||
+                            item.applicableOrderType == applicableType),
+                  );
+                  return Column(
+                    children: [
                       ListTile(
-                        selected:
-                            selectedCode == voucher.code.trim().toUpperCase(),
-                        title: Text('${voucher.code} · ${voucher.name}'),
-                        subtitle: Text(_description(voucher)),
-                        trailing:
-                            selectedCode == voucher.code.trim().toUpperCase()
-                            ? Icon(
-                                Icons.check_circle,
-                                color: theme.colorScheme.primary,
-                              )
-                            : null,
-                        onTap: () => _select(voucher.code),
+                        title: const Text('Không sử dụng voucher'),
+                        onTap: () => _select(''),
                       ),
+                      if (available.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Text(
+                            'Bạn chưa có voucher khả dụng cho dịch vụ này.',
+                          ),
+                        ),
+                      for (final voucher in available) ...[
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        ListTile(
+                          selected:
+                              selectedCode == voucher.code.trim().toUpperCase(),
+                          title: Text('${voucher.code} · ${voucher.name}'),
+                          subtitle: Text(_description(voucher)),
+                          trailing:
+                              selectedCode == voucher.code.trim().toUpperCase()
+                              ? Icon(
+                                  Icons.check_circle,
+                                  color: theme.colorScheme.primary,
+                                )
+                              : null,
+                          onTap: () => _select(voucher.code),
+                        ),
+                      ],
                     ],
-                  ],
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
           const SizedBox(height: 4),

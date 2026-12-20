@@ -8,6 +8,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { providerOrderApi } from '../api/providerOrder.api';
 import { ProviderOrderCard } from '../components/ProviderOrderCard';
 import { ProviderOrdersListSkeleton } from '../components/orders/ProviderOrdersListSkeleton';
+import { PendingAssignmentsSection } from '../components/orders/PendingAssignmentsSection';
 import type { OrderAssignment } from '../types/providerOrder.types';
 import type { Order, Pagination as PaginationData } from '@/types/booking';
 import { Search } from "lucide-react";
@@ -36,6 +37,9 @@ export default function ProviderOrdersPage() {
     totalPages: 0,
   });
   const [loadingAssignments, setLoadingAssignments] = useState(true);
+  const [responding, setResponding] = useState(false);
+  const pending = assignments.find(item => item._id === requestedAssignment &&
+    (typeof item.orderId === 'string' ? item.orderId : item.orderId?._id) === requestedOrder);
   const [assignmentError, setAssignmentError] = useState<string | null>(null);
   const [notificationMessage, setNotificationMessage] = useState<{ assignmentId: string; text: string } | null>(null);
   const [loadedAssignment, setLoadedAssignment] = useState<string | null | undefined>(undefined);
@@ -57,6 +61,7 @@ export default function ProviderOrdersPage() {
   const loadAssignments = useCallback(async () => {
     const revision = ++assignmentRevision.current;
     setLoadingAssignments(true);
+    setNotificationMessage(null);
     try {
       const data = await providerOrderApi.getPendingAssignments();
       if (revision !== assignmentRevision.current) return;
@@ -76,7 +81,7 @@ export default function ProviderOrdersPage() {
 
   useEffect(() => {
     if (!requestedAssignment || !requestedOrder || loadingAssignments || loadedAssignment !== requestedAssignment || assignmentError) return;
-    if (assignments.some(item => item._id === requestedAssignment)) return;
+    if (pending) return;
     let active = true;
     void bookingApi.getOrderById(requestedOrder).then(() => {
       if (active) navigate(`/provider/orders/${encodeURIComponent(requestedOrder)}`, { replace: true });
@@ -87,7 +92,27 @@ export default function ProviderOrdersPage() {
         : 'Không thể kiểm tra trạng thái đề nghị. Vui lòng bấm Làm mới để thử lại.' });
     });
     return () => { active = false; };
-  }, [requestedAssignment, requestedOrder, loadingAssignments, loadedAssignment, assignmentError, assignments, navigate]);
+  }, [requestedAssignment, requestedOrder, loadingAssignments, loadedAssignment, assignmentError, pending, navigate]);
+
+  const respond = async (id: string, accept: boolean) => {
+    if (!requestedOrder || responding || loadingAssignments || pending?._id !== id) return;
+    const revision = assignmentRevision.current;
+    setResponding(true);
+    try {
+      if (accept) await providerOrderApi.acceptAssignment(id);
+      else await providerOrderApi.rejectAssignment(id);
+      if (revision === assignmentRevision.current) {
+        navigate(accept ? '/provider/orders/' + encodeURIComponent(requestedOrder) : '/provider/orders', { replace: true });
+      }
+    } catch {
+      if (revision === assignmentRevision.current) {
+        setError('Không thể phản hồi đề nghị. Vui lòng kiểm tra lại.');
+        await loadAssignments();
+      }
+    } finally {
+      setResponding(false);
+    }
+  };
 
   const loadOrders = useCallback(async () => {
     setLoadingOrders(true);
@@ -145,7 +170,20 @@ export default function ProviderOrdersPage() {
         {requestedAssignment && (assignmentError || notificationMessage?.assignmentId === requestedAssignment) && (
           <div className="rounded-2xl bg-surface-container-low p-md text-on-surface-variant" role="status">
             {assignmentError || notificationMessage?.text}
+            <button type="button" onClick={loadAssignments} className="ml-2 font-semibold text-primary">Làm mới</button>
           </div>
+        )}
+
+        {pending && loadedAssignment === requestedAssignment && (
+          <PendingAssignmentsSection
+            visible
+            assignments={[pending]}
+            loading={loadingAssignments}
+            busy={responding}
+            onRefresh={() => { if (!responding) void loadAssignments(); }}
+            onAccept={id => respond(id, true)}
+            onReject={id => respond(id, false)}
+          />
         )}
 
         <section className="space-y-md">

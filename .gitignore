@@ -25,6 +25,16 @@ codex/
 !codex/**
 credentials/
 *.json
+# Các tệp cấu hình và khóa phiên bản cần có trên máy chạy CI.
+!/package.json
+!/handigo-backend/package.json
+!/handigo-backend/package-lock.json
+!/handigo-backend/tsconfig.json
+!/handigo-web/package.json
+!/handigo-web/package-lock.json
+!/handigo-web/tsconfig.json
+!/handigo-web/tsconfig.app.json
+!/handigo-web/tsconfig.node.json
 # Cấu hình MCP dùng chung cho cả đội — phải nằm sau quy tắc *.json ở trên
 !.mcp.json
 docs/

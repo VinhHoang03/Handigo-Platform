@@ -826,7 +826,12 @@ Future<void> main() async {
     );
     await tester.tap(find.byTooltip('Tải lại vị trí'));
     await tester.pumpAndSettle();
-    expect(find.text('Quyền vị trí đang bị chặn.'), findsOneWidget);
+    final error = find.text('Quyền vị trí đang bị chặn.');
+    expect(find.descendant(of: find.byType(SnackBar), matching: error), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(error, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -845,7 +850,7 @@ Future<void> main() async {
         }
       },
     );
-    expect(find.text('Chưa lấy được vị trí hiện tại.'), findsOneWidget);
+    expect(find.text('Vị trí chưa đủ chính xác hoặc đã cũ.'), findsOneWidget);
     expect(find.text('Thử lại vị trí'), findsNothing);
     final reload = find.byTooltip('Tải lại vị trí');
     expect(
@@ -855,7 +860,7 @@ Future<void> main() async {
     await tester.tap(reload);
     await tester.pumpAndSettle();
     expect(attempts, 2);
-    expect(find.text('Chưa lấy được vị trí hiện tại.'), findsNothing);
+    expect(find.text('Vị trí chưa đủ chính xác hoặc đã cũ.'), findsNothing);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     expect(tester.takeException(), isNull);
   });
