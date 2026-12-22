@@ -68,10 +68,57 @@ test('OCR mặt trước CCCD bỏ nhãn quốc tịch đọc sai và giữ đ�
     'Phường Mẫu, Hà Nội',
   ].join('\n') });
   const result = await context.extractDocumentSuggestion(Buffer.from('ảnh giả lập'), 'image/jpeg', 'cccd_front');
+  assert.equal(result.documentNumber, '012345678901');
   assert.equal(result.nationality, 'Việt Nam');
   assert.equal(result.gender, 'male');
   assert.equal(result.placeOfResidence, '10 Đường Mẫu, Phường Mẫu, Hà Nội');
   assert.equal(result.issuedPlace, undefined);
+});
+
+test('OCR mặt trước từ chối mã IDVNM khi tải nhầm ảnh mặt sau', async () => {
+  for (const marker of ['IDVNM', 'ID VNM', 'I D V N M']) {
+    const context = setup({ text: [
+      'Nơi cư trú: Hà Nội',
+      'Ngày hết hạn: 01/01/2030',
+      `${marker}0123456789012345<<`,
+      '123456789012',
+    ].join('\n') });
+    const result = await context.extractDocumentSuggestion(Buffer.from('ảnh giả lập'), 'image/jpeg', 'cccd_front');
+    assert.equal(result.documentNumber, undefined);
+    assert.equal(result.placeOfResidence, undefined);
+    assert.equal(result.expiresAt, undefined);
+    assert.match(result.warnings[0], /tải đúng ảnh mặt trước CCCD/);
+  }
+});
+
+test('OCR CCCD chỉ điền dãy đúng 12 chữ số từ trường số định danh', async () => {
+  for (const [text, expected] of [
+    ['Số định danh cá nhân / Personal identification number\n0123 4567 8901', '012345678901'],
+    ['Số CCCD: 01234567890123', undefined],
+    ['Nơi cư trú: Hà Nội\n123456789012', undefined],
+  ]) {
+    const context = setup({ text });
+    const result = await context.extractDocumentSuggestion(Buffer.from('ảnh giả lập'), 'image/jpeg', 'cccd_front');
+    assert.equal(result.documentNumber, expected);
+  }
+});
+
+test('OCR mặt sau từ chối ảnh mặt trước dù nhận diện được hạn và địa chỉ', async () => {
+  for (const frontFields of [
+    ['Số định danh cá nhân: 012345678901'],
+    ['Họ và tên / Full name: Nguyễn Văn Mẫu', 'Quốc tịch / Nationality: Việt Nam'],
+    ['CĂN CƯỚC CÔNG DÂN'],
+  ]) {
+    const context = setup({ text: [
+      ...frontFields,
+      'Quê quán / Place of origin: Huế',
+      'Có giá trị đến / Date of expiry: 01/01/2030',
+    ].join('\n') });
+    const result = await context.extractDocumentSuggestion(Buffer.from('ảnh giả lập'), 'image/jpeg', 'cccd_back');
+    assert.equal(result.placeOfOrigin, undefined);
+    assert.equal(result.expiresAt, undefined);
+    assert.match(result.warnings[0], /tải đúng ảnh mặt sau CCCD/);
+  }
 });
 
 test('OCR mặt sau căn cước lấy cơ quan cấp và địa chỉ từ đúng trường', async () => {

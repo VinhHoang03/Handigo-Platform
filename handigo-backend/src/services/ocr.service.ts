@@ -149,17 +149,6 @@ const findValueByLabels = (lines: string[], labels: string[]) => {
   return undefined;
 };
 
-const findCccdDocumentNumber = (text: string) => {
-  const normalizedText = normalizeLine(text);
-  const direct = normalizedText.match(/\b\d{12}\b/)?.[0];
-  if (direct) return direct;
-
-  const candidates = normalizedText.match(/(?:\d[\s.,:;|\-]*){12}/g) || [];
-  return candidates
-    .map((candidate) => candidate.replace(/\D/g, ""))
-    .find((candidate) => candidate.length === 12);
-};
-
 const averageConfidence = (responses: any[]) => {
   const values: number[] = [];
   for (const response of responses) {
@@ -275,6 +264,7 @@ const identityLabels = {
   fullName: "HO VA TEN|HO, CHU DEM VA TEN(?: KHAI SINH)?|FULL NAME",
   surname: "HO|SURNAME",
   givenNames: "CHU DEM VA TEN|TEN DEM VA TEN|GIVEN NAMES?",
+  cccdNumber: "SO DINH DANH CA NHAN|SO CCCD|PERSONAL (?:IDENTIFICATION )?(?:NO\\.?|NUMBER)",
   passportNumber: "SO HO CHIEU|PASSPORT (?:NO\\.?|NUMBER)",
   dateOfBirth: "NGAY(?:, THANG, NAM)? SINH|DATE OF BIRTH|BIRTH DATE|DOB",
   gender: "GIOI TINH|SEX|GENDER",
@@ -286,7 +276,7 @@ const identityLabels = {
   issuedAt: "NGAY(?:, THANG, NAM)? CAP|DATE OF ISSUE|ISSUED ON",
   backDate: "NGAY, THANG, NAM|DATE, MONTH, YEAR",
   expiresAt: "CO GIA TRI DEN|NGAY(?:, THANG, NAM)? HET HAN|DATE OF EXPIRY|EXPIRY DATE|EXPIRES",
-  other: "SO DINH DANH CA NHAN|PERSONAL (?:IDENTIFICATION )?(?:NO\\.?|NUMBER)|DAC DIEM NHAN DANG|PERSONAL IDENTIFICATION|LOAI|TYPE|MA SO|CODE|CHU KY|SIGNATURE",
+  other: "DAC DIEM NHAN DANG|PERSONAL IDENTIFICATION|LOAI|TYPE|MA SO|CODE|CHU KY|SIGNATURE",
 };
 
 // OCR có thể đọc dấu phân cách trước nhãn thành I, l hoặc 1.
@@ -303,8 +293,9 @@ const splitGenderNationality = new RegExp(
 );
 
 const readIdentityField = (lines: string[], key: keyof typeof identityLabels) => {
+  const labels = key === "cccdNumber" ? `${identityLabels[key]}|SO|NO\\.?` : identityLabels[key];
   const label = new RegExp(
-    `^${misreadLabelSeparator}(?:${identityLabels[key]})(?=$|[\\s.:/|])[\\s.:/|]*`,
+    `^${misreadLabelSeparator}(?:${labels})(?=$|[\\s.:/|])[\\s.:/|]*`,
   );
   const isFragment = (value: string) =>
     (key === "nationality" && /^[\p{L}\p{N}]$/u.test(value)) ||
@@ -364,6 +355,11 @@ const findCccdBackAuthority = (lines: string[]) => {
 };
 
 const parseIdentity = (text: string, kind: OcrDocumentKind): OcrSuggestion => {
+  // IDVNM mở đầu vùng mã đọc máy trên mặt sau CCCD.
+  const hasCccdMachineReadableZone = /\bI\s*D\s*V\s*N\s*M(?=[<\s\d]|$)/.test(normalizeLine(text));
+  if (kind === "cccd_front" && hasCccdMachineReadableZone) {
+    return { warnings: ["Phát hiện mã ở mặt sau. Vui lòng tải đúng ảnh mặt trước CCCD."] };
+  }
   const passport = kind === "passport";
   const back = kind === "cccd_back";
   const lines = text.normalize("NFC").split(/\r?\n/)
@@ -386,17 +382,27 @@ const parseIdentity = (text: string, kind: OcrDocumentKind): OcrSuggestion => {
   const surname = passport ? field("surname") : undefined;
   const givenNames = passport ? field("givenNames") : undefined;
   const authority = passport || back ? field("issuedPlace") : undefined;
-  const nationality = back ? undefined : field("nationality");
+  const nationality = field("nationality");
+  const fullName = field("fullName");
+  const dateOfBirth = date("dateOfBirth");
+  const cccdNumber = passport ? undefined : field("cccdNumber")?.replace(/[\s.-]/g, "").match(/^\d{12}$/)?.[0];
+
+  if (back && !hasCccdMachineReadableZone && (
+    cccdNumber || (fullName && (dateOfBirth || gender || nationality)) ||
+    lines.some((line) => /^(?:CAN CUOC(?: CONG DAN)?|(?:CITIZEN )?IDENTITY CARD)(?:\s*\/\s*(?:CITIZEN )?IDENTITY CARD)?$/.test(normalizeLine(line)))
+  )) {
+    return { warnings: ["Phát hiện thông tin ở mặt trước. Vui lòng tải đúng ảnh mặt sau CCCD."] };
+  }
 
   const suggestion: OcrSuggestion = {
     documentNumber: passport
       ? field("passportNumber")?.toUpperCase().replace(/\s+/g, "").match(/^[A-Z0-9]{6,12}$/)?.[0]
-      : back ? undefined : findCccdDocumentNumber(text),
-    fullName: back ? undefined : field("fullName") || (surname && givenNames ? `${surname} ${givenNames}` : undefined),
+      : back ? undefined : cccdNumber,
+    fullName: back ? undefined : fullName || (surname && givenNames ? `${surname} ${givenNames}` : undefined),
     issuedPlace: authority || (back ? findCccdBackAuthority(lines) : undefined),
-    dateOfBirth: back ? undefined : date("dateOfBirth"),
+    dateOfBirth: back ? undefined : dateOfBirth,
     gender: back ? undefined : gender,
-    nationality: nationality && normalizeLine(nationality) === "VIET NAM" ? "Việt Nam" : nationality,
+    nationality: back ? undefined : nationality && normalizeLine(nationality) === "VIET NAM" ? "Việt Nam" : nationality,
     placeOfOrigin: field(passport ? "birthPlace" : "origin"),
     placeOfResidence: passport ? undefined : field("residence"),
     issuedAt: passport || back ? date("issuedAt") || (back ? date("backDate") : undefined) : undefined,
