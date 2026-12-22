@@ -71,10 +71,6 @@ class _Repository extends AiChatRepository {
         },
         'messages': [
           {'sender': 'user', 'content': request['message']},
-          {
-            'sender': 'assistant',
-            'content': 'Trợ lý phản hồi chậm. Chọn Thử lại.',
-          },
         ],
       };
     }
@@ -148,6 +144,29 @@ Future<void> _show(
 }
 
 void main() {
+  testWidgets('Tin nhắn trợ lý tách đoạn, danh sách và câu hỏi cuối', (
+    tester,
+  ) async {
+    final repository = _repository()
+      ..initialSession = {
+        'sessionId': 'danh-sach',
+        'messages': [
+          {
+            'sender': 'assistant',
+            'content':
+                r'Handigo hỗ trợ bạn:\n- **Đặt dịch vụ**\n- Tra cứu đơn\n\n1. Chọn dịch vụ\nBạn muốn làm gì?',
+          },
+        ],
+      };
+    await _show(tester, repository);
+    expect(find.text('Handigo hỗ trợ bạn:'), findsOneWidget);
+    expect(find.text('Đặt dịch vụ'), findsOneWidget);
+    expect(find.text('Tra cứu đơn'), findsOneWidget);
+    expect(find.text('1.  '), findsOneWidget);
+    expect(find.text('Bạn muốn làm gì?'), findsOneWidget);
+    expect(find.textContaining(r'\n'), findsNothing);
+  });
+
   testWidgets(
     'Xác nhận rút tiền hiện đủ nơi nhận và không hiển thị mã ngân hàng nội bộ',
     (tester) async {
@@ -825,8 +844,8 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     repository.pauseSend = true;
     await controller.send('Hướng dẫn hủy QR');
-    expect(controller.error, contains('Thử lại'));
-    expect(controller.canSend, isFalse);
+    expect(controller.error, contains('Tin nhắn đã được lưu'));
+    expect(controller.canSend, isTrue);
     expect(controller.canReset, isFalse);
     expect(await controller.selectSession('saved-1'), isFalse);
     final paused = Map<String, dynamic>.of(repository.requests.single);
@@ -840,6 +859,25 @@ void main() {
       hasLength(1),
     );
   });
+
+  test(
+    'Model tạm dừng cho phép gửi tin nhắn mới bằng mã yêu cầu mới',
+    () async {
+      final repository = _repository();
+      final controller = AiChatController(repository);
+      addTearDown(controller.dispose);
+      await Future<void>.delayed(Duration.zero);
+      repository.pauseSend = true;
+      await controller.send('Xem giá sửa máy lạnh');
+      final paused = repository.requests.single;
+      await controller.send('Xem dịch vụ khác');
+      expect(repository.requests, hasLength(2));
+      expect(repository.requests.last['requestId'], isNot(paused['requestId']));
+      expect(repository.requests.last['sessionId'], paused['sessionId']);
+      expect(repository.requests.last['message'], 'Xem dịch vụ khác');
+      expect(controller.error, isNull);
+    },
+  );
 
   const voiceChannel = MethodChannel('plugin.csdcorp.com/speech_to_text');
   testWidgets('Từ chối quyền micro vẫn nhập được bằng bàn phím', (

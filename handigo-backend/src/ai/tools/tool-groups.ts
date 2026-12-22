@@ -3,7 +3,7 @@ import { z } from "zod";
 // Tool đọc đơn được dùng chung để tìm đúng tài nguyên trước khi thao tác.
 const orders = ["get_my_bookings", "get_booking", "search_my_bookings"];
 export const TOOL_GROUPS = {
-  booking: ["search_services", "get_service", "get_service_catalog", "get_price", "get_available_times",
+  booking: ["search_services", "get_service", "get_service_catalog", "get_price", "get_available_times", "list_rated_service_providers",
     ...orders, "get_my_rewards", "get_reward_history", "get_my_reward_vouchers", "redeem_reward", "rebook_booking", "get_previous_providers",
     "get_addresses", "delete_saved_address", "set_default_address", "get_booking_vouchers", "search_booking_providers", "save_booking_address", "manage_booking_plan", "update_booking_draft", "create_booking"],
   support: [...orders, "create_support_ticket", "get_my_support_tickets", "get_support_ticket",
@@ -26,6 +26,7 @@ export function inferToolIntent(message: string): ToolIntent | undefined {
   const text = message.toLocaleLowerCase("vi-VN").normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
   const matches: ToolIntent[] = [];
+  if (/\b(?:xem|tim|liet ke|list|danh sach)\b.*\btho\b.*\b(?:danh gia|xep hang|sao)\b/.test(text)) return "booking";
   if (/\b(khieu nai|bang chung|complaint|bao cao|quay roi|lua dao|xuc pham|mao danh)\b/.test(text)) matches.push("complaint");
   if (/\b(yeu cau ho tro|phieu ho tro|ticket|lien he ho tro)\b/.test(text)) matches.push("support");
   if (/\b(thanh toan|ma qr|huy qr|quet qr|giao dich|nap vi|rut tien|rut vi|yeu cau rut|so du|lich su vi|vi con|vi cua toi)\b/.test(text)) matches.push("payment");

@@ -183,6 +183,17 @@ export const AgentBookingService = {
     if (amount < minimum) return `Đơn chưa đạt mức tối thiểu ${minimum.toLocaleString("vi-VN")}đ để dùng mã. Bạn có thể tiếp tục không dùng mã.`;
     return "Hiện chưa có mã giảm giá phù hợp với số tiền cần thanh toán của đơn này. Bạn có thể tiếp tục không dùng mã.";
   },
+  async ratedProviders(serviceId: string) {
+    const service = await activeService(serviceId);
+    const activeUsers = await User.distinct("_id", { status: "active", isDeleted: false });
+    const providers = await Provider.find({
+      serviceIds: service._id, userId: { $in: activeUsers }, verified: true, isDeleted: false, totalFeedbacks: { $gt: 0 },
+    }).select("userId averageRating totalFeedbacks")
+      .sort({ averageRating: -1, totalFeedbacks: -1, _id: 1 }).limit(10)
+      .populate<{ userId: { fullName: string } | null }>("userId", "fullName").lean();
+    return { serviceName: service.name, providers: providers.flatMap(({ userId, averageRating, totalFeedbacks }) =>
+      userId ? [{ name: userId.fullName, averageRating, totalFeedbacks }] : []) };
+  },
   async providers(userId: string, args: BookingArguments & { providerQuery?: string }, draft?: DraftBookingAddress) {
     const service = await activeService(args.serviceId);
     const address = await ownedAddress(userId, args.addressId, draft);

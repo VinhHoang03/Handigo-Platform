@@ -17,6 +17,6 @@ export const getServiceTool: AgentTool<{ serviceId: string }> = {
       addressId: defaults.length === 1 ? defaults[0].id : addresses.length === 1 ? addresses[0].id : null,
       paymentMethod: "bank", orderType: "normal",
       ...(repairOption ? { selectedOptions: [{ optionId: String(repairOption._id), quantity: 1 }] } : {}),
-    }, ...(repairOption ? { nextStep: "Khách chưa nêu loại thì dùng điều hòa treo tường mặc định. Gọi update_booking_draft để chuẩn bị form, không hỏi chọn loại hoặc gói bổ sung." } : {}) };
+    }, ...(repairOption ? { nextStep: "Khi khách muốn đặt và chưa nêu loại, bản nháp sẽ dùng tùy chọn điều hòa treo tường mặc định." } : {}) };
   },
 };

@@ -174,6 +174,151 @@ function loader(mocks, env = {}) {
   return load;
 }
 
+test('Chuẩn hóa xuống dòng của trợ lý khi lưu và hiển thị lịch sử, giữ nguyên tin của khách và công cụ', () => {
+  const load = loader({ '/agentBooking.service': {}, '/agentAddress.service': {}, '/agentPayment.service': {},
+    '/agentOrderProgress.service': {}, '/agentAssignedProvider.service': {}, '/agentFeedback.service': {} });
+  const { MessageRepository } = load('ai/session/message.repository.ts');
+  const { sessionView } = load('ai/agent/agent.service.ts');
+  const session = newSession(randomUUID(), user.id);
+  const messages = new MessageRepository();
+  const raw = 'Handigo hỗ trợ bạn:\\n- Đặt dịch vụ\\r\\n- Tra cứu đơn\\\\n\\\\nBạn cần giúp gì?';
+  const readable = 'Handigo hỗ trợ bạn:\n- Đặt dịch vụ\n- Tra cứu đơn\n\nBạn cần giúp gì?';
+  messages.append(session, 'user', raw);
+  messages.append(session, 'tool', '{"text":"Giữ nguyên \\n để đọc lại JSON"}', 'cong_cu');
+  messages.append(session, 'assistant', raw);
+  assert.equal(session.conversation[0].content, raw);
+  assert.equal(JSON.parse(session.conversation[1].content).text, 'Giữ nguyên \n để đọc lại JSON');
+  assert.equal(session.conversation[2].content, readable);
+  session.conversation.push({ ...session.conversation[2], id: randomUUID(), content: raw });
+  assert.deepEqual([...sessionView(session).messages.map(item => item.content)], [raw, readable, readable]);
+});
+
+test('Lời chào riêng trả lời ngay; đặt lịch, ảnh và phiên đang xử lý vẫn đi theo luồng tương ứng', async () => {
+  const load = loader({ '/agentBooking.service': {}, '/agentAddress.service': {}, '/agentPayment.service': {},
+    '/agentOrderProgress.service': {}, '/agentAssignedProvider.service': {}, '/agentFeedback.service': {} });
+  const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
+  const { AgentService } = load('ai/agent/agent.service.ts');
+  const { ToolRegistry } = load('ai/tools/tool-registry.ts');
+  const { runCustomerModelGraph } = load('ai/graphs/customer-model.graph.ts');
+  const session = newSession(randomUUID(), user.id);
+  const draft = { status: 'active', revision: 1, values: {}, sources: {}, missing: ['Chọn dịch vụ'], summary: [], choiceGroups: [] };
+  let calls = 0, draftCalls = 0;
+  const registry = new ToolRegistry().register({ name: 'update_booking_draft', roles: ['CUSTOMER'],
+    requiresConfirmation: false, mutates: false, inputSchema: z.object({}), execute: async () => {
+      draftCalls++;
+      session.bookingDraft = draft;
+      return draft;
+    } });
+  const loop = new AgentLoop({ generate: async () => {
+    calls++;
+    return calls === 1 ? { type: 'TOOL_CALL', tool: 'update_booking_draft', arguments: {} }
+      : { type: 'FINAL', message: 'Đã xử lý qua model.' };
+  } }, registry, { maxIterations: 8, timeoutMs: 1000, systemPrompt: '' }, undefined, runCustomerModelGraph);
+  const service = new AgentService({ acquire: async () => ({ session, lockId: 'khóa' }), save: async () => {}, release: async () => {} }, loop);
+  const send = input => service.send(user, session.id, { requestId: randomUUID(), ...input });
+  const greeting = { requestId: randomUUID(), message: '  CHÀO!  ' };
+  for (let i = 0; i < 2; i++) {
+    const view = await service.send(user, session.id, greeting);
+    assert.equal(view.messages.at(-1).content, 'Chào bạn! Bạn cần Handigo hỗ trợ dịch vụ gì hôm nay?');
+    assert.equal(view.messages.length, 2);
+    assert.equal(view.bookingDraft, null);
+  }
+  assert.equal(calls, 0);
+  await send({ message: 'Chào, tôi muốn đặt vệ sinh máy lạnh' });
+  assert.equal(draftCalls, 1);
+  const bookingCalls = calls;
+  await send({ message: 'Xin chào!' });
+  assert.equal(calls, bookingCalls + 1);
+  session.bookingDraft = undefined;
+  session.uploadedAttachments = ['https://example.com/anh.png'];
+  await send({ message: 'Hello!', customerAttachments: session.uploadedAttachments });
+  assert.equal(calls, bookingCalls + 2);
+  session.pendingAction = { id: randomUUID(), tool: 'save_booking_address', preview: {}, status: 'WAITING_CONFIRMATION',
+    expiresAt: new Date(Date.now() + 60000).toISOString() };
+  const pending = await send({ message: 'Chào!' });
+  assert.equal(pending.state, 'WAITING_CONFIRMATION');
+  assert.equal(calls, bookingCalls + 2);
+});
+
+test('Tra cứu không mở bản nháp hoặc đổi voucher dù model yêu cầu cập nhật bản nháp', async () => {
+  const load = loader({ '/agentBooking.service': {}, '/agentAddress.service': {} });
+  const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
+  const { ToolRegistry } = load('ai/tools/tool-registry.ts');
+  let draftCalls = 0;
+  const registry = new ToolRegistry().register({ name: 'update_booking_draft', requiresConfirmation: false, mutates: false,
+    roles: ['CUSTOMER'], inputSchema: z.object({}), execute: async () => { draftCalls++; return {}; } });
+  const loop = new AgentLoop({ generate: async () => ({ type: 'TOOL_CALL', tool: 'update_booking_draft', arguments: {} }) },
+    registry, { maxIterations: 8, timeoutMs: 1000, systemPrompt: '' });
+  for (const message of ['List danh sách thợ có đánh giá tốt dịch vụ sửa chữa điều hòa', 'Xem giá sửa điều hòa',
+    'Kiểm tra lịch trống ngày mai', 'Kiểm tra mã ABC', 'Xem voucher']) {
+    const { session, context } = fixture();
+    session.activeRequest.input.message = message;
+    session.conversation.push({ role: 'user', content: message });
+    if (message.includes('voucher') || message.includes('mã')) {
+      session.bookingDraft = { status: 'paused', revision: 4, values: { serviceId, voucherCode: 'MÃCŨ' } };
+    }
+    assert.equal(loop.planTurn(session, context), null);
+    await loop.run(session, context, async () => {});
+    assert.equal(session.bookingDraft?.values.voucherCode, session.bookingDraft ? 'MÃCŨ' : undefined);
+    assert.equal(session.bookingDraft?.revision, session.bookingDraft ? 4 : undefined);
+    assert.equal(session.bookingDraft?.status, session.bookingDraft ? 'paused' : undefined);
+  }
+  assert.equal(draftCalls, 0);
+});
+
+test('Danh sách thợ theo điểm trả kết quả tra cứu; chọn đặt từ lịch sử mới mở bản nháp', async () => {
+  const ids = [];
+  const load = loader({ '/agentBooking.service': { AgentBookingService: { ratedProviders: async id => {
+    ids.push(id);
+    return { serviceName: 'Sửa chữa điều hòa', providers: [{ name: 'Nguyễn An', averageRating: 4.8, totalFeedbacks: 12 }] };
+  } } }, '/agentAddress.service': { agentAddressSchema: z.object({}) } });
+  const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
+  const { ToolRegistry } = load('ai/tools/tool-registry.ts');
+  const { listRatedServiceProvidersTool } = load('ai/tools/implementations/booking-extras.tools.ts');
+  const { parseBookingHistoryRequest } = load('ai/agent/booking-history.ts');
+  const { session, context } = fixture();
+  const message = 'Liệt kê danh sách thợ có đánh giá tốt dịch vụ sửa chữa điều hòa';
+  session.activeRequest.input.message = message;
+  session.conversation.push({ role: 'user', content: message });
+  let calls = 0;
+  const loop = new AgentLoop({ generate: async ({ tools }) => {
+    calls++;
+    assert.ok(tools.some(tool => tool.name === 'list_rated_service_providers'));
+    return { type: 'TOOL_CALL', tool: 'list_rated_service_providers', arguments: { serviceId } };
+  } }, new ToolRegistry({}, true).register(listRatedServiceProvidersTool), { maxIterations: 8, timeoutMs: 1000, systemPrompt: '' });
+  assert.match(await loop.run(session, context, async () => {}), /Nguyễn An.*4,8 sao.*12 lượt/);
+  assert.equal(calls, 1);
+  assert.deepEqual(ids, [serviceId]);
+  assert.equal(session.bookingDraft, undefined);
+  const orderId = '444444444444444444444444';
+  session.conversation.push({ role: 'assistant', bookingSearch: { kind: 'previous_providers', items: [
+    { orderId, orderCode: 'ORD-CŨ', providerId: user.id, serviceId, status: 'completed' },
+  ] } });
+  assert.match(parseBookingHistoryRequest(`Chọn thợ từ đơn ${orderId} (ORD-CŨ).`, session).error, /muốn đặt dịch vụ/);
+  assert.equal(parseBookingHistoryRequest(`Đặt dịch vụ với thợ từ đơn ${orderId} (ORD-CŨ).`, session).tool, 'update_booking_draft');
+});
+
+test('Thêm địa chỉ vào sổ không chọn địa chỉ cho bản nháp đang có', async () => {
+  const load = loader({ '/agentBooking.service': {}, '/agentAddress.service': {} });
+  const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
+  const { ToolRegistry } = load('ai/tools/tool-registry.ts');
+  const { session, context } = fixture();
+  const message = 'Thêm địa chỉ 12 Lê Lợi vào sổ địa chỉ';
+  session.activeRequest.input.message = message;
+  session.conversation.push({ role: 'user', content: message });
+  session.bookingDraft = { status: 'active', revision: 1, values: { addressId } };
+  const args = [];
+  const registry = new ToolRegistry().register({ name: 'save_booking_address', roles: ['CUSTOMER'],
+    mutates: true, requiresConfirmation: true, inputSchema: z.object({ useForBooking: z.boolean() }),
+    preview: async (_context, input) => { args.push(input.useForBooking); return {}; } });
+  const loop = new AgentLoop({ generate: async () => ({ type: 'TOOL_CALL', tool: 'save_booking_address', arguments: { useForBooking: true } }) },
+    registry, { maxIterations: 8, timeoutMs: 1000, systemPrompt: '' });
+  await loop.run(session, context, async () => {});
+  assert.deepEqual(args, [false]);
+  assert.equal(session.pendingAction.status, 'WAITING_CONFIRMATION');
+  assert.equal(session.bookingDraft.values.addressId, addressId);
+});
+
 test('FAQ công khai trả lời trước model, kiểm tra bản công bố và bỏ qua khi câu hỏi phụ thuộc ngữ cảnh', async () => {
   const f = fixture();
   const env = { AI_KNOWLEDGE_ENABLED: 'true' };
@@ -266,7 +411,7 @@ test('FAQ cách đặt dịch vụ và tra trạng thái đơn vẫn trả lời
     await loop.run(f.session, f.context, async () => {});
     return f.session.conversation.at(-1).content;
   }
-  assert.match(await send('Tư vấn giúp tôi dịch vụ vệ sinh máy lạnh'), /đang bận/);
+  assert.equal(await send('Tư vấn giúp tôi dịch vụ vệ sinh máy lạnh'), 'Tư vấn giúp tôi dịch vụ vệ sinh máy lạnh');
   assert.match(await send('Đặt dịch vụ trên Handigo như thế nào?'), /Chọn dịch vụ/);
   assert.match(await send('Đơn của tôi đến đâu rồi?', serviceId), /ORD-THU-NGHIEM.*thợ đã nhận.*Đã thanh toán/);
   assert.equal(modelCalls, 1);
@@ -485,7 +630,7 @@ for (const legacy of [false, true]) test(`Tiếp tục đọc đúng ảnh và m
   assert.equal(reads.length, 2);
 });
 
-for (const scenario of ['phuc-hoi', 'van-qua-tai', 'cam-truy-cap', 'huy-khi-cho']) test(`Graph xử lý lỗi model có giới hạn và giữ yêu cầu gốc (${scenario})`, async () => {
+for (const scenario of ['phuc-hoi', 'van-qua-tai', 'cam-truy-cap', 'huy-khi-cho', '429-ngan', '429-dai', 'mat-ket-noi', 'da-tra-bao-gia']) test(`Graph xử lý lỗi model có giới hạn và giữ yêu cầu gốc (${scenario})`, async () => {
   const waits = [], requests = [];
   const controller = new AbortController();
   const load = loader({
@@ -508,21 +653,40 @@ for (const scenario of ['phuc-hoi', 'van-qua-tai', 'cam-truy-cap', 'huy-khi-cho'
   f.context.signal = controller.signal;
   f.session.activeRequest.input = { requestId: f.session.activeRequest.requestId, message, customerAttachments: [image] };
   f.session.conversation.push({ id: 'tin-goc', role: 'user', content: message, customerAttachments: [image] });
+  const registry = new ToolRegistry().register({ name: 'get_booking_quotation', inputSchema: z.object({}), roles: ['CUSTOMER'],
+    requiresConfirmation: false, mutates: false, execute: async () => ({ amount: 500000 }),
+    reply: () => ({ state: 'WAITING_USER_INPUT', message: 'Báo giá hiện tại là 500.000đ.' }) });
   const loop = new AgentLoop({ generate: async request => {
     requests.push(request);
-    if (scenario === 'phuc-hoi' && requests.length === 3) return { type: 'FINAL', message: 'Đã đọc được yêu cầu của bạn.' };
+    if ((scenario === 'phuc-hoi' && requests.length === 3)
+      || (['429-ngan', 'mat-ket-noi'].includes(scenario) && requests.length === 2)) {
+      return { type: 'FINAL', message: 'Đã đọc được yêu cầu của bạn.' };
+    }
+    if (scenario === 'da-tra-bao-gia' && requests.length === 1) return { type: 'TOOL_CALL', tool: 'get_booking_quotation', arguments: {} };
+    if (scenario === '429-ngan') throw new ProviderHttpError(429, undefined, undefined, 1200);
+    if (['429-dai', 'da-tra-bao-gia'].includes(scenario)) throw new ProviderHttpError(429, undefined, undefined, 10000);
+    if (scenario === 'mat-ket-noi') throw new TypeError('fetch failed');
     throw new ProviderHttpError(scenario === 'cam-truy-cap' ? 403 : 503);
-  } }, new ToolRegistry(), { maxIterations: 8, timeoutMs: 20000, systemPrompt: '' }, undefined, runCustomerModelGraph);
-  loop.execute = async () => assert.fail('Thử lại model không thực thi công cụ nghiệp vụ');
+  } }, registry, { maxIterations: 8, timeoutMs: 20000, systemPrompt: '' }, undefined, runCustomerModelGraph);
+  if (scenario !== 'da-tra-bao-gia') loop.execute = async () => assert.fail('Thử lại model không thực thi công cụ nghiệp vụ');
   const workflow = new AgentModelWorkflow(loop, f.session, f.context, async () => {}, true);
   await runCustomerModelGraph(workflow);
-  const expectedCalls = ['phuc-hoi', 'van-qua-tai'].includes(scenario) ? 3 : 1;
+  const expectedCalls = ['phuc-hoi', 'van-qua-tai'].includes(scenario) ? 3
+    : ['429-ngan', 'mat-ket-noi', 'da-tra-bao-gia'].includes(scenario) ? 2 : 1;
   assert.equal(requests.length, expectedCalls);
-  assert.equal(waits.length, scenario === 'cam-truy-cap' ? 0 : scenario === 'huy-khi-cho' ? 1 : 2);
-  for (const [index, milliseconds] of waits.entries()) assert.ok(milliseconds >= 1000 * 2 ** index && milliseconds < 1000 * 2 ** index + 250);
-  assert.equal(workflow.frame.iteration, 1);
-  assert.equal(f.session.state, scenario === 'phuc-hoi' ? 'COMPLETED' : 'FAILED');
-  assert.equal(Boolean(workflow.frame.waitingForModelRetry), ['van-qua-tai', 'huy-khi-cho'].includes(scenario));
+  assert.equal(waits.length, ['cam-truy-cap', '429-dai', 'da-tra-bao-gia'].includes(scenario) ? 0
+    : ['huy-khi-cho', '429-ngan', 'mat-ket-noi'].includes(scenario) ? 1 : 2);
+  for (const [index, milliseconds] of waits.entries()) {
+    const base = scenario === '429-ngan' ? 1200 : 1000 * 2 ** index;
+    assert.ok(milliseconds >= base && milliseconds < base + 250);
+  }
+  assert.equal(workflow.frame.iteration, scenario === 'da-tra-bao-gia' ? 2 : 1);
+  assert.equal(f.session.state, ['phuc-hoi', '429-ngan', 'mat-ket-noi'].includes(scenario) ? 'COMPLETED'
+    : scenario === 'da-tra-bao-gia' ? 'WAITING_USER_INPUT' : 'FAILED');
+  const paused = ['van-qua-tai', 'huy-khi-cho', '429-dai'].includes(scenario);
+  assert.equal(Boolean(workflow.frame.waitingForModelRetry), paused);
+  if (paused) assert.equal(f.session.conversation.at(-1).role, 'user');
+  if (scenario === 'da-tra-bao-gia') assert.equal(f.session.conversation.at(-1).content, 'Báo giá hiện tại là 500.000đ.');
   for (const request of requests) {
     const original = request.conversation.find(item => item.id === 'tin-goc');
     assert.equal(original.content, message);

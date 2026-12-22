@@ -61,7 +61,7 @@ export const createWalletDepositTool: AgentTool<z.infer<typeof amount>> = {
   name: "create_wallet_deposit", description: "Tạo liên kết PayOS nạp ví với số tiền nguyên VND khách yêu cầu. Cần nút xác nhận trước khi tạo. Chỉ tạo QR/liên kết; chưa ghi nhận tiền vào ví. Không tạo lại nếu kết quả cũ chưa rõ.",
   inputSchema: amount, roles: ["CUSTOMER"], mutates: true, requiresConfirmation: true,
   preview: async (_ctx, args) => ({ title: "Tạo liên kết nạp ví", amount: args.amount, paymentMethod: "bank",
-    note: "Bạn cần thanh toán liên kết PayOS; ví chỉ được cộng khi backend xác minh đã nhận đủ tiền." }),
+    note: "Vui lòng thanh toán qua liên kết PayOS." }),
   execute: (ctx, args) => account.createDeposit(ctx.user, args.amount, ctx.actionId),
   reconcile: (ctx, args) => account.reconcileDeposit(ctx.user, args.amount, ctx.actionId), reply,
 };

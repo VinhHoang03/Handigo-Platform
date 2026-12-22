@@ -17,18 +17,34 @@ const formatTime = (value: string) =>
   });
 
 function AgentMessageContent({ content }: { content: string }) {
+  const listMarker = /^[ \t]*(?:[-*•]|(\d+)[.)])[ \t]+/;
   const inline = (text: string) => text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
     part.startsWith("**") && part.endsWith("**")
       ? <strong key={index} className="font-semibold text-on-surface">{part.slice(2, -2)}</strong> : part);
+  const blocks: { kind: "text" | "bullets" | "numbered"; lines: string[] }[] = [];
+  let previous: (typeof blocks)[number] | undefined;
+  for (const line of content.trim().split("\n")) {
+    if (!line.trim()) {
+      previous = undefined;
+      continue;
+    }
+    const marker = listMarker.exec(line);
+    const kind = marker?.[1] ? "numbered" : marker ? "bullets" : "text";
+    if (kind === previous?.kind) previous.lines.push(line);
+    else {
+      previous = { kind, lines: [line] };
+      blocks.push(previous);
+    }
+  }
   return <div className="space-y-2 break-words [overflow-wrap:anywhere]">
-    {content.trim().split(/\n\s*\n/).map((paragraph, index) => {
-      const lines = paragraph.split("\n");
-      if (lines.every((line) => /^\s*(?:[-*•]|\d+[.)])\s+/.test(line))) {
-        return <ul key={index} className="list-disc space-y-1 pl-5 marker:text-primary/70">
-          {lines.map((line, lineIndex) => <li key={lineIndex}>{inline(line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, ""))}</li>)}
-        </ul>;
+    {blocks.map(({ kind, lines }, index) => {
+      if (kind === "text") return <p key={index} className="whitespace-pre-wrap">{inline(lines.join("\n"))}</p>;
+      const items = lines.map((line, lineIndex) => <li key={lineIndex}>{inline(line.replace(listMarker, ""))}</li>);
+      if (kind === "numbered") {
+        return <ol key={index} start={Number(listMarker.exec(lines[0])?.[1])}
+          className="list-decimal space-y-1 pl-5 marker:text-primary/70">{items}</ol>;
       }
-      return <p key={index} className="whitespace-pre-wrap">{inline(paragraph)}</p>;
+      return <ul key={index} className="list-disc space-y-1 pl-5 marker:text-primary/70">{items}</ul>;
     })}
   </div>;
 }
@@ -177,7 +193,8 @@ export function ChatbotMessageList({
                   : "rounded-tl-sm border border-outline-variant/35 bg-surface-container-lowest text-on-surface shadow-[0_2px_4px_rgba(19,27,46,0.02)]"
               }`}
             >
-              {visibleContent && (isUser ? <p className="whitespace-pre-wrap break-words">{agentDisplayText(visibleContent)}</p> : <AgentMessageContent content={agentDisplayText(visibleContent, true)} />)}
+              {visibleContent && (isUser ? <p className="whitespace-pre-wrap break-words">{agentDisplayText(visibleContent)}</p>
+                : <AgentMessageContent content={agentDisplayText(visibleContent.replace(/(?:\\+r)?\\+n|\r\n?/g, "\n"), true)} />)}
               {Boolean(message.customerAttachments?.length) && <div className="mt-2 grid grid-cols-2 gap-2">
                 {message.customerAttachments!.map((url, index) => <button key={url} type="button" onClick={() => onPreviewImage(url)} aria-label={`Mở ảnh hiện trạng ${index + 1}`} className="cursor-zoom-in overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-primary">
                   <img src={url} alt={`Ảnh hiện trạng ${index + 1}`} loading="lazy" className="aspect-square w-full object-cover" />

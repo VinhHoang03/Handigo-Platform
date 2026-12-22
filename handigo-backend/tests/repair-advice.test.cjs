@@ -336,6 +336,7 @@ test('Agent chính ưu tiên an toàn, lưu phản hồi và chống lặp reque
     '../../utils/appError': { AppError: Error },
     '../knowledge/repair-advice': advice,
     '../session/message.repository': messageRepository,
+    './booking-intent': load('ai/agent/booking-intent.ts'),
     './session-lifecycle': { sessionStorageFull: () => false },
     './runtime-limits': { AGENT_REQUEST_TIMEOUT_MS: 5000 },
     './agent-loop.service': {},

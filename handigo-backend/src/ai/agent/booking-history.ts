@@ -51,7 +51,10 @@ export function parseBookingHistoryRequest(message: string, session: AgentSessio
     return { tool: quotation ? "get_booking_quotation" : refund ? "get_booking_refunds" : "rebook_booking",
       args: { orderId: target, ...(rebook ? { useSameProvider: false } : {}) } };
   }
-  if (/^Kiểm tra chuyên gia: Kiểm tra lại thợ\.?$/i.test(message.trim())) return { tool: "update_booking_draft", args: { mode: "resume" } };
+  if (/^Kiểm tra chuyên gia: Kiểm tra lại thợ\.?$/i.test(message.trim())) {
+    return session.bookingDraft && ["active", "paused"].includes(session.bookingDraft.status) && !session.bookingDraft.orderId
+      ? { tool: "update_booking_draft", args: { mode: "resume" } } : { error: "Bạn muốn kiểm tra thợ cho dịch vụ nào?" };
+  }
   if (isContinueRequest(message)) {
     const previous = [...session.conversation].reverse().find((entry) => entry.role === "user" && !isContinueRequest(entry.content));
     const request = previous ? parseBookingHistoryRequest(previous.content, session) : undefined;
@@ -65,10 +68,13 @@ export function parseBookingHistoryRequest(message: string, session: AgentSessio
     const serviceId = scopedProviders?.[1] ?? (reuseDraft ? draft.values.serviceId : undefined);
     return { tool: "get_previous_providers", args: { status: "completed", ...(serviceId ? { serviceId } : {}) } };
   }
-  const selectProvider = /^Chọn thợ từ đơn ([a-f\d]{24}) \(([^\r\n]+)\)(?: trong lịch sử thợ từng đặt)?\.$/i.exec(message.trim());
+  const selectProvider = /^(Đặt dịch vụ với|Chọn) thợ từ đơn ([a-f\d]{24}) \(([^\r\n]+)\)(?: trong lịch sử thợ từng đặt)?\.$/i.exec(message.trim());
   if (selectProvider) {
+    if (!reuseDraft && selectProvider[1].toLowerCase() === "chọn") {
+      return { error: "Bạn muốn đặt dịch vụ với thợ này không? Hãy chọn nút đặt dịch vụ để bắt đầu." };
+    }
     const item = [...session.conversation].reverse().flatMap((entry) => entry.role === "assistant" && entry.bookingSearch?.kind === "previous_providers" ? entry.bookingSearch.items : [])
-      .find((entry) => entry.orderId === selectProvider[1] && entry.orderCode === selectProvider[2] && entry.status === "completed");
+      .find((entry) => entry.orderId === selectProvider[2] && entry.orderCode === selectProvider[3] && entry.status === "completed");
     if (!item?.providerId || !item.serviceId) return { error: "Chưa xác định được thợ và dịch vụ từ lịch sử của bạn. Hãy kiểm tra lại danh sách thợ từng đặt." };
     return { tool: "update_booking_draft", args: { mode: "update", preferredProviderId: item.providerId,
       ...(!reuseDraft || !draft.values.serviceId ? { serviceId: item.serviceId } : {}),

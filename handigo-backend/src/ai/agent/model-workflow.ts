@@ -11,11 +11,17 @@ import { ProviderHttpError } from "../llm/providers/provider-http";
 import { agentContext, compactAgentContext } from "./agent-context";
 import { bookingSearchResult, type AgentBookingSearch } from "./booking-history";
 import { isAirConditionerRepair, isGeneralRepairBookingRequest, type DraftService } from "./booking-draft";
+import { bookingDraftIntent, isStandaloneGreeting } from "./booking-intent";
 import { inferToolIntent, selectToolGroup, toolGroupSchema, TOOL_ROUTING_PROMPT, type ToolIntent } from "../tools/tool-groups";
 import { withAgentTimeout } from "./timeout";
 import { measureCustomerStage, recordCustomerModelUsage } from "../runtime/customer-runtime-metrics";
 import { invalidateReadSnapshots, REFRESHABLE_READ_TOOLS, type ReadSource } from "./read-source-refresh";
 import type { TurnPlan } from "./turn-plan";
+
+function isModelConnectionFailure(error: unknown) {
+  return typeof error === "object" && error !== null && "name" in error && error.name === "TypeError"
+    && "message" in error && (error.message === "fetch failed" || error.message === "terminated");
+}
 
 export const MODEL_WORKFLOW_PHASES = ["route_request", "compact_context", "call_model", "route_tool", "validate_tool",
   "prepare_confirmation", "execute_read", "after_tool", "prepare_draft", "apply_address", "respond", "refresh_sources",
@@ -224,12 +230,15 @@ export class AgentModelWorkflow {
           }), signal, host.config.timeoutMs)));
           break;
         } catch (error) {
+          const status = error instanceof ProviderHttpError ? error.status : undefined;
+          const retryAfterMs = error instanceof ProviderHttpError ? error.retryAfterMs : undefined;
+          const shortRateLimit = status === 429 && attempt === 0 && retryAfterMs !== undefined && retryAfterMs <= 2000;
           if (!this.durable || context.readOnly || signal.aborted || attempt >= 2
-            || !(error instanceof ProviderHttpError) || ![502, 503, 504].includes(error.status)) throw error;
+            || !(shortRateLimit || isModelConnectionFailure(error) || status !== undefined && [408, 500, 502, 503, 504].includes(status))) throw error;
           // Chỉ gọi lại model, giữ nguyên bước nghiệp vụ và giới hạn thời gian của lần gọi này.
-          const retryDelayMs = 1000 * 2 ** attempt + Math.floor(Math.random() * 250);
+          const retryDelayMs = (shortRateLimit ? retryAfterMs : 1000 * 2 ** attempt) + Math.floor(Math.random() * 250);
           console.warn("Dịch vụ AI tạm gián đoạn, đang thử lại.", JSON.stringify({ requestId: session.activeRequest?.requestId,
-            status: error.status, nextAttempt: attempt + 2, retryDelayMs }));
+            status, nextAttempt: attempt + 2, retryDelayMs }));
           host.activity(session, "Dịch vụ AI đang bận, đang thử lại yêu cầu");
           await this.save();
           await delay(retryDelayMs, undefined, { signal });
@@ -247,20 +256,29 @@ export class AgentModelWorkflow {
         status, diagnostic: error instanceof ProviderHttpError ? error.diagnostic : undefined,
         request: error instanceof ProviderHttpError ? error.request : undefined, attempt: f.consecutiveProviderErrors }));
       const permanent = status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
-      const temporary = timedOut || status !== undefined && [408, 429, 500, 502, 503, 504].includes(status);
+      const temporary = timedOut || isModelConnectionFailure(error)
+        || status !== undefined && [408, 429, 500, 502, 503, 504].includes(status);
       if (this.durable && temporary && !context.readOnly) {
+        if (session.activeRequest && "message" in session.activeRequest.input
+          && !session.pendingAction && !session.requiresReconciliation && (f.readReply || f.searchResult)) {
+          this.reply(session, f.readReply?.state ?? "WAITING_USER_INPUT", f.readReply?.message
+            ?? "Đây là kết quả đã tra được. Bạn có thể chọn một mục để tiếp tục.", f.searchResult);
+          return;
+        }
         if (f.iteration >= host.config.maxIterations) {
-          this.reply(session, "FAILED", "Trợ lý chưa thể hoàn tất sau nhiều lần thử. Bạn có thể gửi yêu cầu mới sau.");
+          if (session.activeRequest && "message" in session.activeRequest.input) {
+            this.reply(session, "WAITING_USER_INPUT", "Yêu cầu này chưa hoàn tất. Bạn có thể gửi lại từng câu hỏi để tiếp tục.");
+          } else {
+            this.reply(session, "FAILED", "Lượt xác nhận chưa hoàn tất. Chọn Tiếp tục yêu cầu để kiểm tra kết quả.");
+          }
         } else {
           f.waitingForModelRetry = true;
           f.phase = "call_model";
           delete f.response;
           delete f.selected;
-          f.message = host.reply(session, "FAILED", status === 429 && session.activeRequest && "message" in session.activeRequest.input
-            ? "Trợ lý đang bận. Bạn có thể thử lại sau hoặc hỏi về cách đặt dịch vụ, thanh toán hay trạng thái đơn."
-            : session.activeRequest && "message" in session.activeRequest.input
-            ? "Trợ lý tạm thời chưa thể trả lời. Bạn có thể thử lại hoặc gửi yêu cầu khác."
-            : "Trợ lý tạm thời chưa thể trả lời. Chọn Thử lại để kiểm tra và tiếp tục thao tác trước.");
+          delete f.message;
+          session.state = "FAILED";
+          session.activity = undefined;
         }
         return;
       }
@@ -307,10 +325,25 @@ export class AgentModelWorkflow {
     try {
       host.appendProtocol(session, JSON.stringify({ event: "TOOL_CALL", arguments: response.arguments }), response.tool);
       const tool = host.tools.get(response.tool, context);
-      const args = tool.inputSchema.parse(response.arguments);
+      const message = session.activeRequest?.input;
+      const latest = message && "message" in message ? message.message : "";
+      const intent = bookingDraftIntent(latest);
+      const draft = session.bookingDraft;
+      const hasDraft = draft && ["active", "paused"].includes(draft.status) && !draft.orderId;
+      const updatesDraft = tool.name === "update_booking_draft";
+      const startsBooking = tool.name === "rebook_booking" || (tool.name === "manage_booking_plan" && response.arguments.action === "create");
+      const continuesPlan = updatesDraft && message && "message" in message && message.bookingAction?.type === "plan";
+      const needsBookingIntent = startsBooking || (!hasDraft || response.arguments.startNew === true) && !continuesPlan;
+      if ((updatesDraft || startsBooking) && (intent === "read" || isStandaloneGreeting(latest)
+        || needsBookingIntent && intent !== "book")) {
+        this.reply(session, "WAITING_USER_INPUT", "Bạn muốn xem thông tin hay bắt đầu đặt dịch vụ?");
+        return;
+      }
+      const args = tool.inputSchema.parse(tool.name === "save_booking_address" && (intent === "read" || !hasDraft || response.arguments.useForBooking !== true)
+        ? { ...response.arguments, useForBooking: false } : response.arguments);
       f.selected = { tool: tool.name, args };
       if (!context.readOnly && session.bookingDraft?.status === "active" && !["update_booking_draft", "create_booking", "get_service",
-        "search_services", "get_addresses", "get_price", "get_available_times", "get_booking_vouchers", "search_booking_providers",
+        "search_services", "get_addresses", "get_price", "get_available_times", "get_booking_vouchers", "search_booking_providers", "list_rated_service_providers",
         "save_booking_address", "manage_booking_plan", "rebook_booking", "get_previous_providers", "search_my_bookings", "get_my_bookings", "get_booking"].includes(tool.name)) session.bookingDraft.status = "paused";
       const address = args as { addressId?: string; useForBooking?: boolean };
       if (tool.name === "save_booking_address" && !address.addressId && address.useForBooking === true
