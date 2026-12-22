@@ -6,6 +6,9 @@ import { WalletPage, CaseManagementPage } from "./shared-lazy-pages";
 const ProviderHomePage = lazy(
   () => import("@/features/provider/pages/ProviderHomePage"),
 );
+const ProviderIncomePage = lazy(
+  () => import("@/features/provider/pages/ProviderIncomePage"),
+);
 const ProviderOrdersPage = lazy(
   () => import("@/features/provider/pages/ProviderOrdersPage"),
 );
@@ -75,6 +78,14 @@ export function ProviderRoutes() {
         element={
           <RouteGuard roles={["PROVIDER"]}>
             <ProviderProfilePage />
+          </RouteGuard>
+        }
+      />
+      <Route
+        path="/provider/income"
+        element={
+          <RouteGuard roles={["PROVIDER"]}>
+            <ProviderIncomePage />
           </RouteGuard>
         }
       />

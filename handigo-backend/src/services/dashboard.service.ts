@@ -10,6 +10,7 @@ import { WalletTransaction } from "../models/walletTransaction.model";
 import { WithdrawRequest } from "../models/withdrawRequest.model";
 import { AppError } from "../utils/appError";
 import type { DashboardQuery } from "../validations/dashboard.validator";
+import { completedRevenueFilter } from "./walletHistory.service";
 import { emitToUser } from "../sockets/socketServer";
 
 const dateMatch = (query: DashboardQuery, field = "createdAt") => {
@@ -112,60 +113,85 @@ const providerNetEarningExpression = {
   ],
 };
 
-// Khoản nhận trực tiếp theo báo giá được xác nhận trên báo giá, ngoài sổ giao dịch ví.
-const directQuotationIncome = (providerId: Types.ObjectId, query: DashboardQuery): PipelineStage.UnionWith => ({
-  $unionWith: {
-    coll: RepairQuotation.collection.name,
+// Mỗi đơn chỉ có một dòng, tính vào ngày quyết toán khi đã nhận đủ các khoản của đơn.
+const providerIncomeStages = (
+  providerId: Types.ObjectId, userId: Types.ObjectId, query: DashboardQuery,
+): PipelineStage[] => [
+  { $match: { providerId, status: "completed", paymentStatus: "paid", isDeleted: false } },
+  { $lookup: {
+    from: WalletTransaction.collection.name,
+    localField: "_id", foreignField: "relatedOrderId",
     pipeline: [
-      { $match: {
-        providerId,
-        isDeleted: false,
-        directPaymentConfirmedAt: { $type: "date", ...dateMatch(query, "directPaymentConfirmedAt").directPaymentConfirmedAt },
-        directPaymentConfirmedAmount: { $gt: 0 },
-      } },
-      { $lookup: {
-        from: Order.collection.name,
-        localField: "orderId",
-        foreignField: "_id",
-        pipeline: [
-          { $match: { providerId, isDeleted: false, inspectionRequired: true, status: "completed", paymentStatus: "paid" } },
-          { $project: { currentQuotationId: 1, orderCode: 1 } },
-        ],
-        as: "order",
-      } },
-      { $unwind: "$order" },
-      { $match: { $expr: { $eq: ["$order.currentQuotationId", "$_id"] } } },
-      { $project: {
-        relatedOrderId: "$orderId",
-        type: { $literal: "provider_earning" },
-        direction: { $literal: "in" },
-        status: { $literal: "success" },
-        isDeleted: { $literal: false },
-        description: { $literal: "Nhận trực tiếp tiền sửa chữa theo báo giá" },
-        amount: "$directPaymentConfirmedAmount",
-        createdAt: "$directPaymentConfirmedAt",
-        metadata: {
-          orderCode: "$order.orderCode",
-          paymentMethod: { $literal: "direct" },
-          affectsWalletBalance: { $literal: false },
-          grossAmount: "$directPaymentConfirmedAmount",
-          platformFee: { $literal: 0 },
-          netEarning: "$directPaymentConfirmedAmount",
-        },
-      } },
+      { $match: { userId, type: "provider_earning", direction: "in", status: "success", isDeleted: false, amount: { $gt: 0 },
+        "metadata.systemRevenueOnly": { $ne: true } } },
+      { $sort: { createdAt: 1, _id: 1 } },
+      { $project: { createdAt: 1, amount: 1, metadata: 1 } },
     ],
-  },
-});
-
-const providerGrossExpression = {
-  $cond: [{ $eq: ["$type", "provider_earning"] }, "$amount", 0],
-};
+    as: "credits",
+  } },
+  // Cọc và phần còn lại của báo giá là hai lần nhận tiền, mỗi phần chỉ lấy một lần.
+  { $set: {
+    settlement: { $first: { $filter: { input: "$credits", as: "credit",
+      cond: { $eq: [{ $ifNull: ["$$credit.metadata.quotationId", null] }, null] } } } },
+    remainder: { $first: { $filter: { input: "$credits", as: "credit",
+      cond: { $and: [
+        { $eq: ["$inspectionRequired", true] },
+        { $ne: [{ $ifNull: ["$currentQuotationId", null] }, null] },
+        { $eq: [{ $toString: "$$credit.metadata.quotationId" }, { $toString: "$currentQuotationId" }] },
+      ] } } } },
+  } },
+  { $lookup: {
+    from: RepairQuotation.collection.name,
+    localField: "currentQuotationId", foreignField: "_id",
+    let: { order: "$_id" },
+    pipeline: [
+      { $match: { providerId, isDeleted: false, directPaymentConfirmedAt: { $type: "date" },
+        directPaymentConfirmedAmount: { $gt: 0 }, $expr: { $eq: ["$orderId", "$$order"] } } },
+      { $project: { directPaymentConfirmedAmount: 1, directPaymentConfirmedAt: 1 } },
+    ],
+    as: "quotation",
+  } },
+  { $set: {
+    direct: { $cond: [{ $and: ["$inspectionRequired", { $not: ["$remainder"] }] }, { $ifNull: [{ $first: "$quotation.directPaymentConfirmedAmount" }, 0] }, 0] },
+    fee: { $cond: ["$settlement", { $ifNull: ["$settlement.metadata.platformFee", "$pricing.platformCommissionAmount", 0] }, 0] },
+  } },
+  // Báo giá có thể chỉ có khoản thanh toán sau khi hoàn thành, không có tiền cọc vào ví thợ.
+  { $match: { $or: [
+    { "settlement.createdAt": { $type: "date" } },
+    { "remainder.createdAt": { $type: "date" } },
+    { direct: { $gt: 0 } },
+  ] } },
+  { $set: {
+    createdAt: { $max: ["$settlement.createdAt", "$remainder.createdAt",
+      { $cond: [{ $gt: ["$direct", 0] }, { $first: "$quotation.directPaymentConfirmedAt" }, null] }] },
+    net: { $add: [
+      { $cond: ["$settlement", { $ifNull: ["$settlement.metadata.netEarning", "$pricing.providerEarningAmount",
+        { $subtract: ["$settlement.amount", "$fee"] }] }, 0] },
+      { $ifNull: ["$remainder.amount", 0] },
+    ] },
+  } },
+  { $match: dateMatch(query) },
+  { $project: {
+    createdAt: 1,
+    serviceId: 1,
+    relatedOrderId: "$_id",
+    amount: { $add: ["$net", "$direct"] },
+    metadata: {
+      orderCode: "$orderCode",
+      paymentMethod: { $cond: [{ $gt: ["$direct", 0] }, "direct", "$paymentMethod"] },
+      platformFee: "$fee",
+      grossAmount: { $add: ["$net", "$direct", "$fee"] },
+      netEarning: { $add: ["$net", "$direct"] },
+      directAmount: { $cond: [{ $eq: ["$paymentMethod", "cash"] }, { $add: ["$net", "$direct"] }, "$direct"] },
+    },
+  } },
+];
 
 const providerEarningSeries = (format: string, label: string): PipelineStage.FacetPipelineStage[] => [
   { $group: {
     _id: formatGroup(format, "createdAt", "Asia/Ho_Chi_Minh"),
-    amount: { $sum: providerNetEarningExpression },
-    grossAmount: { $sum: providerGrossExpression },
+    amount: { $sum: "$amount" },
+    grossAmount: { $sum: "$metadata.grossAmount" },
     count: { $sum: 1 },
   } },
   { $sort: { _id: 1 } },
@@ -288,9 +314,7 @@ export const getAdminRevenue = async (query: DashboardQuery) => {
   };
   const completedOrderRevenueMatch = {
     ...baseTransactionMatch(query),
-    type: "provider_earning",
-    direction: "in",
-    "metadata.netEarning": { $exists: true },
+    ...completedRevenueFilter,
   };
   const depositMatch = {
     ...paidPaymentMatch,
@@ -593,10 +617,9 @@ export const getProviderOverview = async (user: RequestUser, query: DashboardQue
 
   const [wallet, monthlyEarnings, completedOrders, pendingWithdrawals] = await Promise.all([
     Wallet.findOne({ userId: providerUserId, isDeleted: false }),
-    WalletTransaction.aggregate<{ total: number }>([
-      { $match: { ...providerSettlementMatch(providerDateQuery), userId: providerUserId } },
-      directQuotationIncome(provider._id, providerDateQuery),
-      { $group: { _id: null, total: { $sum: providerNetEarningExpression } } },
+    Order.aggregate<{ total: number }>([
+      ...providerIncomeStages(provider._id, providerUserId, providerDateQuery),
+      { $group: { _id: null, total: { $sum: "$amount" } } },
     ]),
     Order.countDocuments({
       ...baseOrderMatch(query),
@@ -649,113 +672,52 @@ export const updateProviderAvailability = async (
   };
 };
 
-type EarningTransactionItem = {
-  relatedOrderId?: unknown;
-  metadata?: Record<string, unknown> | null;
-  [key: string]: unknown;
-};
-
-// Bổ sung metadata.serviceName cho giao dịch thu nhập theo đơn (dữ liệu cũ chưa có tên dịch vụ).
-const attachServiceNames = async (items: EarningTransactionItem[]) => {
-  const orderIds = [...new Set(
-    items
-      .filter((item) => item.relatedOrderId && !item.metadata?.serviceName)
-      .map((item) => String(item.relatedOrderId)),
-  )];
-  if (!orderIds.length) return items;
-
-  const orders = await Order.find({ _id: { $in: orderIds } }).select("serviceId").lean();
-  const serviceIds = [...new Set(orders.map((order) => String(order.serviceId)))];
-  const services = await Service.find({ _id: { $in: serviceIds } }).select("name").lean();
-  const serviceNameById = new Map(services.map((service) => [String(service._id), service.name]));
-  const serviceNameByOrderId = new Map(
-    orders.map((order) => [String(order._id), serviceNameById.get(String(order.serviceId))]),
-  );
-
-  return items.map((item) => {
-    const serviceName = item.relatedOrderId ? serviceNameByOrderId.get(String(item.relatedOrderId)) : undefined;
-    if (!serviceName || item.metadata?.serviceName) return item;
-    return { ...item, metadata: { ...(item.metadata ?? {}), serviceName } };
-  });
-};
-
 export const getProviderEarnings = async (user: RequestUser, query: DashboardQuery) => {
   const provider = await getProviderForUser(user.id);
   const providerUserId = new Types.ObjectId(user.id);
-  const completedOrderMatch = {
-    ...baseOrderMatch(query),
-    providerId: provider._id,
-    status: "completed" as const,
-  };
   const skip = (query.page - 1) * query.limit;
   const sortDirection = query.sortOrder === "asc" ? 1 : -1;
-
-  const [completedOrderCount, [report]] = await Promise.all([
-    Order.countDocuments(completedOrderMatch),
-    WalletTransaction.aggregate([
-      {
-        $match: {
-          ...baseTransactionMatch(query),
-          userId: providerUserId,
-        },
-      },
-      directQuotationIncome(provider._id, query),
-      {
-        $facet: {
-          byDay: [{ $match: providerSettlementMatch(query) }, ...providerEarningSeries("%Y-%m-%d", "day")],
-          byWeek: [{ $match: providerSettlementMatch(query) }, ...providerEarningSeries("%G-W%V", "week")],
-          byMonth: [{ $match: providerSettlementMatch(query) }, ...providerEarningSeries("%Y-%m", "month")],
-          totals: [
-            { $match: providerSettlementMatch(query) },
-            { $group: {
-              _id: null,
-              amount: { $sum: providerNetEarningExpression },
-              grossAmount: { $sum: providerGrossExpression },
-            } },
-          ],
-          items: [
-            { $sort: { createdAt: sortDirection, _id: sortDirection } },
-            { $skip: skip },
-            { $limit: query.limit },
-            {
-              $project: {
-                _id: 0,
-                id: "$_id",
-                type: 1,
-                direction: 1,
-                amount: 1,
-                balanceAfter: 1,
-                status: 1,
-                description: 1,
-                metadata: 1,
-                relatedOrderId: 1,
-                relatedPaymentId: 1,
-                relatedWithdrawRequestId: 1,
-                createdAt: 1,
-              },
-            },
-          ],
-          total: [{ $count: "count" }],
-        },
-      },
-    ]),
+  const [report] = await Order.aggregate([
+    ...providerIncomeStages(provider._id, providerUserId, query),
+    { $facet: {
+      byDay: providerEarningSeries("%Y-%m-%d", "day"),
+      byWeek: providerEarningSeries("%G-W%V", "week"),
+      byMonth: providerEarningSeries("%Y-%m", "month"),
+      totals: [{ $group: {
+        _id: null,
+        count: { $sum: 1 },
+        amount: { $sum: "$amount" },
+        grossAmount: { $sum: "$metadata.grossAmount" },
+        directAmount: { $sum: "$metadata.directAmount" },
+      } }],
+      items: [
+        { $sort: { createdAt: sortDirection, _id: sortDirection } },
+        { $skip: skip },
+        { $limit: query.limit },
+        { $lookup: { from: Service.collection.name, localField: "serviceId", foreignField: "_id",
+          pipeline: [{ $project: { name: 1 } }], as: "service" } },
+        { $set: { "metadata.serviceName": { $first: "$service.name" } } },
+        { $project: {
+          _id: 0, id: "$_id", relatedOrderId: 1, amount: 1, metadata: 1, createdAt: 1,
+          type: { $literal: "provider_earning" }, direction: { $literal: "in" }, status: { $literal: "success" },
+        } },
+      ],
+    } },
   ]);
-
-  const recentTransactions = report || { items: [], total: [] };
-  const total = recentTransactions.total[0]?.count || 0;
-  const items = await attachServiceNames(recentTransactions.items);
+  const total = report?.totals[0]?.count ?? 0;
 
   return {
     earningsByDay: report?.byDay ?? [],
     earningsByWeek: report?.byWeek ?? [],
     earningsByMonth: report?.byMonth ?? [],
     completedOrders: {
-      count: completedOrderCount,
+      count: total,
+      directAmount: report?.totals[0]?.directAmount ?? 0,
       amount: report?.totals[0]?.amount ?? 0,
       grossAmount: report?.totals[0]?.grossAmount ?? 0,
     },
     recentTransactions: {
-      items,
+      items: report?.items ?? [],
       pagination: pagination(query.page, query.limit, total),
     },
   };

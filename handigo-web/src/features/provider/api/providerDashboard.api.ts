@@ -23,7 +23,23 @@ export interface ProviderMonthlyEarningPoint {
 export interface ProviderEarnings {
   earningsByDay: ProviderEarningPoint[];
   earningsByMonth: ProviderMonthlyEarningPoint[];
-  completedOrders?: { grossAmount?: number };
+  completedOrders?: { grossAmount: number; amount: number; count: number; directAmount?: number };
+  recentTransactions?: {
+    items: {
+      relatedOrderId: string;
+      amount: number;
+      createdAt: string;
+      metadata: {
+        serviceName?: string;
+        orderCode: string;
+        platformFee: number;
+        grossAmount: number;
+        paymentMethod: "bank" | "wallet" | "cash" | "direct";
+        directAmount?: number;
+      };
+    }[];
+    pagination: { page: number; totalPages: number };
+  };
 }
 
 const data = <T>(response: { data: { data: T } }) => response.data.data;
@@ -31,10 +47,10 @@ const data = <T>(response: { data: { data: T } }) => response.data.data;
 export const providerDashboardApi = {
   overview: async () =>
     data<ProviderOverview>(await api.get("/dashboard/overview")),
-  earnings: async (fromDate: string, toDate: string) =>
+  earnings: async (fromDate: string, toDate: string, page = 1, limit = 1) =>
     data<ProviderEarnings>(
       await api.get("/dashboard/earnings", {
-        params: { fromDate, toDate, page: 1, limit: 1 },
+        params: { fromDate, toDate, page, limit },
       }),
     ),
   updateAvailability: async (availabilityStatus: ProviderAvailabilityStatus) =>

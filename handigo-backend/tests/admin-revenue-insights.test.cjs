@@ -14,8 +14,10 @@ test('Cơ cấu dịch vụ giữ đúng tổng, so sánh tháng trước và d�
     const match = pipeline[0].$match;
     assert.equal(match.status, 'success');
     assert.equal(match.isDeleted, false);
-    assert.equal(match.type, 'provider_earning');
-    assert.equal(match.direction, 'in');
+    assert.deepEqual(match.$or, [
+      { type: 'provider_earning', direction: 'in' },
+      { type: 'platform_fee', direction: 'out', 'metadata.settlementWithoutCredit': true },
+    ]);
     assert.deepEqual(match['metadata.netEarning'], { $exists: true });
     assert.deepEqual(pipeline.find(stage => stage.$group).$group.revenue, { $sum: { $ifNull: ['$metadata.grossAmount', '$amount'] } });
     if (++calls === 1) return [{ serviceId: 's1', name: 'Điện lạnh', categoryName: 'Điện', revenue: 300000, completedOrders: 2 },

@@ -2,6 +2,15 @@ import type { PipelineStage } from "mongoose";
 import { WalletTransaction, type IWalletTransaction } from "../models/walletTransaction.model";
 import type { WalletTransactionQuery } from "../validations/wallet.validator";
 
+// Mỗi quyết toán chỉ đóng góp một lần vào báo cáo, kể cả dữ liệu cũ có dòng thu nhập 0 đồng.
+export const completedRevenueFilter = {
+  "metadata.netEarning": { $exists: true },
+  $or: [
+    { type: "provider_earning", direction: "in" },
+    { type: "platform_fee", direction: "out", "metadata.settlementWithoutCredit": true },
+  ],
+};
+
 type HistoryItem = IWalletTransaction & {
   settlementDetails?: { grossAmount: number; platformFee: number; netEarning: number };
 };
@@ -66,6 +75,7 @@ export async function getGroupedWalletTransactionHistory(filter: Record<string, 
       }, "$description"] },
       settlementDetails: { $cond: ["$_grouped", { grossAmount: "$_gross", platformFee: "$_fee", netEarning: "$_net" }, "$$REMOVE"] },
     } },
+    { $match: { amount: { $gt: 0 } } },
     { $unset: ["_gross", "_fee", "_net", "_eligible", "_paired", "_grouped"] },
     { $facet: {
       items: [{ $sort: { createdAt: -1, _id: -1 } }, { $skip: (query.page - 1) * query.limit }, { $limit: query.limit }],

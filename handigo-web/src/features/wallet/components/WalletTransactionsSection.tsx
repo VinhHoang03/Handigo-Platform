@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { AsyncState } from '@/components/common/AsyncState';
 import { Pagination } from '@/components/common/Pagination';
 import { Skeleton } from '@/components/common/Skeleton';
@@ -39,15 +39,27 @@ export function WalletTransactionsSection({ onError, ref, pageSize = 8, groupSet
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
 
+  const latestRequest = useRef(0);
   const load = useCallback(async () => {
+    const request = ++latestRequest.current;
+    setLoading(true);
     try {
-      const result = await walletApi.listTransactions({ ...query, limit: pageSize, type: query.type || undefined, groupSettlements });
+      const result = await walletApi.listTransactions({
+        ...query, limit: pageSize, type: query.type || undefined, groupSettlements,
+        status: groupSettlements ? "success" : undefined,
+        fromDate: query.fromDate ? `${query.fromDate}T00:00:00+07:00` : undefined,
+        toDate: query.toDate ? `${query.toDate}T23:59:59.999+07:00` : undefined,
+      });
+      if (request !== latestRequest.current) return;
       setTransactions(result.items);
       setTotalPages(result.pagination.totalPages || 1);
     } catch (err) {
+      if (request !== latestRequest.current) return;
+      setTransactions([]);
+      setTotalPages(1);
       onError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, [query, onError, pageSize, groupSettlements]);
 
@@ -74,11 +86,35 @@ export function WalletTransactionsSection({ onError, ref, pageSize = 8, groupSet
         >
           <option value="">Tất cả loại giao dịch</option>
           {Object.entries(transactionLabels).filter(([value]) => groupSettlements || value !== 'provider_weekly_reward').map(([value, label]) => (
-            <option key={value} value={value}>{groupSettlements && value === 'provider_earning' ? 'Thu nhập dịch vụ sau phí' : label}</option>
+            <option key={value} value={value}>{groupSettlements && value === 'provider_earning' ? 'Tiền dịch vụ vào ví' : label}</option>
           ))}
         </select>
       </div>
 
+      {groupSettlements && (
+        <div className="mb-5 flex flex-wrap items-center gap-3 text-sm">
+          <div className="flex rounded-xl bg-surface-container-low p-1">
+            {([['', 'Tất cả'], ['in', 'Tiền vào'], ['out', 'Tiền ra']] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={(query.direction || '') === value}
+                className="rounded-lg px-3 py-2 font-semibold aria-pressed:bg-surface-container-lowest aria-pressed:text-primary aria-pressed:shadow-sm"
+                onClick={() => setQuery({ ...query, direction: value || undefined, page: 1 })}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {(['fromDate', 'toDate'] as const).map(field => (
+            <label key={field} className="flex items-center gap-2">
+              {field === 'fromDate' ? 'Từ' : 'Đến'}
+              <input type="date" value={query[field] || ''} className="rounded-lg border border-outline-variant bg-transparent p-2"
+                min={field === 'toDate' ? query.fromDate : undefined} max={field === 'fromDate' ? query.toDate : undefined}
+                onChange={event => setQuery({ ...query, [field]: event.target.value, page: 1 })} />
+            </label>
+          ))}
+          {(query.fromDate || query.toDate || query.direction || query.type) && (
+            <button type="button" className="font-semibold text-primary" onClick={() => setQuery({ page: 1 })}>Xóa bộ lọc</button>
+          )}
+        </div>
+      )}
       <AsyncState loading={loading} error="" empty={!transactions.length} emptyMessage="Chưa có giao dịch ví." skeleton={transactionsSkeleton}>
         <WalletTransactionTable items={transactions} />
       </AsyncState>

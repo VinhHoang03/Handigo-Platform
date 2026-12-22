@@ -2,7 +2,7 @@ import { DashboardShell } from "@/components/common/DashboardShell";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { ProviderHomeHeader } from "../components/home/ProviderHomeHeader";
 import { ProviderHomeStats } from "../components/home/ProviderHomeStats";
-import { ProviderRevenueChart } from "../components/home/ProviderRevenueChart";
+import { ProviderIncomeChart } from "../components/home/ProviderIncomeChart";
 import { ProviderRecentBookings } from "../components/home/ProviderRecentBookings";
 import { ProviderTodaySchedule } from "../components/home/ProviderTodaySchedule";
 import { useProviderHomeData } from "../components/home/useProviderHomeData";
@@ -33,24 +33,7 @@ const ProviderHomePage = () => {
 
         <section className="grid grid-cols-1 gap-gutter lg:grid-cols-12">
           <div className="space-y-gutter lg:col-span-8">
-            <ProviderRevenueChart
-              revenuePeriod={data.revenuePeriod}
-              onPeriodChange={data.setRevenuePeriod}
-              revenueWeek={data.revenueWeek}
-              onWeekChange={data.setRevenueWeek}
-              revenueMonth={data.revenueMonth}
-              onMonthChange={data.setRevenueMonth}
-              revenueYear={data.revenueYear}
-              onYearChange={data.setRevenueYear}
-              customRevenueRange={data.customRevenueRange}
-              onCustomRangeApply={data.applyCustomRevenueRange}
-              isLoadingEarnings={data.isLoadingEarnings}
-              earningsError={data.earningsError}
-              revenueChart={data.revenueChart}
-              revenueTotal={data.revenueTotal}
-              grossRevenue={data.grossRevenue}
-              revenueLabel={data.revenueRange.label}
-            />
+            <ProviderIncomeChart data={data} />
 
             <ProviderRecentBookings
               recentOrders={data.recentOrders}

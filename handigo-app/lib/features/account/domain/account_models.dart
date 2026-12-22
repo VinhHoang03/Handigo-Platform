@@ -69,6 +69,7 @@ class WalletSummary {
     this.currentBalance = 0,
     this.totalEarnings = 0,
     this.totalWithdrawals = 0,
+    this.totalDeposited = 0,
     this.totalPlatformFeesPaid = 0,
   });
 
@@ -76,12 +77,14 @@ class WalletSummary {
     currentBalance: _num(json['currentBalance']),
     totalEarnings: _num(json['totalEarnings']),
     totalWithdrawals: _num(json['totalWithdrawals']),
+    totalDeposited: _num(json['totalDeposited']),
     totalPlatformFeesPaid: _num(json['totalPlatformFeesPaid']),
   );
 
   final double currentBalance;
   final double totalEarnings;
   final double totalWithdrawals;
+  final double totalDeposited;
   final double totalPlatformFeesPaid;
 }
 

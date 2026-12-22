@@ -251,7 +251,7 @@ class _IncomeRangeSheetState extends State<_IncomeRangeSheet> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Xem thu nhập trong thời gian bạn chọn.',
+                  'Chọn ngày bắt đầu và ngày kết thúc.',
                   style: Theme.of(
                     context,
                   ).textTheme.bodyMedium?.copyWith(color: accountMuted),
