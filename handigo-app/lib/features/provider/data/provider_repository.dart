@@ -95,6 +95,10 @@ class ProviderRepository {
     int page = 1,
     String? type,
     bool withdrawal = false,
+    String? direction,
+    String? fromDate,
+    String? toDate,
+    bool successfulOnly = false,
   }) async {
     final response = await _api.request(
       withdrawal ? '/withdrawals/me' : '/wallets/me/transactions',
@@ -104,6 +108,10 @@ class ProviderRepository {
         'limit': 20,
         if (!withdrawal) 'groupSettlements': 'true',
         if (!withdrawal && type != null) 'type': type,
+        if (successfulOnly) 'status': 'success',
+        'direction': ?direction,
+        if (fromDate != null) 'fromDate': '${fromDate}T00:00:00+07:00',
+        if (toDate != null) 'toDate': '${toDate}T23:59:59.999+07:00',
       },
     );
     return PagedResult.fromJson(

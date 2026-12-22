@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures/handigo';
-import { bookService, chooseSchedule, openPayment, submit } from './fixtures/booking';
+import { acceptSchedule, bookService, chooseSchedule, openPayment, submit } from './fixtures/booking';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -57,9 +57,7 @@ test('Khách không thể thanh toán khi Ví Handigo không đủ tiền', asyn
 
 test('Khách phải chọn lý do trước khi hủy đơn tiền mặt đã được thợ nhận', async ({ page, provider }) => {
   const order = await bookService(page, 4);
-  await provider.bringToFront();
-  const accepted = await submit(provider, 'Xác nhận lịch', /\/orders\/assignments\/[^/]+\/accept$/);
-  expect(accepted.order).toMatchObject({ _id: order._id, status: 'accepted' });
+  await acceptSchedule(provider, order._id);
   await page.bringToFront();
   const url = '/customer/bookings/' + order._id;
   await page.goto(url);

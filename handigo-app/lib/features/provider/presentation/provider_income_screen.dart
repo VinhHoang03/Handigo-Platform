@@ -33,19 +33,27 @@ final providerIncomeProvider = FutureProvider.autoDispose
       return ref.watch(providerRepositoryProvider).income(range);
     });
 final providerFinanceHistoryProvider = FutureProvider.autoDispose
-    .family<PagedResult<ProviderFinanceEntry>, (bool, int, String)>(
-      retry: (_, _) => null,
-      (ref, query) {
-        ref.watch(authControllerProvider.select((auth) => auth.user?.id));
-        return ref
-            .watch(providerRepositoryProvider)
-            .financeHistory(
-              withdrawal: query.$1,
-              page: query.$2,
-              type: query.$3.isEmpty ? null : query.$3,
-            );
-      },
-    );
+    .family<
+      PagedResult<ProviderFinanceEntry>,
+      (bool, int, String, String?, DateTimeRange?)
+    >(retry: (_, _) => null, (ref, query) {
+      ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+      return ref
+          .watch(providerRepositoryProvider)
+          .financeHistory(
+            withdrawal: query.$1,
+            page: query.$2,
+            type: query.$3.isEmpty ? null : query.$3,
+            direction: query.$4 == 'all' ? null : query.$4,
+            successfulOnly: query.$4 != null,
+            fromDate: query.$5 == null
+                ? null
+                : ProviderIncomeRange.dayKey(query.$5!.start),
+            toDate: query.$5 == null
+                ? null
+                : ProviderIncomeRange.dayKey(query.$5!.end),
+          );
+    });
 
 void _refreshFinances(WidgetRef ref) {
   ref.invalidate(providerIncomeProvider);
@@ -172,13 +180,7 @@ class _ProviderIncomeScreenState extends ConsumerState<ProviderIncomeScreen>
       children: [
         _IncomeContent(range: range, onPeriod: _selectPeriod),
         if (_walletVisited)
-          widget.asTab
-              ? ProviderWalletScreen(
-                  embedded: true,
-                  actionsBuilder: (wallet) =>
-                      _FinanceWalletActions(balance: wallet.balance),
-                )
-              : const _FinanceWallet()
+          ProviderWalletScreen(embedded: true, inlineBanks: !widget.asTab)
         else
           const SizedBox.shrink(),
         ProviderRewardsTab(
@@ -531,6 +533,90 @@ class _IncomeCompareRow extends ConsumerWidget {
   }
 }
 
+class _IncomeChart extends StatelessWidget {
+  const _IncomeChart({required this.data, required this.range});
+  final ProviderIncomeSummary data;
+  final ProviderIncomeRange range;
+
+  @override
+  Widget build(BuildContext context) {
+    final points = data.chart(range);
+    final peak = points.fold<double>(
+      0,
+      (max, p) => p.amount > max ? p.amount : max,
+    );
+    if (peak == 0) return const SizedBox.shrink();
+    return Card(
+      color: accountSurface,
+      elevation: 0,
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Cao nhất: ${_money(peak)} · ${points.firstWhere((p) => p.amount == peak).label}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 122,
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  final width = (bounds.maxWidth / points.length)
+                      .clamp(42.0, 80.0)
+                      .toDouble();
+                  return ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemExtent: width,
+                    itemCount: points.length,
+                    itemBuilder: (context, index) {
+                      final point = points[index];
+                      return Tooltip(
+                        triggerMode: TooltipTriggerMode.tap,
+                        message: '${point.label} · ${_money(point.amount)}',
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Container(
+                              width: 20,
+                              height: point.amount <= 0
+                                  ? 2
+                                  : 84 * point.amount / peak,
+                              decoration: BoxDecoration(
+                                color: point.amount <= 0
+                                    ? accountDivider
+                                    : incomePositiveColor,
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              height: 26,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  point.label,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _IncomeContent extends ConsumerWidget {
   const _IncomeContent({required this.range, required this.onPeriod});
   final ProviderIncomeRange range;
@@ -557,6 +643,7 @@ class _IncomeContent extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
+          const AccountDetailSectionTitle('Thời gian thống kê'),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -617,8 +704,16 @@ class _IncomeContent extends ConsumerWidget {
                         )
                       : null,
                 ),
-                if (data.grossAmount case final grossAmount?)
+                _value('Đơn đã quyết toán', '${data.completedOrders}'),
+                if (data.grossAmount case final grossAmount?) ...[
                   _value('Doanh thu trước phí', _money(grossAmount)),
+                  _value('Phí nền tảng', _money(grossAmount - data.amount)),
+                ],
+                if (data.directAmount case final direct?) ...[
+                  _value('Thu nhập qua ví', _money(data.amount - direct)),
+                  _value('Thu nhập trực tiếp', _money(direct)),
+                ],
+                if (data.amount > 0) _IncomeChart(data: data, range: range),
                 const SizedBox(height: 20),
                 const AccountDetailSectionTitle('Thu nhập theo đơn'),
                 if (data.groups.isEmpty)
@@ -645,6 +740,7 @@ class _IncomeContent extends ConsumerWidget {
                       ),
                       subtitle: Text(
                         [
+                          ?group.primary.orderCode,
                           _date(group.primary.createdAt),
                           ?group.primary.paymentMethodLabel,
                         ].join(' · '),
@@ -783,69 +879,96 @@ Future<void> _openBanks(BuildContext context) =>
       MaterialPageRoute(builder: (_) => const ProviderBankAccountsScreen()),
     );
 
-class _FinanceWallet extends ConsumerStatefulWidget {
-  const _FinanceWallet();
+class ProviderWalletScreen extends ConsumerStatefulWidget {
+  const ProviderWalletScreen({
+    this.embedded = false,
+    this.inlineBanks = false,
+    super.key,
+  });
+  final bool embedded;
+  final bool inlineBanks;
+
   @override
-  ConsumerState<_FinanceWallet> createState() => _FinanceWalletState();
+  ConsumerState<ProviderWalletScreen> createState() => _FinanceWalletState();
 }
 
-class _FinanceWalletState extends ConsumerState<_FinanceWallet> {
+class _FinanceWalletState extends ConsumerState<ProviderWalletScreen> {
   int _part = 0;
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
-    onRefresh: () async => _refreshFinances(ref),
-    child: ListView(
-      padding: const EdgeInsets.all(16),
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        ref
-            .watch(providerWalletProvider)
-            .when(
-              loading: () => const AppLoading(),
-              error: (error, _) => AppMessage(
-                message: _error(error),
-                onRetry: () => ref.invalidate(providerWalletProvider),
+  Widget build(BuildContext context) {
+    final content = RefreshIndicator(
+      onRefresh: () async => _refreshFinances(ref),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          ref
+              .watch(providerWalletProvider)
+              .when(
+                loading: () => const AppLoading(),
+                error: (error, _) => AppMessage(
+                  message: _error(error),
+                  onRetry: () => ref.invalidate(providerWalletProvider),
+                ),
+                data: (wallet) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ProviderWalletBalanceCard(
+                      wallet: wallet,
+                      summary: ref
+                          .watch(providerWalletSummaryProvider)
+                          .asData
+                          ?.value,
+                      summaryLoading: ref
+                          .watch(providerWalletSummaryProvider)
+                          .isLoading,
+                      showBankButton: !widget.inlineBanks,
+                      compact: true,
+                      actions: _FinanceWalletActions(balance: wallet.balance),
+                    ),
+                  ],
+                ),
               ),
-              data: (wallet) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ProviderWalletBalanceCard(
-                    wallet: wallet,
-                    summary: ref
-                        .watch(providerWalletSummaryProvider)
-                        .asData
-                        ?.value,
-                    summaryLoading: ref
-                        .watch(providerWalletSummaryProvider)
-                        .isLoading,
-                    showBankButton: false,
-                    compact: true,
-                    actions: _FinanceWalletActions(balance: wallet.balance),
-                  ),
-                ],
-              ),
-            ),
-        const SizedBox(height: 20),
-        _WalletPartBar(
-          selected: _part,
-          onChanged: (value) => setState(() => _part = value),
+          const SizedBox(height: 20),
+          _WalletPartBar(
+            inlineBanks: widget.inlineBanks,
+            selected: _part,
+            onChanged: (value) => setState(() => _part = value),
+          ),
+          const SizedBox(height: 12),
+          switch (_part) {
+            0 => const _WalletHistoryPanel(),
+            1 => const _WalletRequestsPanel(),
+            _ => const ProviderBankAccountsPanel(),
+          },
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
+    if (widget.embedded) return content;
+    return AccountDetailScaffold(
+      title: 'Ví Handigo',
+      actions: [
+        IconButton(
+          tooltip: 'Làm mới ví',
+          onPressed: () => _refreshFinances(ref),
+          icon: const Icon(Icons.refresh_rounded),
         ),
-        const SizedBox(height: 12),
-        switch (_part) {
-          0 => const _WalletHistoryPanel(),
-          1 => const _WalletRequestsPanel(),
-          _ => const ProviderBankAccountsPanel(),
-        },
-        const SizedBox(height: 16),
       ],
-    ),
-  );
+      child: content,
+    );
+  }
 }
 
 /// Thanh chọn mục con của tab Ví.
 class _WalletPartBar extends StatelessWidget {
-  const _WalletPartBar({required this.selected, required this.onChanged});
+  const _WalletPartBar({
+    required this.selected,
+    required this.onChanged,
+    required this.inlineBanks,
+  });
+  final bool inlineBanks;
   final int selected;
   final ValueChanged<int> onChanged;
 
@@ -860,7 +983,8 @@ class _WalletPartBar extends StatelessWidget {
     scrollDirection: Axis.horizontal,
     child: Row(
       children: [
-        for (final (index, (icon, label)) in _items.indexed)
+        for (final (index, (icon, label))
+            in _items.take(inlineBanks ? 3 : 2).indexed)
           Padding(
             padding: EdgeInsets.only(right: index == _items.length - 1 ? 0 : 8),
             child: ChoiceChip(
@@ -894,13 +1018,14 @@ class _WalletHistoryPanel extends ConsumerWidget {
   const _WalletHistoryPanel();
   @override
   Widget build(BuildContext context, WidgetRef ref) => ref
-      .watch(providerFinanceHistoryProvider((false, 1, '')))
+      .watch(providerFinanceHistoryProvider((false, 1, '', null, null)))
       .when(
         loading: () => const AppLoading(),
         error: (error, _) => AppMessage(
           message: _error(error),
-          onRetry: () =>
-              ref.invalidate(providerFinanceHistoryProvider((false, 1, ''))),
+          onRetry: () => ref.invalidate(
+            providerFinanceHistoryProvider((false, 1, '', null, null)),
+          ),
         ),
         data: (page) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -931,17 +1056,21 @@ class _WalletRequestsPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final deposits = ref.watch(
-      providerFinanceHistoryProvider((false, 1, 'deposit')),
+      providerFinanceHistoryProvider((false, 1, 'deposit', null, null)),
     );
     final withdrawals = ref.watch(
-      providerFinanceHistoryProvider((true, 1, '')),
+      providerFinanceHistoryProvider((true, 1, '', null, null)),
     );
     if (deposits.hasError || withdrawals.hasError) {
       return AppMessage(
         message: _error((deposits.error ?? withdrawals.error)!),
         onRetry: () {
-          ref.invalidate(providerFinanceHistoryProvider((false, 1, 'deposit')));
-          ref.invalidate(providerFinanceHistoryProvider((true, 1, '')));
+          ref.invalidate(
+            providerFinanceHistoryProvider((false, 1, 'deposit', null, null)),
+          );
+          ref.invalidate(
+            providerFinanceHistoryProvider((true, 1, '', null, null)),
+          );
         },
       );
     }
@@ -1030,9 +1159,31 @@ class _FinanceHistoryScreen extends ConsumerStatefulWidget {
 class _FinanceHistoryScreenState extends ConsumerState<_FinanceHistoryScreen> {
   int _page = 1;
   String _type = '';
+  String _direction = 'all';
+  DateTimeRange? _range;
+
+  Future<void> _pickDates() async {
+    final range = await showProviderIncomeRangeSheet(
+      context,
+      now: vietnamDateTime(ref.read(providerFinanceNowProvider)()),
+      initialRange: _range,
+    );
+    if (!mounted || range == null) return;
+    setState(() {
+      _range = range;
+      _page = 1;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final query = (widget.withdrawal, _page, _type);
+    final query = (
+      widget.withdrawal,
+      _page,
+      _type,
+      widget.withdrawal ? null : _direction,
+      _range,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -1051,6 +1202,48 @@ class _FinanceHistoryScreenState extends ConsumerState<_FinanceHistoryScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
+            if (!widget.withdrawal) ...[
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final option in const {
+                    'all': 'Tất cả',
+                    'in': 'Tiền vào',
+                    'out': 'Tiền ra',
+                  }.entries)
+                    ChoiceChip(
+                      label: Text(option.value),
+                      selected: _direction == option.key,
+                      onSelected: (_) => setState(() {
+                        _direction = option.key;
+                        _page = 1;
+                      }),
+                    ),
+                ],
+              ),
+              Wrap(
+                children: [
+                  TextButton.icon(
+                    onPressed: _pickDates,
+                    icon: const Icon(Icons.date_range_outlined),
+                    label: Text(
+                      _range == null
+                          ? 'Chọn khoảng ngày'
+                          : '${DateFormat('dd/MM/yyyy').format(_range!.start)} – ${DateFormat('dd/MM/yyyy').format(_range!.end)}',
+                    ),
+                  ),
+                  if (_range != null)
+                    IconButton(
+                      tooltip: 'Xóa bộ lọc ngày',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() {
+                        _range = null;
+                        _page = 1;
+                      }),
+                    ),
+                ],
+              ),
+            ],
             if (!widget.withdrawal)
               DropdownButtonFormField<String>(
                 initialValue: _type,
@@ -1060,11 +1253,12 @@ class _FinanceHistoryScreenState extends ConsumerState<_FinanceHistoryScreen> {
                     const {
                           '': 'Tất cả',
                           'deposit': 'Nạp ví',
-                          'provider_earning': 'Thu nhập dịch vụ',
+                          'provider_earning': 'Tiền dịch vụ vào ví',
                           'provider_weekly_reward': 'Tiền thưởng tuần',
                           'platform_fee': 'Phí nền tảng',
                           'withdraw': 'Rút tiền',
                           'refund': 'Hoàn tiền',
+                          'adjustment': 'Điều chỉnh ví',
                         }.entries
                         .map(
                           (e) => DropdownMenuItem(
@@ -1193,7 +1387,14 @@ class _FinanceTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _section(context, entry.typeLabel),
+                  _section(
+                    context,
+                    entry.type == 'provider_earning'
+                        ? 'Tiền dịch vụ vào ví'
+                        : entry.typeLabel,
+                  ),
+                  if (entry.orderCode != null)
+                    _value('Mã đơn hàng', entry.orderCode!),
                   _value('Số tiền', _money(entry.amount)),
                   _value('Trạng thái', entry.statusLabel),
                   _value('Thời gian', _date(entry.createdAt)),
@@ -1207,8 +1408,16 @@ class _FinanceTile extends StatelessWidget {
                     _value('Giá trị dịch vụ', _money(entry.grossAmount!)),
                   if (entry.platformFee != null)
                     _value('Phí nền tảng', _money(entry.platformFee!)),
-                  if (entry.netEarning != null)
-                    _value('Thu nhập sau phí', _money(entry.netEarning!)),
+                  if (entry.balanceAfter != null &&
+                      entry.status == 'success' &&
+                      entry.type != 'withdraw')
+                    _value(
+                      'Số dư trước giao dịch',
+                      _money(
+                        entry.balanceAfter! +
+                            (isOut ? entry.amount : -entry.amount),
+                      ),
+                    ),
                   if (entry.balanceAfter != null)
                     _value('Số dư sau giao dịch', _money(entry.balanceAfter!)),
                   if (entry.affectsWalletBalance == false)

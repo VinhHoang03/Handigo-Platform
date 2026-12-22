@@ -1,7 +1,6 @@
 import {
   AiIntroductionSection,
   CategoriesSection,
-  ClosingCta,
   FeaturesSection,
   HeroSection,
   HomeFooter,
@@ -50,9 +49,6 @@ const LandingPage = () => {
         </Reveal>
         <Reveal>
           <TestimonialsSection />
-        </Reveal>
-        <Reveal>
-          <ClosingCta />
         </Reveal>
       </main>
       <HomeFooter transparent />

@@ -70,9 +70,10 @@ Map<String, dynamic> _route(RequestOptions o) {
   if (path == '/wallets/me/summary') return _ok(_walletSummary);
   if (path == '/wallets/me/transactions') {
     final type = q['type']?.toString();
-    final list = type == null || type.isEmpty
-        ? _entries
-        : _entries.where((e) => e['type'] == type).toList();
+    final list = _entries.where((e) {
+      if (e['type'] == 'provider_earning') return false;
+      return type == null || type.isEmpty || e['type'] == type;
+    }).toList();
     return _ok(_page(list, q));
   }
   if (path == '/withdrawals/me') return _ok(_page(_withdrawals, q));
@@ -200,6 +201,7 @@ const _walletSummary = {
   'currentBalance': 4850000,
   'totalEarnings': 38200000,
   'totalWithdrawals': 32000000,
+  'totalDeposited': 500000,
   'totalPlatformFeesPaid': 5730000,
 };
 
@@ -575,6 +577,7 @@ Map<String, dynamic> _earnings(Map<String, dynamic> q) {
   return {
     'completedOrders': {
       'amount': netTotal,
+      'directAmount': netTotal,
       'grossAmount': earnings.fold<int>(
         0,
         (sum, e) => sum + (e['amount'] as int),
@@ -585,7 +588,10 @@ Map<String, dynamic> _earnings(Map<String, dynamic> q) {
       for (final entry in byDay.entries)
         {'day': entry.key, 'amount': entry.value},
     ],
-    'recentTransactions': _page(inRange, q),
+    'recentTransactions': _page([
+      for (final e in earnings)
+        {...e, 'amount': (e['settlementDetails'] as Map)['netEarning']},
+    ], q),
   };
 }
 

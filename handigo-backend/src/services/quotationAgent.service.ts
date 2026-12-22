@@ -44,6 +44,11 @@ export async function assistQuotation(orderId: string, userId: string, input: Qu
 
 export async function transcribeQuotation(orderId: string, userId: string, buffer: Buffer, signal: AbortSignal) {
   await quotationAgentOrder(orderId, userId);
+  return transcribeQuotationAudio(buffer, signal);
+}
+
+// Dùng chung bước nhận dạng cho đơn đã kiểm tra quyền và bộ âm thanh mẫu đánh giá AI.
+export async function transcribeQuotationAudio(buffer: Buffer, signal: AbortSignal) {
   const config = quotationAIConfig();
   try {
     const result = await postJson(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:generateContent`,

@@ -167,7 +167,7 @@ class ProviderFinanceEntry {
   final String? gatewayOrderCode, checkoutUrl;
   bool get isIncome =>
       status == 'success' &&
-      amount > 0 &&
+      amount >= 0 &&
       !systemRevenueOnly &&
       (type == 'provider_earning' || type == 'platform_fee');
   double get incomeAmount => type == 'platform_fee' ? -amount : amount;
@@ -226,6 +226,7 @@ class ProviderIncomeSummary {
     required this.byDay,
     required this.entries,
     this.grossAmount,
+    this.directAmount,
   });
   factory ProviderIncomeSummary.fromJson(
     Map<String, dynamic> json,
@@ -235,6 +236,7 @@ class ProviderIncomeSummary {
     return ProviderIncomeSummary(
       amount: (completed['amount'] as num).toDouble(),
       grossAmount: (completed['grossAmount'] as num?)?.toDouble(),
+      directAmount: (completed['directAmount'] as num?)?.toDouble(),
       completedOrders: (completed['count'] as num).toInt(),
       byDay: {
         for (final item in (json['earningsByDay'] as List).whereType<Map>())
@@ -244,7 +246,7 @@ class ProviderIncomeSummary {
     );
   }
   final double amount;
-  final double? grossAmount;
+  final double? grossAmount, directAmount;
   final int completedOrders;
   final Map<String, double> byDay;
   final List<ProviderFinanceEntry> entries;

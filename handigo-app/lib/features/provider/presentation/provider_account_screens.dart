@@ -1039,179 +1039,6 @@ _VerificationTone _identityTone(String value) => switch (value) {
   _ => _VerificationTone.pending,
 };
 
-class ProviderWalletScreen extends ConsumerWidget {
-  const ProviderWalletScreen({
-    this.asTab = false,
-    this.embedded = false,
-    this.actionsBuilder,
-    super.key,
-  });
-  final bool asTab;
-  final bool embedded;
-  final Widget Function(WalletInfo wallet)? actionsBuilder;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final wallet = ref.watch(providerWalletProvider);
-    final summary = ref.watch(providerWalletSummaryProvider);
-    void refresh() {
-      ref.invalidate(providerWalletProvider);
-      ref.invalidate(providerWalletSummaryProvider);
-      ref.invalidate(providerWalletTransactionsProvider);
-      ref.invalidate(providerWithdrawalsProvider);
-    }
-
-    final content = ListView(
-      key: const PageStorageKey('provider-wallet'),
-      padding: EdgeInsets.fromLTRB(16, embedded ? 12 : 16, 16, 28),
-      children: [
-        wallet.when(
-          loading: () => const AppLoading(),
-          error: (error, _) =>
-              AppMessage(message: _message(error), onRetry: refresh),
-          data: (value) => ProviderWalletBalanceCard(
-            wallet: value,
-            summary: summary.asData?.value,
-            summaryLoading: summary.isLoading,
-            compact: embedded,
-            actions: actionsBuilder?.call(value),
-          ),
-        ),
-        const SizedBox(height: 20),
-        AccountDetailSectionTitle(
-          'Lịch sử giao dịch',
-          subtitle: embedded
-              ? null
-              : 'Các biến động số dư ví theo thời gian gần nhất.',
-        ),
-        ref
-            .watch(providerWalletTransactionsProvider)
-            .when(
-              loading: () => const LinearProgressIndicator(),
-              error: (error, _) => AppMessage(
-                message: _message(error),
-                onRetry: () =>
-                    ref.invalidate(providerWalletTransactionsProvider),
-              ),
-              data: (page) => page.items.isEmpty
-                  ? const AppMessage(message: 'Chưa có giao dịch ví.')
-                  : Column(
-                      children: page.items.map((item) {
-                        final isOut = item.direction != 'in';
-                        final color = isOut
-                            ? Theme.of(context).colorScheme.error
-                            : const Color(0xFF198754);
-                        return Card(
-                          margin: const EdgeInsets.only(top: 10),
-                          color: accountSurface,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            side: const BorderSide(color: accountDivider),
-                          ),
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.fromLTRB(
-                              12,
-                              8,
-                              16,
-                              8,
-                            ),
-                            leading: Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: color.withValues(alpha: .12),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                isOut
-                                    ? Icons.arrow_downward_rounded
-                                    : Icons.arrow_upward_rounded,
-                                color: color,
-                              ),
-                            ),
-                            title: Text(
-                              item.description ?? _transactionType(item.type),
-                              maxLines: embedded ? 2 : 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: Text(
-                              item.createdAt == null
-                                  ? ''
-                                  : _date(item.createdAt),
-                              style: const TextStyle(color: accountMuted),
-                            ),
-                            trailing: Text(
-                              '${isOut ? '-' : ''}${_money(item.amount)}',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: color,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-            ),
-        const SizedBox(height: 24),
-        AccountDetailSectionTitle(
-          'Yêu cầu rút tiền',
-          subtitle: embedded
-              ? null
-              : 'Theo dõi trạng thái duyệt và tài khoản nhận tiền.',
-        ),
-        ref
-            .watch(providerWithdrawalsProvider)
-            .when(
-              loading: () => const LinearProgressIndicator(),
-              error: (error, _) => AppMessage(
-                message: _message(error),
-                onRetry: () => ref.invalidate(providerWithdrawalsProvider),
-              ),
-              data: (page) => page.items.isEmpty
-                  ? const AppMessage(message: 'Chưa có yêu cầu rút tiền.')
-                  : Column(
-                      children: page.items
-                          .map(
-                            (item) => Card(
-                              margin: const EdgeInsets.only(top: 8),
-                              child: ListTile(
-                                leading: const Icon(
-                                  Icons.payments_outlined,
-                                  color: accountPrimary,
-                                ),
-                                title: Text(_money(_number(item['amount']))),
-                                subtitle: Text(
-                                  '${_transactionStatus(item['status'] as String?)} • ${_date(item['createdAt'])}',
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-            ),
-      ],
-    );
-    if (embedded) return content;
-    return AccountDetailScaffold(
-      title: 'Ví Handigo',
-      showBackButton: !asTab,
-      actions: [
-        IconButton(
-          tooltip: 'Làm mới ví',
-          onPressed: refresh,
-          icon: const Icon(Icons.refresh_rounded),
-        ),
-      ],
-      child: content,
-    );
-  }
-}
-
 class ProviderWalletBalanceCard extends StatelessWidget {
   const ProviderWalletBalanceCard({
     required this.wallet,
@@ -1235,7 +1062,6 @@ class ProviderWalletBalanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final currentBalance = wallet.balance;
-    final totalEarnings = wallet.totalEarnings ?? summary?.totalEarnings ?? 0;
     final totalWithdrawn =
         wallet.totalWithdrawn ?? summary?.totalWithdrawals ?? 0;
     final stats = [
@@ -1244,7 +1070,7 @@ class ProviderWalletBalanceCard extends StatelessWidget {
         wallet.pendingBalance,
         Icons.hourglass_top_rounded,
       ),
-      ('Tổng thu nhập', totalEarnings, Icons.trending_up_rounded),
+      ('Đã nạp', summary?.totalDeposited ?? 0.0, Icons.add_card_rounded),
       ('Đã rút', totalWithdrawn, Icons.payments_outlined),
     ];
     return Column(
@@ -2381,31 +2207,6 @@ List<String> _serviceLabels(dynamic value) => value is List
           .where((item) => item.isNotEmpty)
           .toList()
     : const [];
-String _transactionStatus(String? value) =>
-    {
-      'pending': 'Đang xử lý',
-      'completed': 'Hoàn tất',
-      'success': 'Thành công',
-      'approved': 'Đã duyệt',
-      'rejected': 'Đã từ chối',
-      'failed': 'Thất bại',
-      'cancelled': 'Đã hủy',
-    }[value] ??
-    value ??
-    '';
-String _transactionType(String value) =>
-    {
-      'deposit': 'Nạp tiền vào ví',
-      'payment': 'Thanh toán đơn hàng',
-      'refund': 'Hoàn tiền',
-      'provider_earning': 'Thu nhập dịch vụ sau phí',
-      'provider_weekly_reward': 'Tiền thưởng tuần',
-      'platform_fee': 'Phí nền tảng',
-      'withdraw': 'Rút tiền',
-      'withdraw_rejected': 'Hoàn tiền rút bị từ chối',
-      'adjustment': 'Điều chỉnh số dư',
-    }[value] ??
-    value;
 double _number(dynamic value) =>
     value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
 String _money(double value) => NumberFormat.currency(

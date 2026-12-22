@@ -5,6 +5,7 @@ import type {
 } from "./dashboard.types";
 import {
   Banknote,
+  ChartNoAxesCombined,
   Bell,
   CalendarCheck,
   ClipboardList,
@@ -47,6 +48,7 @@ export const providerNavItems: DashboardNavItem[] = [
   },
   { icon: CalendarCheck, label: "Lịch làm việc", path: "/provider/schedule" },
   { icon: Banknote, label: "Ví", path: "/provider/wallet" },
+  { icon: ChartNoAxesCombined, label: "Thu nhập", path: "/provider/income" },
   {
     icon: Landmark,
     label: "Tài khoản ngân hàng",

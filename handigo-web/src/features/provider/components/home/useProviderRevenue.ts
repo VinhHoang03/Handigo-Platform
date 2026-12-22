@@ -2,6 +2,7 @@ import { useToastFeedback } from "@/components/common/Toast";
 import { useEffect, useState } from "react";
 import {
   providerDashboardApi,
+  type ProviderEarnings,
   type ProviderEarningPoint,
   type ProviderMonthlyEarningPoint,
 } from "../../api/providerDashboard.api";
@@ -15,7 +16,9 @@ import {
 } from "./providerHome.utils";
 
 /** Doanh thu theo tuần, tháng hoặc năm cho biểu đồ trang chủ nhà cung cấp. */
-export function useProviderRevenue() {
+export function useProviderRevenue(pageSize = 1) {
+  const [page, setPage] = useState(1);
+  const [report, setReport] = useState<ProviderEarnings>();
   const [revenuePeriod, setRevenuePeriodState] = useState<RevenuePeriod>("week");
   const [revenueWeek, setRevenueWeekState] = useState(() => revenueWeekKey(new Date()));
   const [revenueMonth, setRevenueMonthState] = useState(() => dateKey(new Date()).slice(0, 7));
@@ -44,9 +47,10 @@ export function useProviderRevenue() {
     let cancelled = false;
 
     providerDashboardApi
-      .earnings(queryStart, queryEnd)
+      .earnings(queryStart, queryEnd, page, pageSize)
       .then((result) => {
         if (!cancelled) {
+          setReport(result);
           setRevenueEarnings(result.earningsByDay);
           setMonthlyRevenueEarnings(result.earningsByMonth);
           setGrossRevenue(result.completedOrders?.grossAmount);
@@ -67,12 +71,13 @@ export function useProviderRevenue() {
     return () => {
       cancelled = true;
     };
-  }, [queryEnd, queryStart, setEarningsError]);
+  }, [queryEnd, queryStart, page, pageSize, revenuePeriod, setEarningsError]);
 
   const setRevenuePeriod = (period: RevenuePeriod) => {
     if (period === "custom" && !customRevenueRange) return;
     if (period === revenuePeriod) return;
     setRevenuePeriodState(period);
+    setPage(1);
     setIsLoadingEarnings(true);
     setEarningsError(null);
   };
@@ -81,6 +86,7 @@ export function useProviderRevenue() {
     if (year === revenueYear && revenuePeriod === "year") return;
     setRevenueYearState(year);
     setRevenuePeriodState("year");
+    setPage(1);
     setIsLoadingEarnings(true);
     setEarningsError(null);
   };
@@ -90,6 +96,7 @@ export function useProviderRevenue() {
     if (week === revenueWeek && revenuePeriod === "week") return;
     setRevenueWeekState(week);
     setRevenuePeriodState("week");
+    setPage(1);
     setIsLoadingEarnings(true);
     setEarningsError(null);
   };
@@ -99,6 +106,7 @@ export function useProviderRevenue() {
     if (month === revenueMonth && revenuePeriod === "month") return;
     setRevenueMonthState(month);
     setRevenuePeriodState("month");
+    setPage(1);
     setIsLoadingEarnings(true);
     setEarningsError(null);
   };
@@ -111,6 +119,7 @@ export function useProviderRevenue() {
     ) return;
     setCustomRevenueRange(range);
     setRevenuePeriodState("custom");
+    setPage(1);
     setIsLoadingEarnings(true);
     setEarningsError(null);
   };
@@ -133,6 +142,13 @@ export function useProviderRevenue() {
   );
 
   return {
+    report,
+    changePage: (next: number) => {
+      if (next === page) return;
+      setPage(next);
+      setIsLoadingEarnings(true);
+      setEarningsError(null);
+    },
     revenuePeriod,
     setRevenuePeriod,
     revenueWeek,
