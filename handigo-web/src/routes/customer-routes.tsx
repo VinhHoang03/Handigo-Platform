@@ -2,6 +2,7 @@ import { lazy } from "react";
 import { Route } from "react-router-dom";
 import { RouteGuard } from "@/components/common/RouteGuard";
 import { HomeRoute, WalletPage, CaseManagementPage } from "./shared-lazy-pages";
+const CustomerDashboardPage = lazy(() => import("@/features/customer/pages/CustomerDashboardPage"));
 const CustomerRewardsPage = lazy(() => import("@/features/rewards/pages/CustomerRewardsPage"));
 const PaymentReturnPage = lazy(() => import("@/features/booking/pages/PaymentReturnPage"));
 
@@ -51,6 +52,7 @@ export function CustomerRoutes() {
       <Route path="/customer/bookings/success" element={<RouteGuard roles={["CUSTOMER"]}><PaymentReturnPage /></RouteGuard>} />
       <Route path="/payment/success" element={<RouteGuard roles={["CUSTOMER"]}><PaymentReturnPage /></RouteGuard>} />
       <Route path="/payment/cancel" element={<RouteGuard roles={["CUSTOMER"]}><PaymentReturnPage /></RouteGuard>} />
+      <Route path="/customer/dashboard" element={<RouteGuard roles={["CUSTOMER"]}><CustomerDashboardPage /></RouteGuard>} />
       <Route path="/customer/rewards" element={<RouteGuard roles={["CUSTOMER"]}><CustomerRewardsPage /></RouteGuard>} />
       <Route
         path="/customer/bookings"

@@ -42,6 +42,7 @@ function harness({ legacy = false, qrFailure = false, reconcilePaid = false } = 
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   vm.runInNewContext(compiled, { exports: exported, require: (name) => {
     if (name === 'react') return react;
+    if (name === '@/components/common/Toast') return { useToastFeedback: initial => react.useState(initial) };
     if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
     if (name.includes('booking.api')) return { bookingApi };
     if (name.includes('apiError')) return { getErrorMessage: (error) => error.message };

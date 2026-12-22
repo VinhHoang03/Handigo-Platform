@@ -2,7 +2,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { Readable, Writable } = require('node:stream');
 
-const cloudPath = require.resolve('../dist/configs/cloudinary');
+require('ts-node').register({ transpileOnly: true, project: require.resolve('../tsconfig.json') });
+const cloudPath = require.resolve('../src/configs/cloudinary');
 let resources = [];
 let uploadCount = 0;
 let uploadResult = null;
@@ -24,13 +25,13 @@ const cloud = {
 };
 require.cache[cloudPath] = { id: cloudPath, filename: cloudPath, loaded: true, exports: { __esModule: true, default: cloud, isCloudinaryConfigured: true } };
 const url = id => `https://res.cloudinary.com/test-cloud/image/upload/v1/handigo/service-images/${id}.png`;
-const { Service } = require('../dist/models/service.model');
-const { serviceImageResponse } = require('../dist/utils/serviceImageResponse');
-const { Category } = require('../dist/models/category.model');
-const { createServiceSchema, updateServiceSchema } = require('../dist/validations/service.validator');
-const { validateServiceImageMetadata, validateNewServiceImages } = require('../dist/services/serviceImage.service');
-const { createService, updateService } = require('../dist/services/service.service');
-const { uploadServiceImage } = require('../dist/middlewares/serviceImageUpload.middleware');
+const { Service } = require('../src/models/service.model');
+const { serviceImageResponse } = require('../src/utils/serviceImageResponse');
+const { Category } = require('../src/models/category.model');
+const { createServiceSchema, updateServiceSchema } = require('../src/validations/service.validator');
+const { validateServiceImageMetadata, validateNewServiceImages } = require('../src/services/serviceImage.service');
+const { createService, updateService } = require('../src/services/service.service');
+const { uploadServiceImage } = require('../src/middlewares/serviceImageUpload.middleware');
 const base = { categoryId: '507f1f77bcf86cd799439011', name: 'Dịch vụ thử', slug: 'dich-vu-thu', serviceType: 'fixed_price' };
 const id = '507f1f77bcf86cd799439012';
 

@@ -5,10 +5,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 const mongoose = require('mongoose');
-const { bookingSchema } = require('../dist/ai/tools/implementations/booking.schemas');
-const { bookingDraftPatchSchema, updateBookingDraft, readyBookingArguments } = require('../dist/ai/agent/booking-draft');
-const { vietnamesePhoneSchema, personNameSchema } = require('../dist/validations/user.validator');
-const bookingPolicy = require('../dist/utils/bookingPolicy');
+require('ts-node').register({ transpileOnly: true, project: require.resolve('../tsconfig.json') });
+const { bookingSchema } = require('../src/ai/tools/implementations/booking.schemas');
+const { bookingDraftPatchSchema, updateBookingDraft, readyBookingArguments } = require('../src/ai/agent/booking-draft');
+const { vietnamesePhoneSchema, personNameSchema } = require('../src/validations/user.validator');
+const bookingPolicy = require('../src/utils/bookingPolicy');
 
 // Chạy service thật với dữ liệu giả, không kết nối database, AI hoặc thanh toán.
 function load(relative, mocks) {
@@ -50,7 +51,7 @@ test('Thao tác sửa từ giao diện và schema công cụ AI đều nhận s�
   const { bookingActionSchema } = load('ai/agent/booking-actions.ts', {
     zod: { z },
     './booking-draft': { bookingDraftPatchSchema },
-    './booking-plan': require('../dist/ai/agent/booking-plan'),
+    './booking-plan': require('../src/ai/agent/booking-plan'),
     '../tools/implementations/booking.schemas': { idSchema: z.string() },
     '../../services/agentFeedback.service': { agentFeedbackSchema: z.object({}) },
   });
@@ -87,7 +88,7 @@ test('Giữ số khi sửa bản nháp, đổi địa chỉ, tạm dừng/tiếp
 
 function bookingFixture() {
   const { AgentBookingService } = load('services/agentBooking.service.ts', {
-    '../utils/appError': require('../dist/utils/appError'),
+    '../utils/appError': require('../src/utils/appError'),
     '../models/address.model': { Address: { findOne: async filter => {
       assert.equal(filter.userId, userId); return address;
     } } },
@@ -117,8 +118,8 @@ function orderFixture() {
     mongoose,
     crypto: require('node:crypto'),
     '../validations/user.validator': { vietnamesePhoneSchema, personNameSchema },
-    '../utils/appError': require('../dist/utils/appError'),
-    '../utils/actionPreconditionError': require('../dist/utils/actionPreconditionError'),
+    '../utils/appError': require('../src/utils/appError'),
+    '../utils/actionPreconditionError': require('../src/utils/actionPreconditionError'),
     '../utils/bookingPolicy': bookingPolicy,
     './penaltyPolicy.service': { assertFeatureAllowed: async () => {} },
     '../models/service.model': { Service: { findOne: async () => service } },

@@ -41,6 +41,23 @@ async function configure(feature, adminId, customPolicy = policy()) {
   return service.changeConfig(feature, String(adminId), saved.revision, { enabled: true });
 }
 const input = (f, preview = false) => ({ feature: 'provider_application', sourceType: 'provider_application', sourceId: String(f.application._id), preview });
+async function assertComplaintNotifications(report, statuses) {
+  const titles = {
+    under_review: 'Khiếu nại đang được xem xét',
+    evidence_requested: 'Khiếu nại cần bổ sung bằng chứng',
+    confirmed: 'Khiếu nại đã được xác nhận',
+    rejected: 'Khiếu nại đã bị từ chối',
+    resolved: 'Khiếu nại đã kết thúc',
+  };
+  const notifications = await Notification.find().sort({ _id: 1 }).lean();
+  assert.deepEqual(notifications.map(item => item.title), statuses.map(status => titles[status]));
+  for (const item of notifications) {
+    assert.equal(item.type, 'SYSTEM');
+    assert.equal(String(item.userId), String(report.reporterId));
+    assert.equal(String(item.data.reportId), String(report._id));
+  }
+}
+
 async function complaintFixture(st, options = {}) {
   const f = await fixture();
   const { Order } = require('../src/models/order.model');
@@ -330,7 +347,7 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
         assert.equal(result.status, 'stale', result.error);
         assert.equal(updated.resolutionNote, scenario === 'admin_handled' ? 'Admin đã xử lý trước.' : null);
       } else { assert.equal(result.status, 'manual', result.error); assert.equal(updated.status, 'under_review'); }
-      assert.equal(await Notification.countDocuments(), 0);
+      await assertComplaintNotifications(report, updated.status === 'under_review' ? ['under_review'] : []);
     });
     await clean();
   }
@@ -414,7 +431,8 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
       const assessment = await models.AdminAIAssessment.findById(f.job._id);
       assert.equal(String(assessment.adminDecision.actorId), String(f.admin._id)); assert.equal(assessment.adminDecision.completedTasks.length, 1);
       await assert.rejects(decideComplaint(String(f.job._id), String(f.admin._id), decision), error => error.statusCode === 409);
-      assert.equal(updated.createdViolationId, null); assert.equal(await Notification.countDocuments(), 0);
+      assert.equal(updated.createdViolationId, null);
+      await assertComplaintNotifications(f.report, status === 'under_review' ? ['under_review'] : ['under_review', status]);
     });
   }
   for (const scenario of ['unfinished', 'missing', 'preview', 'source_changed', 'cancelled', 'locked_admin', 'rollback', 'concurrent']) {

@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
+    "dev:test": "node --env-file=.env.test.local src/scripts/testBackend.cjs serve",
+    "test:seed": "node --env-file=.env.test.local src/scripts/testBackend.cjs seed",
+    "test": "node ../scripts/run-tests.mjs backend",
+    "test:integration": "node ../scripts/run-tests.mjs integration",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "start": "node dist/server.js",
     "build": "tsc && tsc-alias",

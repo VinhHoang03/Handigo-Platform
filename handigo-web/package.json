@@ -7,6 +7,10 @@
     "node": ">=20"
   },
   "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report",
+    "test": "node ../scripts/run-tests.mjs web",
+    "test:browser": "node ../scripts/run-tests.mjs browser",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
@@ -35,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/container-queries": "^0.1.1",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/postcss": "^4.3.0",
@@ -48,6 +53,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
+    "mongodb-memory-server-core": "^10.4.3",
     "postcss": "^8.5.15",
     "tailwindcss": "^4.3.0",
     "typescript": "~6.0.2",

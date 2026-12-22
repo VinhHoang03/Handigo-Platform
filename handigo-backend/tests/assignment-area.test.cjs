@@ -21,9 +21,11 @@ const address = {
 };
 const { withAssignmentArea } = load('utils/orderAddress.ts');
 
-test('KH-41: địa chỉ dùng một lần trả khu vực và loại bỏ toàn bộ snapshot riêng tư', () => {
+test('KH-41: đề nghị riêng trả địa chỉ thực hiện, không kèm thông tin liên hệ, ghi chú hay tọa độ', () => {
   const value = withAssignmentArea({ _id: 'don', addressId: null, addressSnapshot: address });
-  assert.equal(JSON.stringify(value), JSON.stringify({ _id: 'don', addressId: { _id: null, ward: address.ward, province: address.province } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(value)), { _id: 'don', addressId: {
+    _id: null, fullAddress: address.fullAddress, ward: address.ward, province: address.province,
+  } });
   assert.equal(value.addressSnapshot, undefined);
 });
 
@@ -32,7 +34,8 @@ test('KH-41: snapshot được ưu tiên; địa chỉ cũ và địa chỉ bị
   const value = withAssignmentArea({ addressId: saved, addressSnapshot: address });
   assert.equal(value.addressId.ward, address.ward);
   assert.equal(value.addressId._id, 'dia-chi');
-  assert.equal(value.addressId.fullAddress, undefined);
+  assert.equal(value.addressId.fullAddress, address.fullAddress);
+  assert.deepEqual(Object.keys(value.addressId).sort(), ['_id', 'fullAddress', 'province', 'ward']);
   assert.equal(withAssignmentArea({ addressId: saved }).addressId.ward, 'Phường hiện tại');
   assert.equal(withAssignmentArea({ addressId: null }).addressId._id, null);
   assert.equal(withAssignmentArea(null), null);

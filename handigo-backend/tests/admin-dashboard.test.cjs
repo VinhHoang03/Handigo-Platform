@@ -267,8 +267,9 @@ test('Badge sidebar chỉ đếm hàng đợi chưa xử lý, loại dữ liệu
   const count = (name, value) => ({ countDocuments: async filter => { filters[name] = filter; return value; } });
   const service = serviceContext({
     ProviderApplication: count('applications', 2), SupportTicket: count('support', 3),
-    Complaint: count('complaints', 4), ServiceSuggestion: count('suggestions', 5),
-    Order: count('orders', 6), Report: count('reports', 7), Refund: count('refunds', 8),
+    ServiceSuggestion: count('suggestions', 5),
+    Order: count('orders', 6), Refund: count('refunds', 8),
+    Report: { countDocuments: filter => (filter.reportType ? count('complaints', 4) : count('reports', 7)).countDocuments(filter) },
     WithdrawRequest: { aggregate: async pipeline => { filters.withdrawals = pipeline[0].$match; return [{ count: 9, amount: 100000 }]; } },
   });
   const result = await service.getAdminPendingCounts();
@@ -282,7 +283,9 @@ test('Badge sidebar chỉ đếm hàng đợi chưa xử lý, loại dữ liệu
   assert.equal(result.withdrawals, 9);
   for (const filter of Object.values(filters)) assert.equal(filter.isDeleted, false);
   assert.deepEqual(plain(filters.applications.status.$in), ['pending', 'resubmitted']);
-  assert.deepEqual(plain(filters.reports.status.$in), ['pending', 'under_review']);
+  assert.equal(filters.complaints.reportType, 'service_quality');
+  assert.deepEqual(plain(filters.reports.status.$in), ['pending', 'evidence_requested', 'under_review']);
+  assert.deepEqual(plain(filters.complaints.status), plain(filters.reports.status));
   assert.deepEqual(plain(filters.refunds.status.$in), ['failed', 'manual_review']);
   assert.equal(filters.withdrawals.status, 'pending');
   assert.equal(filters.support.responses.$not.$elemMatch.responderRole, 'ADMIN');

@@ -21,8 +21,10 @@ try {
     transform: { jsx: 'react-jsx' },
     plugins: [{ name: 'giao-dich-gia-lap', resolveId(id) {
       if (id === 'test:qr' || id.includes('booking.api') || id.includes('authenticatedSocket')) return '\0' + id;
+      if (id === '@/components/common/Toast') return '\0qr-toast';
       if (id === '@/utils/apiError') return path.join(root, 'src/utils/apiError.ts');
     }, load(id) {
+      if (id === '\0qr-toast') return "export { useState as useToastFeedback } from 'react';";
       if (id === '\0test:qr') return `
         import React from 'react'; import { createRoot } from 'react-dom/client';
         import { AgentPayosCheckout } from ${JSON.stringify(component)};
