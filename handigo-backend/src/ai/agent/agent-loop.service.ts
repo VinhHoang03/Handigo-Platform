@@ -1,6 +1,6 @@
 import { AppError } from "../../utils/appError";
 import { ActionPreconditionError } from "../../utils/actionPreconditionError";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { isDeepStrictEqual } from "node:util";
 import { withAgentTimeout } from "./timeout";
 import type { LLMProvider } from "../llm/llm.interface";
@@ -355,6 +355,14 @@ export class AgentLoop {
         const last = session.conversation[session.conversation.length - 1];
         const failure = last?.role === "tool" ? JSON.parse(last.content) as { error?: string } : undefined;
         return this.reply(session, session.recovery ? "FAILED" : "WAITING_USER_INPUT", failure?.error ?? "Chưa thể xử lý đơn đã chọn. Vui lòng thử lại.");
+      }
+      if (tool.name === "get_booking") {
+        const order = z.object({ orderCode: z.string(),
+          status: z.enum(["created", "accepted", "in_progress", "completed", "cancelled"]),
+          paymentStatus: z.enum(["unpaid", "partially_paid", "paid", "refunded"]) }).parse(session.collectedInformation.get_booking);
+        const statuses = { created: "Chờ xử lý", accepted: "Thợ đã nhận", in_progress: "Đang thực hiện", completed: "Đã hoàn thành", cancelled: "Đã hủy" };
+        const payments = { unpaid: "Chưa thanh toán", partially_paid: "Đã thanh toán một phần", paid: "Đã thanh toán", refunded: "Đã hoàn tiền" };
+        return this.reply(session, "COMPLETED", `Đơn ${order.orderCode} hiện có trạng thái ${statuses[order.status].toLocaleLowerCase("vi-VN")}. ${payments[order.paymentStatus]}.`);
       }
       if (tool.name === "search_my_bookings" || tool.name === "get_previous_providers") {
         const result = bookingSearchResult(session, args, tool.name);

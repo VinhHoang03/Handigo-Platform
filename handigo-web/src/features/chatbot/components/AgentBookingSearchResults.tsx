@@ -61,10 +61,11 @@ export function AgentBookingSearchResults({ result, disabled, paginationDisabled
           }}>Chọn thợ này</button>}
           {canRebook && <button type="button" className={buttonClass} disabled={disabled} aria-expanded={canKeepProvider ? rebookId === item.orderId : undefined}
             onClick={() => canKeepProvider ? setRebookId(rebookId === item.orderId ? null : item.orderId) : send("Đặt lại", item)}>Đặt lại</button>}
-          {(canChooseProvider || canRebook || canReadQuotation || canReadRefund) && <details className="group min-w-0">
+          {(!previousProviders || canChooseProvider || canRebook || canReadQuotation || canReadRefund) && <details className="group min-w-0">
             <summary className={`${buttonClass} flex cursor-pointer list-none items-center justify-center gap-2 [&::-webkit-details-marker]:hidden`}>Tùy chọn<ChevronDown size={14} aria-hidden="true" className="group-open:rotate-180" /></summary>
             <div className="mt-2 grid gap-2">
               {(canChooseProvider || canRebook) && detailLink}
+              {!previousProviders && <button type="button" className={buttonClass} disabled={disabled} onClick={() => send("Xem trạng thái", item)}>Xem trạng thái mới nhất</button>}
               {canReadQuotation && <button type="button" className={buttonClass} disabled={disabled} onClick={() => send("Xem báo giá", item)}>Xem báo giá</button>}
               {canReadRefund && <button type="button" className={buttonClass} disabled={disabled} onClick={() => send("Tra hoàn tiền", item)}>Tra hoàn tiền</button>}
             </div>

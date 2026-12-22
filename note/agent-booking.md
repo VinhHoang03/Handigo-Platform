@@ -106,7 +106,25 @@ Bằng chứng:
 1. **E2E giao diện tài khoản thật:** đăng nhập, hội thoại nhiều lượt, reload/mở lại, draft, preview, xác nhận/từ chối, ảnh và Thử lại trên web/mobile. Công cụ tương tác hiện chưa có browser khả dụng; kiểm thử component và HTTP không thay bước này.
 2. **Nghiệp vụ tích hợp:** dùng môi trường/tài khoản và phương thức thanh toán thử nghiệm phù hợp để kiểm tra tạo/hủy đơn, QR/tiền về đồng thời, đổi thợ, hỗ trợ/khiếu nại/đánh giá. Hiện không tạo giao dịch thử vào dữ liệu thật để nghiệm thu; fixture service không chứng minh PayOS hoặc CAS nghiệp vụ thật.
 3. **Diễn tập sự cố và phát hành:** gián đoạn quanh service/commit/lease/subscription, failover Atlas và thu hẹp rollout trong môi trường phù hợp. Giữ runtime đọc được checkpoint/frame cũ; chưa có bằng chứng nghiệm thu toàn bộ các trường hợp này.
-4. **Cuối cùng — tải và ngưỡng:** đo đồng thời, tài liệu tăng, p50/p95, token/embedding/storage và chi phí; chốt SLO/ngân sách/ngưỡng theo số liệu. Chưa tự gán ngưỡng hoặc đơn giá thị trường.
+4. **Tải và ngưỡng:** backend đã điều tiết lượt gọi AI của khách hàng theo bảng cấu hình bên dưới. Đo đồng thời, p50/p95, token và chi phí trên môi trường thử nghiệm có hạn mức tương đương trước khi chốt ngưỡng production.
+
+### Hạn mức dùng chung của Trợ lý Handigo
+
+Mọi tiến trình phục vụ `/ai/messages` dùng chung bảng đếm trong collection `ai_customer_provider_capacity` trên MongoDB của backend. Collection chỉ chứa mã nhà cung cấp, số liệu dự trữ và thời gian. Tài khoản MongoDB của ứng dụng cần được ghi vào collection này. Các tiến trình cùng môi trường cần dùng cùng cấu hình hạn mức và cùng database.
+
+| Biến cấu hình backend | Mặc định | Tác dụng |
+| --- | --- | --- |
+| `AI_AGENT_CAPACITY_ENABLED` | Bật | Đặt `false` để tạm tắt bộ điều tiết. |
+| `AI_AGENT_MAX_CONCURRENT` | 6 | Lượt gọi đồng thời theo nhà cung cấp, tính chung các tiến trình. |
+| `AI_AGENT_REQUESTS_PER_MINUTE` | 60 | Số lượt giữ chỗ trong cửa sổ trượt 60 giây. Lượt đang chạy tiếp tục giữ chỗ đến khi kết thúc hoặc hết thời hạn. |
+| `AI_AGENT_TOKENS_PER_MINUTE` | 250.000 | Token đã dự trữ và đã dùng trong cửa sổ trượt theo nhà cung cấp. |
+| `AI_AGENT_TOKENS_PER_DAY` | 5.000.000 | Ngân sách token theo nhà cung cấp, làm mới lúc 00:00 UTC. |
+| `AI_AGENT_QUEUE_SIZE` | 24 | Số lượt tối đa đang kiểm tra hoặc chờ chỗ trên mỗi tiến trình. |
+| `AI_AGENT_QUEUE_WAIT_MS` | 1.200 | Thời gian chờ chỗ giữa các lần kiểm tra. Đặt `0` để chỉ kiểm tra một lần. |
+
+Backend dự trữ token trước khi gọi, cập nhật theo số nhà cung cấp báo về và giữ mức dự trữ khi thiếu số liệu. Với ảnh, mức dự trữ đầu vào là ước lượng theo số ảnh. Ngưỡng trên là cấu hình khởi điểm của ứng dụng. Hạn mức dự án của nhà cung cấp và hóa đơn thực tế vẫn cần theo dõi riêng, nhất là khi các tính năng khác dùng chung tài khoản AI.
+
+Khi nhà cung cấp trả `429`, backend tạm ngừng nhận lượt mới cho nhà cung cấp đó theo `Retry-After` nếu nhận được, hoặc 15 giây. Câu hỏi FAQ hợp lệ và tra cứu trạng thái đơn bằng nghiệp vụ vẫn chạy độc lập với bộ điều tiết. Log LangGraph nghiệp vụ có bước `provider_admission` để đo thời gian chờ và lỗi cấp chỗ, bước `provider_model` để đếm lượt thực sự gọi mô hình hội thoại, cùng số token do nhà cung cấp trả về.
 5. **Chính sách vận hành:** chốt sao lưu, thời hạn giữ lịch sử/checkpoint, người duyệt tài liệu và đầu nhận cảnh báo. Không bật tự xóa dữ liệu.
 
 Cảnh báo dependency khi chạy lại `npm audit --audit-level=high` ngày 27/10/2026 vẫn là 14 (1 critical, 10 high, 3 moderate), chưa được xử lý trong phạm vi tái cấu trúc. Cần rà soát bảo trì trước phát hành production; không tự nâng hàng loạt dependency.

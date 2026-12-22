@@ -114,7 +114,7 @@ export function ChatbotPanel({
     onCheck={onCheckPayment} onChangeMethod={paymentActionsAllowed ? onChangePaymentMethod : undefined}
     onTopUp={paymentActionsAllowed ? () => openTool("wallet") : undefined}
     onCancel={paymentActionsAllowed ? onCancelPayment : undefined} /> : null;
-  const statusLabel = isLoading ? "Đang tải cuộc trò chuyện" : isReplying ? activity || "Đang xử lý yêu cầu"
+  const statusLabel = isLoading ? "Đang tải cuộc trò chuyện" : isReplying ? ""
     : error ? recoverableError ? "Bạn có thể thử lại hoặc gửi yêu cầu khác" : "Cần thử lại yêu cầu" : taskBlocked ? "Cần kiểm tra kết quả"
     : pendingConfirmation ? "Chờ bạn xác nhận" : "";
   const renderConfirmation = (action: AgentConfirmation, readOnly: boolean) => audience === "CUSTOMER" && action.tool === "create_booking" && !readOnly
@@ -170,7 +170,7 @@ export function ChatbotPanel({
         </div>
       </header>
       {!history && statusLabel && <div className="flex shrink-0 items-center gap-2 border-b border-outline-variant/20 bg-surface-container-low/60 px-4 py-2.5 text-xs text-on-surface-variant sm:px-5" role="status">
-        {isLoading || isReplying ? <LoaderCircle size={13} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none text-primary" />
+        {isLoading ? <LoaderCircle size={13} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none text-primary" />
           : <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${error || taskBlocked ? "bg-error" : "bg-primary"}`} />}
         <span className="min-w-0 flex-1 truncate">{statusLabel}</span>
       </div>}
