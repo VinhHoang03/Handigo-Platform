@@ -9,5 +9,6 @@ export const adminAI = {
   run: async (input: { feature: Feature; sourceType: SourceType; sourceId: string; preview: boolean; from?: string; to?: string }) => data<Assessment>(await api.post("/ai/admin/assessments", input)),
   sources: async (type: SourceType, email?: string) => data<Array<{ id: string; label: string; status: string }>>(await api.get("/ai/admin/sources", { params: { type, email } })),
   list: async (feature: Feature, page: number, status?: string, sourceId?: string) => data<{ items: Assessment[]; totalPages: number; total: number }>(await api.get("/ai/admin/assessments", { params: { feature, page, limit: 5, status: status || undefined, sourceId } })),
+  detail: async (id: string) => data<Assessment>(await api.get(`/ai/admin/assessments/${id}`)),
   decideComplaint: async (id: string, input: ComplaintDecision) => data<{ assessmentId: string; sourceId: string; status: string }>(await api.post(`/ai/admin/assessments/${id}/complaint-decision`, input)),
 };

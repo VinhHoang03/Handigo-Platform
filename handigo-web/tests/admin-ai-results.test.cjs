@@ -40,6 +40,8 @@ const quote = JSON.stringify({ description: 'Sửa vòi nước và thay gioăng
   identityDeclared: { type: 'cccd' }, services: [{ id: sourceId, name: 'Sửa vòi nước' }], status: 'pending' });
 const item = { _id: 'luot-thu', sourceId, feature: 'provider_application', sourceType: 'provider_application', status: 'manual',
   outcome: 'manual_review', preview: false, revision: 1, createdAt: '2026-11-04T16:20:00Z', error: null,
+  policy: { criteria: [{ code: 'identity_images', kind: 'identity_images', description: 'Đủ ảnh giấy tờ' },
+    { code: 'relevance', kind: 'ai', description: 'Mô tả phù hợp với dịch vụ đăng ký' }] },
   checks: [{ code: 'identity_images', status: 'pass', reason: 'Đã có ảnh giấy tờ.' }, { code: 'relevance', status: 'pass', reason: 'Mô tả phù hợp.' }],
   output: { summary: 'Hồ sơ cần kiểm tra.', missingData: [], imageAnalyses: [], normalizedName: null, normalizedDescription: null,
     duplicateServiceIds: [sourceId], classification: null, timeline: [{ text: 'Đã gửi hồ sơ.', sourceIds: [`provider_application:${sourceId}`] }],
@@ -50,6 +52,7 @@ test('Kết quả dùng nhãn tiếng Việt, trình bày bằng chứng và ẩ
   const text = html.replace(/<[^>]*>/g, '');
   assert.match(text, /Đủ ảnh giấy tờ: Đạt/);
   assert.match(text, /Mô tả phù hợp với dịch vụ đăng ký: Đạt/);
+  assert.match(text, /Lượt này không lưu lý do chuyển Admin/);
   assert.match(text, /Mô tả: Sửa vòi nước và thay gioăng/);
   assert.match(text, /Số năm kinh nghiệm: 5 năm/);
   assert.match(text, /Căn cước công dân/);
@@ -76,6 +79,8 @@ test('Bằng chứng văn bản giữ nguyên, JSON lỗi không bị in thô, n
   assert.equal(presentation.evidenceLines('Mô tả sửa vòi nước.')[0], 'Mô tả sửa vòi nước.');
   assert.match(presentation.evidenceLines('{"description":')[0], /Vui lòng xem hồ sơ gốc/);
   assert.equal(presentation.criterionLabel({ ...item, policy: { criteria: [{ code: 'custom', description: 'Mô tả đúng phạm vi dịch vụ' }] } }, 'custom'), 'Mô tả đúng phạm vi dịch vụ');
+  assert.equal(presentation.criterionLabel({ ...item, policy: undefined }, 'identity_images'), 'Tiêu chí kiểm duyệt');
+  assert.equal(presentation.criterionLabel({ ...item, policy: { criteria: [{ code: 'identity_images', kind: 'experience_years', description: 'Đủ ảnh giấy tờ' }] } }, 'identity_images'), 'Số năm kinh nghiệm tự khai');
   assert.equal(presentation.sourceLabel(`payment:${sourceId}`), 'Thanh toán');
 });
 

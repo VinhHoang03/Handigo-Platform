@@ -8,11 +8,10 @@ export function sourceLabel(sourceId: string) {
 }
 
 export function criterionLabel(item: Assessment, code: string) {
-  const configured = item.policy?.criteria.find(rule => rule.code === code)?.description;
-  if (configured) return configured;
+  const configured = item.policy?.criteria.find(rule => rule.code === code);
+  if (configured) return configured.kind === "ai" ? configured.description : criterionLabels[configured.kind] || configured.description;
   if (code === "description_present") return "Đã có mô tả đăng ký";
-  if (code === "relevance") return item.feature === "provider_application" ? "Mô tả phù hợp với dịch vụ đăng ký" : "Nội dung gợi ý dịch vụ phù hợp";
-  return criterionLabels[code as keyof typeof criterionLabels] || (code === "description" ? "Mô tả dịch vụ" : "Tiêu chí kiểm duyệt");
+  return "Tiêu chí kiểm duyệt";
 }
 
 const textLabels: Record<string, string> = {

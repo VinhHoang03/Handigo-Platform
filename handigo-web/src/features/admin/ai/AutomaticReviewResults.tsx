@@ -3,11 +3,12 @@ import { useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Pagination } from "@/components/common/Pagination";
 import { adminAI } from "./adminAI.api";
-import { assessmentTitle, statusLabels, type Assessment, type Feature } from "./adminAI.types";
+import { assessmentTitle, statusLabels, type Assessment, type Feature, type Policy } from "./adminAI.types";
 import { AssessmentResult } from "./AssessmentResult";
 
 export function AutomaticReviewResults({ feature, onOpenSource }: { feature: Feature; onOpenSource?(): void }) {
   const [items, setItems] = useState<Assessment[]>([]);
+  const [policies, setPolicies] = useState<Partial<Record<string, Policy>>>({});
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(0);
   const [status, setStatus] = useState("");
@@ -41,7 +42,12 @@ export function AutomaticReviewResults({ feature, onOpenSource }: { feature: Fea
     {error && <div role="alert" className="text-sm text-error"><p>{error}</p><button type="button" className="min-h-11 font-semibold underline" onClick={() => { setLoading(true); setRefresh(value => value + 1); }}>Thử lại</button></div>}
     {!loading && !error && !items.length && <p className="rounded-xl border border-dashed border-outline-variant p-6 text-center text-sm text-on-surface-variant">{status ? "Không có kết quả ở trạng thái này." : "Chưa có lượt xử lý. Bạn có thể bắt đầu ở mục Chạy thử."}</p>}
     {!loading && !!items.length && <div className="space-y-2">
-      {items.map(item => <details key={item._id} className="group/result rounded-xl border border-outline-variant bg-surface-container-lowest">
+      {items.map(item => <details key={item._id} className="group/result rounded-xl border border-outline-variant bg-surface-container-lowest" onToggle={event => {
+        if (event.target !== event.currentTarget || !event.currentTarget.open || policies[item._id] || item.feature === "complaint_summary") return;
+        void adminAI.detail(item._id).then(({ policy }) => {
+          if (policy) setPolicies(current => ({ ...current, [item._id]: policy }));
+        }).catch(() => {});
+      }}>
         <summary className="flex cursor-pointer list-none items-start gap-3 rounded-lg p-3 hover:bg-surface-container-low focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:p-4 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1">
             <span className={`block wrap-anywhere text-sm font-semibold ${item.status === "error" ? "text-error" : ["manual", "stale"].includes(item.status) ? "text-warning" : "text-on-surface"}`}>{assessmentTitle(item)}</span>
@@ -50,7 +56,7 @@ export function AutomaticReviewResults({ feature, onOpenSource }: { feature: Fea
           </span>
           <ChevronDown size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-on-surface-variant group-open/result:rotate-180" />
         </summary>
-        <div className="border-t border-outline-variant/45 p-3 text-sm sm:p-4"><AssessmentResult item={item} inResultList onOpenSource={onOpenSource} /></div>
+        <div className="border-t border-outline-variant/45 p-3 text-sm sm:p-4"><AssessmentResult item={policies[item._id] ? { ...item, policy: policies[item._id] } : item} inResultList onOpenSource={onOpenSource} /></div>
       </details>)}
     </div>}
     {!loading && !error && <Pagination page={page} totalPages={pages} onChange={value => { setPage(value); setItems([]); setLoading(true); }} />}
