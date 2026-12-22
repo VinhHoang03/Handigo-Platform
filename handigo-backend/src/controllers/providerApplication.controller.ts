@@ -128,3 +128,12 @@ export const saveDraftApplication = async (req: Request, res: Response) => {
     return sendControllerError(res, error);
   }
 };
+
+export const deleteDraftApplication = async (req: Request, res: Response) => {
+  try {
+    await providerApplicationService.deleteDraftApplication(getUserId(req));
+    return res.json({ success: true, data: null, message: "Đã xóa bản nháp hồ sơ." });
+  } catch (error: unknown) {
+    return sendControllerError(res, error);
+  }
+};

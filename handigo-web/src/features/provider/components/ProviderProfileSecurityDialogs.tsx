@@ -29,7 +29,7 @@ export function ProviderIdentityDialog({
   onUpload: (
     field: "frontImageUrl" | "backImageUrl" | "passportImageUrl",
     file: File,
-  ) => void;
+  ) => Promise<boolean>;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {

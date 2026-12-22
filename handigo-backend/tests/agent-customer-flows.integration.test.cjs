@@ -4,11 +4,16 @@ const path = require('node:path');
 const os = require('node:os');
 require('ts-node/register/transpile-only');
 // Không khởi tạo gateway hoặc dùng thông tin xác thực thật trong bài test database.
-require.cache[require.resolve('../src/configs/payos.config.ts')] = { exports: { payos: {} } };
+const paymentRequests = {
+  create: async () => { throw new Error('Chưa cấu hình phản hồi thử nghiệm PayOS.'); },
+  get: async () => { throw new Error('Chưa cấu hình đối soát thử nghiệm PayOS.'); },
+};
+require.cache[require.resolve('../src/configs/payos.config.ts')] = { exports: { payos: { paymentRequests } } };
 const { MongoMemoryReplSet } = require(path.join(process.env.AGENT_CUSTOMER_TEST_RUNTIME || path.join(os.tmpdir(), 'handigo-agent-customer-test-runtime'), 'node_modules/mongodb-memory-server'));
 const mongoose = require('mongoose');
 const User = require('../src/models/user.model').default;
 const { Wallet } = require('../src/models/wallet.model');
+const { WalletTransaction } = require('../src/models/walletTransaction.model');
 const { BankAccount } = require('../src/models/bankAccount.model');
 const { WithdrawRequest } = require('../src/models/withdrawRequest.model');
 const { Address } = require('../src/models/address.model');
@@ -29,13 +34,16 @@ const { randomUUID } = require('node:crypto');
 const reportTools = require('../src/ai/tools/implementations/report.tools');
 const { createWithdrawalTool } = require('../src/ai/tools/implementations/withdrawal.tools');
 const addressTools = require('../src/ai/tools/implementations/address-book.tools');
+const { saveBookingAddressTool } = require('../src/ai/tools/implementations/booking-extras.tools');
+const { createWalletDepositTool, getWalletDepositStatusTool } = require('../src/ai/tools/implementations/customer-account.tools');
+const addressResolver = require('../src/services/agentAddressResolver.service');
 
 // Database replica tạm riêng để kiểm tra khóa, rollback và đồng thời; không kết nối database dự án.
 test('Luồng khách hàng mới với transaction MongoDB thật', { timeout: 180000 }, async t => {
   const replica = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { version: '7.0.24' } });
   try {
     await mongoose.connect(replica.getUri(), { dbName: 'handigo_agent_customer_flows_test' });
-    await Promise.all([User, Wallet, BankAccount, WithdrawRequest, Address, Report, Order, Conversation].map(model => model.init()));
+    await Promise.all([User, Wallet, WalletTransaction, BankAccount, WithdrawRequest, Address, Report, Order, Conversation].map(model => model.init()));
     const customer = await User.create({ email: 'customer@example.test', fullName: 'Nguyễn Văn An', role: 'CUSTOMER' });
     const other = await User.create({ email: 'other@example.test', fullName: 'Trần Văn Bình', role: 'CUSTOMER' });
     const admin = await User.create({ email: 'admin@example.test', fullName: 'Lê Văn Cường', role: 'ADMIN' });
@@ -171,14 +179,29 @@ test('Luồng khách hàng mới với transaction MongoDB thật', { timeout: 1
       assert.equal(await Report.countDocuments({ reporterId: user.id }), before + 1);
     });
 
-    await t.test('Hội thoại qua agent thật: chọn nhóm → xem trước → từ chối/hết hạn/xác nhận → chống lặp request', async () => {
+    await t.test('Hội thoại qua agent thật: chọn nhóm → xem trước → từ chối/hết hạn/xác nhận → chống lặp request', async st => {
       const image = 'https://res.cloudinary.com/demo/image/upload/v1/handigo/order-attachments/flow.png';
-      for (const name of ['create_report', 'add_report_evidence', 'cancel_report', 'create_withdrawal', 'delete_saved_address', 'set_default_address']) {
+      st.mock.method(addressResolver, 'resolveAgentAddress', async address => ({ ...address, latitude: 16.06, longitude: 108.22 }));
+      const paymentLinks = new Map();
+      const createPaymentLink = st.mock.method(paymentRequests, 'create', async ({ orderCode, amount }) => {
+        const paymentLinkId = `kiem-thu-nap-${orderCode}`;
+        paymentLinks.set(orderCode, { orderCode, amount, id: paymentLinkId, amountPaid: 0, status: 'PENDING' });
+        return { paymentLinkId, checkoutUrl: 'https://example.test/nap-vi', qrCode: 'qr-gia-lap' };
+      });
+      st.mock.method(paymentRequests, 'get', async orderCode => paymentLinks.get(orderCode));
+      for (const name of ['create_report', 'add_report_evidence', 'cancel_report', 'create_withdrawal', 'delete_saved_address', 'set_default_address', 'save_booking_address', 'create_wallet_deposit']) {
         for (const decision of ['REJECT', 'EXPIRED', 'CONFIRM']) {
           let args, currentState, tool, intent;
           if (name === 'create_withdrawal') {
             args = { amount: 10000, bankAccountId: String(bank._id) }; tool = createWithdrawalTool; intent = 'payment';
             currentState = async () => (await Wallet.findById(wallet._id)).balance;
+          } else if (name === 'save_booking_address') {
+            args = { fullAddress: `Địa chỉ thử ${randomUUID()}`, ward: 'Phường A', province: 'Đà Nẵng', recipientName: 'Nguyễn Văn An', recipientPhone: '0900000000', useForBooking: false };
+            tool = saveBookingAddressTool; intent = 'booking';
+            currentState = () => Address.countDocuments({ userId: user.id, fullAddress: args.fullAddress });
+          } else if (name === 'create_wallet_deposit') {
+            args = { amount: 50000 }; tool = createWalletDepositTool; intent = 'payment';
+            currentState = () => WalletTransaction.countDocuments({ userId: user.id, type: 'deposit' });
           } else if (name.includes('address')) {
             const address = await Address.create({ userId: user.id, fullAddress: `Địa chỉ thử ${randomUUID()}`, ward: 'Phường A', province: 'Đà Nẵng' });
             args = { addressId: String(address._id) }; intent = 'booking';
@@ -197,9 +220,14 @@ test('Luồng khách hàng mới với transaction MongoDB thật', { timeout: 1
             }
           }
           const before = await currentState(), session = newSession(randomUUID(), user.id);
+          const balanceBefore = (await Wallet.findById(wallet._id)).balance;
           session.uploadedAttachments = [image];
           const queue = [{ type: 'TOOL_CALL', tool: 'select_tool_group', arguments: { intent } }, { type: 'TOOL_CALL', tool: name, arguments: args }];
-          const provider = { generate: async () => { assert.ok(queue.length, `${name}: không gọi model thêm sau kết quả`); return queue.shift(); } };
+          const provider = { generate: async () => {
+            if (queue.length) return queue.shift();
+            if (name === 'save_booking_address' && decision === 'CONFIRM') return { type: 'FINAL', message: 'Đã lưu địa chỉ vào sổ địa chỉ.' };
+            assert.fail(`${name}: không gọi model thêm sau kết quả`);
+          } };
           const registry = new ToolRegistry({}, true).register(tool), records = new Map();
           const ledger = { find: async key => records.get(key.id) ?? null,
             reserve: async key => { const inserted = !records.has(key.id); if (inserted) records.set(key.id, { ...key, status: 'EXECUTING', startedAt: new Date().toISOString() }); return { inserted, record: records.get(key.id) }; },
@@ -219,8 +247,28 @@ test('Luồng khách hàng mới với transaction MongoDB thật', { timeout: 1
             const after = await currentState();
             await agent.send(user, session.id, request); assert.equal(await currentState(), after, `${name}: không ghi lặp request`);
             assert.equal(result.requiresReconciliation, false, name);
+            if (name === 'save_booking_address') {
+              assert.equal(after, 1);
+              assert.equal(await Address.countDocuments({ userId: otherUser.id, fullAddress: args.fullAddress }), 0);
+              assert.equal(session.bookingDraft ?? null, null);
+              assert.equal(result.state, 'COMPLETED');
+            }
+            if (name === 'create_wallet_deposit') {
+              assert.equal(createPaymentLink.mock.callCount(), 1);
+              const transaction = await WalletTransaction.findOne({ userId: user.id, type: 'deposit' });
+              assert.equal(transaction.status, 'pending');
+              assert.equal((await Wallet.findById(wallet._id)).balance, balanceBefore);
+              const statusArgs = { orderCode: transaction.gatewayOrderCode };
+              assert.equal((await getWalletDepositStatusTool.execute({ user }, statusArgs)).status, 'pending');
+              await assert.rejects(getWalletDepositStatusTool.execute({ user: otherUser }, statusArgs), /Không tìm thấy/);
+              Object.assign(paymentLinks.get(Number(statusArgs.orderCode)), { amountPaid: args.amount, status: 'PAID' });
+              assert.equal((await getWalletDepositStatusTool.execute({ user }, statusArgs)).status, 'success');
+              await getWalletDepositStatusTool.execute({ user }, statusArgs);
+              assert.equal((await Wallet.findById(wallet._id)).balance, balanceBefore + args.amount);
+            }
           } else {
             assert.equal(await currentState(), before, `${name}: ${decision} không ghi`);
+            if (name === 'create_wallet_deposit') assert.equal(createPaymentLink.mock.callCount(), 0);
             if (decision === 'EXPIRED') assert.notEqual(result.pendingConfirmation?.actionId, originalId, name);
           }
         }

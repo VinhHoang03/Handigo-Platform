@@ -18,7 +18,7 @@ function load(file, modules = {}, globals = {}) {
   return exports;
 }
 
-function hook(service, applicationId) {
+function hook(service, applicationId, withEditNumbers = async value => value) {
   const state = [];
   let cursor = 0;
   const react = {
@@ -38,18 +38,134 @@ function hook(service, applicationId) {
     useEffect() {},
   };
   const { useProviderApplication } = load('hooks/useProviderApplication.ts', {
-    react, '../services/providerApplication.service': { providerApplicationService: service },
-    '../api/providerApplication.api': { providerApplicationApi: { withEditNumbers: async value => value } },
+    react, axios: require('axios'),
+    '../services/providerApplication.service': { providerApplicationService: service },
+    '../api/providerApplication.api': { providerApplicationApi: { withEditNumbers } },
     '@/components/common/Toast': { useToastFeedback: (initial) => react.useState(initial) },
   });
   return () => { cursor = 0; return useProviderApplication(applicationId); };
 }
+
+test('Hồ sơ bị từ chối vẫn mở để chỉnh sửa khi dịch vụ bảo vệ số giấy tờ trả 503', async () => {
+  const application = { _id: 'bi-tu-choi', status: 'rejected', rejectionReason: 'Cần sửa thông tin' };
+  const restored = { ...application, identityDocument: { documentNumber: '123456789012' } };
+  const submissions = [];
+  let failure = { isAxiosError: true, response: {
+    status: 503, data: { code: 'IDENTITY_NUMBER_KEY_UNAVAILABLE' },
+  } };
+  const render = hook({
+    loadCategories: async () => [],
+    loadDetail: async () => application,
+    resubmit: async (id) => { submissions.push(id); },
+  }, application._id, async () => {
+    if (failure) throw failure;
+    return restored;
+  });
+
+  await render().loadData();
+  assert.equal(render().loadError, '');
+  assert.equal(render().loadedApplication, application);
+  assert.equal(render().identityNumbersUnavailable, true);
+  await assert.rejects(render().submit({}), /Cần khôi phục dịch vụ/);
+  assert.deepEqual(submissions, []);
+
+  failure = null;
+  await render().loadData();
+  assert.equal(render().loadedApplication, restored);
+  assert.equal(render().identityNumbersUnavailable, false);
+  await render().submit({});
+  assert.deepEqual(submissions, [application._id]);
+});
+
+test('Lỗi quyền đọc số giấy tờ vẫn chặn nạp form chỉnh sửa', async () => {
+  const application = { _id: 'bi-tu-choi', status: 'rejected' };
+  const render = hook({
+    loadCategories: async () => [],
+    loadDetail: async () => application,
+  }, application._id, async () => {
+    throw { isAxiosError: true, response: { status: 403 } };
+  });
+  await render().loadData();
+  assert.ok(render().loadError);
+  assert.equal(render().loadedApplication, null);
+  assert.equal(render().identityNumbersUnavailable, false);
+});
 
 function deferred() {
   let resolve;
   const promise = new Promise((done) => { resolve = done; });
   return { promise, resolve };
 }
+
+test('Quét lại hộ chiếu ghi đè kết quả hợp lệ và giữ giá trị khi OCR bỏ sót', () => {
+  const { applyIdentityOcrSuggestion } = load('components/providerDescriptionStepHelpers.ts');
+  const identity = {
+    type: 'passport', documentNumber: 'P1234567', fullName: 'Tên cũ',
+    issuedPlace: 'Cơ quan cũ', nationality: 'Natitonal Việt Nam',
+  };
+  const result = applyIdentityOcrSuggestion(identity, {
+    documentNumber: 'P7654321', fullName: 'Tên mới', nationality: 'Việt Nam', issuedPlace: ' ',
+  });
+  assert.equal(result.documentNumber, 'P7654321');
+  assert.equal(result.fullName, 'Tên mới');
+  assert.equal(result.nationality, 'Việt Nam');
+  assert.equal(result.issuedPlace, 'Cơ quan cũ');
+});
+
+test('Quét giấy tờ không có dữ liệu điền form nhắc tải đúng vị trí và cho phép quét lại', async () => {
+  const helpers = load('components/providerDescriptionStepHelpers.ts');
+  const toasts = [];
+  const initial = { identityDocument: { type: 'cccd', fullName: 'Tên đang có' } };
+  let form = initial;
+  let suggestion = { warnings: ['Không đọc được chữ.'], fullName: ' ', confidence: 0.8 };
+  const { useProviderDescriptionUploads } = load('components/useProviderDescriptionUploads.ts', {
+    react: {
+      useRef: (current) => ({ current }),
+      useState: (initial) => [initial, () => {}],
+    },
+    '@/components/common/Toast': {
+      useToast: () => ({ addToast: (...toast) => toasts.push(toast) }),
+      useToastFeedback: () => ['', () => {}],
+    },
+    '@/utils/apiError': { getErrorMessage: (error) => error.message },
+    './providerDescriptionStepHelpers': helpers,
+  });
+  const { uploadIdentity } = useProviderDescriptionUploads(
+    (update) => { form = update(form); },
+    async () => ({ ocrSuggestion: suggestion }),
+    [],
+  );
+
+  assert.equal(await uploadIdentity('identity-front', 'cccd_front', {}), false);
+  assert.equal(form, initial);
+  assert.match(toasts[0][0], /tải đúng ảnh mặt trước CCCD/);
+
+  assert.equal(await uploadIdentity('identity-back', 'cccd_back', {}), false);
+  assert.match(toasts[1][0], /tải đúng ảnh mặt sau CCCD/);
+
+  suggestion = { warnings: [], fullName: 'Tên đang có' };
+  assert.equal(await uploadIdentity('identity-front', 'cccd_front', {}), true);
+  assert.equal(form.identityDocument.fullName, 'Tên đang có');
+  assert.equal(toasts[2][1], 'success');
+});
+
+test('Xóa bản nháp đợi lượt lưu đang chạy và chặn lượt lưu đã xếp hàng', async () => {
+  const inFlight = deferred();
+  const calls = [];
+  const render = hook({
+    saveDraft: async () => { calls.push('lưu'); return inFlight.promise; },
+    deleteDraft: async () => { calls.push('xóa'); },
+  });
+  const saving = render().saveDraft({});
+  await Promise.resolve();
+  const queuedSave = render().saveDraft({});
+  const deleting = render().deleteDraft(() => calls.push('dọn form'));
+  assert.deepEqual(calls, ['lưu']);
+  inFlight.resolve({ _id: 'nhap', status: 'draft' });
+  await Promise.all([saving, queuedSave, deleting]);
+  assert.deepEqual(calls, ['lưu', 'xóa', 'dọn form']);
+  assert.equal(render().application, null);
+});
 
 test('Thử lại tải cả danh mục và hồ sơ, không mở form trống khi API hồ sơ lỗi', async () => {
   let fail = true;

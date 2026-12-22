@@ -133,13 +133,15 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
     assert.equal((await models.AdminAIConfig.findOne({ feature: 'provider_application' })).enabled, false);
   });
   await clean();
-  await t.test('Tự duyệt đăng ký ban đầu tạo provider, đổi quyền, thu hồi phiên và một thông báo', async st => {
-    const f = await fixture(); mockAI(st);
+  await t.test('Tự duyệt hồ sơ đăng ký lần đầu đã gửi lại, tạo hồ sơ thợ và cập nhật quyền', async st => {
+    const f = await fixture();
+    await ProviderApplication.updateOne({ _id: f.application._id }, { $set: { status: 'resubmitted', resubmittedAt: new Date() }, $unset: { 'identityDocument.frontImageUrl': '', 'identityDocument.backImageUrl': '' } });
+    mockAI(st, (_output, sources) => assert.equal(sources.some(source => source.imageUrl), false));
     await configure('provider_application', f.admin._id);
     await Session.create({ userId: f.customer._id, refreshTokenHash: 'gia-lap', expiresAt: new Date(Date.now() + 3600000) });
-    const job = await service.enqueueAssessment(input(f), String(f.admin._id));
-    await service.processNextAssessment();
-    const result = await models.AdminAIAssessment.findById(job._id);
+    await service.scanAutomaticSources();
+    assert.equal(await service.processNextAssessment(), true);
+    const result = await models.AdminAIAssessment.findOne({ sourceId: String(f.application._id), preview: false });
     assert.equal(result.status, 'completed', result.error); assert.equal(result.outcome, 'auto_approved');
     assert.equal((await User.findById(f.customer._id)).role, 'PROVIDER');
     const application = await ProviderApplication.findById(f.application._id);
@@ -162,17 +164,44 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
     assert.equal((await ProviderApplicationEmail.findById(email._id)).status, 'sent');
     assert.equal(await service.processNextAssessment(), false);
   });
-  for (const scenario of ['missing', 'ai_unknown', 'disabled_during_ai', 'criteria_changed', 'source_changed', 'admin_reviewed', 'owner_locked', 'admin_locked', 'image_missing', 'image_unreadable', 'image_inconsistent', 'foreign_image']) {
+  for (const scenario of ['ghi chú ngoài tiêu chí', 'trùng mã dịch vụ']) {
+    await clean();
+    await t.test(`Tự duyệt hồ sơ gửi lại đạt hai tiêu chí khi có ${scenario}`, async st => {
+      const f = await fixture();
+      const serviceIds = scenario === 'trùng mã dịch vụ' ? [f.catalog._id, f.catalog._id] : [f.catalog._id];
+      await ProviderApplication.updateOne({ _id: f.application._id }, { status: 'resubmitted', resubmittedAt: new Date(), serviceIds });
+      await configure('provider_application', f.admin._id);
+      mockAI(st, output => {
+        if (scenario === 'ghi chú ngoài tiêu chí') output.missingData = ['Chưa có thông tin tham khảo về nơi từng làm việc.'];
+      });
+      await service.scanAutomaticSources();
+      assert.equal(await service.processNextAssessment(), true);
+      const result = await models.AdminAIAssessment.findOne({ sourceId: String(f.application._id), preview: false });
+      assert.deepEqual(result.checks.map(check => check.status), ['pass', 'pass']);
+      assert.equal(result.outcome, 'auto_approved', result.error);
+      assert.equal((await ProviderApplication.findById(f.application._id)).status, 'approved');
+    });
+  }
+  for (const scenario of ['missing', 'ai_unknown', 'service_inactive', 'disabled_during_ai', 'criteria_changed', 'source_changed', 'admin_reviewed', 'owner_locked', 'admin_locked', 'image_missing', 'image_unreadable', 'image_inconsistent', 'foreign_image']) {
     await clean();
     await t.test(`Không tự duyệt trường hợp ${scenario}`, async st => {
-      const f = await fixture(); const cfg = await configure('provider_application', f.admin._id);
+      const f = await fixture();
+      const custom = policy();
+      if (scenario.startsWith('image_') || scenario === 'foreign_image') {
+        custom.criteria.push({ code: 'identity_images', kind: 'identity_images', description: 'Đọc đủ ảnh giấy tờ tùy thân', required: true });
+      }
+      const cfg = await configure('provider_application', f.admin._id, custom);
       if (scenario === 'missing') await ProviderApplication.updateOne({ _id: f.application._id }, { description: 'Ngắn' });
+      if (scenario === 'service_inactive') await Service.updateOne({ _id: f.catalog._id }, { isActive: false });
       if (scenario === 'foreign_image') await ProviderApplication.updateOne({ _id: f.application._id }, { 'identityDocument.frontImageUrl': `https://res.cloudinary.com/ai-test/image/upload/handigo/provider-applications/${f.admin._id}/identity/front.png` });
       mockAI(st, async output => {
         if (scenario === 'image_missing') output.imageAnalyses = [];
         if (scenario === 'image_unreadable') output.imageAnalyses[0].status = 'unreadable';
         if (scenario === 'image_inconsistent') output.imageAnalyses[0].consistent = false;
-        if (scenario === 'ai_unknown') output.checks[0].status = 'unknown';
+        if (scenario === 'ai_unknown') {
+          output.checks[0].status = 'unknown';
+          output.missingData = ['Thiếu thông tin để đối chiếu phạm vi công việc.'];
+        }
         if (scenario === 'disabled_during_ai') await service.changeConfig('provider_application', String(f.admin._id), cfg.revision, { enabled: false });
         if (scenario === 'criteria_changed') await service.changeConfig('provider_application', String(f.admin._id), cfg.revision, { draft: policy() });
         if (scenario === 'source_changed') await ProviderApplication.updateOne({ _id: f.application._id }, { description: 'Hồ sơ sửa trong lúc đang phân tích' });
@@ -180,9 +209,15 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
         if (scenario === 'owner_locked') await User.updateOne({ _id: f.customer._id }, { status: 'locked' });
         if (scenario === 'admin_locked') await User.updateOne({ _id: f.admin._id }, { status: 'locked' });
       });
-      const job = await service.enqueueAssessment(input(f), String(f.admin._id)); await service.processNextAssessment();
-      const result = await models.AdminAIAssessment.findById(job._id);
+      await service.scanAutomaticSources();
+      assert.equal(await service.processNextAssessment(), true);
+      const result = await models.AdminAIAssessment.findOne({ sourceId: String(f.application._id), preview: false });
       assert(['manual', 'stale'].includes(result.status), result.error || result.status);
+      if (scenario === 'service_inactive') {
+        assert.deepEqual(result.checks.map(check => check.status), ['pass', 'pass']);
+        assert.equal(result.status, 'manual');
+        assert.match(result.error, /dịch vụ.*không còn hoạt động/);
+      }
       assert.equal(await Provider.countDocuments(), scenario === 'admin_reviewed' ? 1 : 0);
       assert.equal(await Notification.countDocuments({ userId: f.customer._id }), scenario === 'admin_reviewed' ? 1 : 0);
       assert.equal(await ProviderApplicationEmail.countDocuments({ applicationId: f.application._id }), scenario === 'admin_reviewed' ? 1 : 0);
@@ -624,17 +659,82 @@ test('AI admin với MongoDB replica set cô lập, transaction thật và API t
     await service.processNextAssessment();
     assert.equal((await models.AdminAIAssessment.findById(job._id)).outcome, 'auto_approved');
   });
+  for (const scenario of ['cả hai tiêu chí đạt', 'thiếu kinh nghiệm', 'mô tả không phù hợp', 'Gemini phục hồi sau hai lần 503']) {
+    await clean();
+    await t.test(`Tự động duyệt theo kinh nghiệm và mô tả: ${scenario}`, async st => {
+      const f = await fixture();
+      await Service.updateOne({ _id: f.catalog._id }, { name: 'Sửa chữa điều hòa' });
+      const cleaning = await Service.create({ categoryId: f.category._id, name: 'Vệ sinh điều hòa', slug: `ve-sinh-dieu-hoa-${sequence}`, serviceType: 'variable_price', depositAmount: 50000, isActive: true });
+      const experiencesPass = scenario !== 'thiếu kinh nghiệm';
+      const descriptionPass = scenario !== 'mô tả không phù hợp';
+      const description = descriptionPass ? 'Tôi vệ sinh và bảo dưỡng máy lạnh dân dụng.' : 'Tôi nhận sửa khóa cửa và thay bản lề.';
+      await ProviderApplication.updateOne({ _id: f.application._id }, {
+        $set: { status: 'resubmitted', resubmittedAt: new Date(), serviceIds: [f.catalog._id, cleaning._id], description, experienceYears: experiencesPass ? 3 : 0 },
+        $unset: { identityDocument: '' },
+      });
+      const custom = policy();
+      custom.criteria[0] = { code: 'experience', kind: 'experience_years', value: 1, description: 'Kinh nghiệm tự khai tối thiểu một năm', required: true };
+      await configure('provider_application', f.admin._id, custom);
+      const overloadAttempts = scenario === 'Gemini phục hồi sau hai lần 503' ? 2 : 0;
+      let calls = 0;
+      st.mock.method(global, 'fetch', async (_url, request) => {
+        const payload = JSON.parse(JSON.parse(request.body).contents[0].parts[0].text);
+        assert.deepEqual(payload.criteria.map(rule => rule.code), ['relevance']);
+        assert.deepEqual(payload.imageInputs, []);
+        const [source] = payload.sources;
+        assert.deepEqual(JSON.parse(source.text).services.map(service => service.name).sort(), ['Sửa chữa điều hòa', 'Vệ sinh điều hòa']);
+        if (++calls <= overloadAttempts) return new Response(JSON.stringify({ error: {
+          code: 503, status: 'UNAVAILABLE', message: 'This model is currently experiencing high demand.',
+        } }), { status: 503 });
+        const evidence = [{ sourceId: source.id, quote: description }];
+        const output = {
+          summary: 'Đã đối chiếu mô tả với hai dịch vụ đăng ký.',
+          checks: [{ code: 'relevance', status: descriptionPass ? 'pass' : 'fail', reason: descriptionPass ? 'Mô tả phù hợp dịch vụ điều hòa.' : 'Mô tả công việc không liên quan dịch vụ điều hòa.', evidence }],
+          evidence, categoryId: null, normalizedName: null, normalizedDescription: null, duplicateServiceIds: [],
+          classification: null, draftReply: null, timeline: [], missingData: [], imageAnalyses: [],
+        };
+        return new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(output) }] } }] }));
+      });
+      await service.scanAutomaticSources();
+      const filter = { sourceId: String(f.application._id), preview: false };
+      for (let attempt = 0; attempt < overloadAttempts; attempt++) {
+        const startedAt = Date.now();
+        assert.equal(await service.processNextAssessment(), true);
+        const waiting = await models.AdminAIAssessment.findOne(filter);
+        assert.equal(waiting.status, 'retry');
+        assert.equal(waiting.outcome, null);
+        assert.match(waiting.error, /Gemini đang quá tải.*Hệ thống sẽ tự thử lại/);
+        assert.ok(waiting.nextAt.getTime() - startedAt >= 60_000 * 2 ** attempt);
+        assert.equal((await ProviderApplication.findById(f.application._id)).status, 'resubmitted');
+        assert.equal(await service.processNextAssessment(), false);
+        await models.AdminAIAssessment.updateOne({ _id: waiting._id }, { nextAt: new Date(0) });
+      }
+      assert.equal(await service.processNextAssessment(), true);
+      const result = await models.AdminAIAssessment.findOne(filter);
+      const approved = experiencesPass && descriptionPass;
+      assert.equal(result.outcome, approved ? 'auto_approved' : 'manual_review', result.error);
+      assert.deepEqual(result.checks.map(check => [check.code, check.status]), [
+        ['experience', experiencesPass ? 'pass' : 'fail'], ['relevance', descriptionPass ? 'pass' : 'fail'],
+      ]);
+      assert.equal(result.attempts, overloadAttempts + 1);
+      assert.equal((await ProviderApplication.findById(f.application._id)).status, approved ? 'approved' : 'resubmitted');
+      assert.equal((await User.findById(f.customer._id)).role, approved ? 'PROVIDER' : 'CUSTOMER');
+    });
+  }
   await clean();
   await t.test('Tác vụ hết ba lượt lỗi được chạy lại nguyên tử, không reset một job đang chạy', async st => {
     const f = await fixture(); await configure('provider_application', f.admin._id);
     let failing = true;
-    mockAI(st, () => { if (failing) throw new AppError('Lỗi mô hình giả lập', 502); });
+    mockAI(st, () => { if (failing) throw new AppError('Gemini đang quá tải tạm thời.', 502, provider.ADMIN_AI_PROVIDER_OVERLOADED); });
     const job = await service.enqueueAssessment(input(f), String(f.admin._id));
     for (let index = 0; index < 3; index++) {
       await models.AdminAIAssessment.updateOne({ _id: job._id }, { nextAt: new Date(0) });
       await service.processNextAssessment();
     }
-    assert.equal((await models.AdminAIAssessment.findById(job._id)).status, 'error');
+    const exhausted = await models.AdminAIAssessment.findById(job._id);
+    assert.equal(exhausted.status, 'error');
+    assert.equal(exhausted.outcome, 'manual_review');
+    assert.match(exhausted.error, /Đã hết lượt thử lại/);
     const restarted = await Promise.all([1, 2].map(() => service.enqueueAssessment(input(f), String(f.admin._id))));
     assert.ok(restarted.every(item => String(item._id) === String(job._id) && item.status === 'queued'));
     assert.equal((await models.AdminAIAssessment.findById(job._id)).attempts, 0);

@@ -149,20 +149,6 @@ const findValueByLabels = (lines: string[], labels: string[]) => {
   return undefined;
 };
 
-const getAllDates = (text: string) =>
-  [...new Set((text.match(datePattern) || []).map(parseDate).filter(Boolean))] as string[];
-
-const findCccdDocumentNumber = (text: string) => {
-  const normalizedText = normalizeLine(text);
-  const direct = normalizedText.match(/\b\d{12}\b/)?.[0];
-  if (direct) return direct;
-
-  const candidates = normalizedText.match(/(?:\d[\s.,:;|\-]*){12}/g) || [];
-  return candidates
-    .map((candidate) => candidate.replace(/\D/g, ""))
-    .find((candidate) => candidate.length === 12);
-};
-
 const averageConfidence = (responses: any[]) => {
   const values: number[] = [];
   for (const response of responses) {
@@ -274,107 +260,153 @@ export const extractText = async (buffer: Buffer, mimeType: string): Promise<Ocr
   };
 };
 
-const splitCccdFrontFields = (line: string): string[] => {
-  const label = /\b(?:QUOC TICH(?:\s*\/\s*NATIONALITY)?|NATIONALITY)\b[\s:|]*/.exec(
-    normalizeLine(line),
-  );
-  if (!label) return [line];
-
-  const before = cleanLine(line.slice(0, label.index));
-  if (before && !/\b(GIOI TINH|SEX|GENDER)\b/.test(normalizeLine(before))) {
-    return [line];
-  }
-
-  const nationality = line.slice(label.index + label[0].length);
-  return [before, `Quốc tịch: ${nationality}`.trimEnd()].filter(Boolean);
+const identityLabels = {
+  fullName: "HO VA TEN|HO, CHU DEM VA TEN(?: KHAI SINH)?|FULL NAME",
+  surname: "HO|SURNAME",
+  givenNames: "CHU DEM VA TEN|TEN DEM VA TEN|GIVEN NAMES?",
+  cccdNumber: "SO DINH DANH CA NHAN|SO CCCD|PERSONAL (?:IDENTIFICATION )?(?:NO\\.?|NUMBER)",
+  passportNumber: "SO HO CHIEU|PASSPORT (?:NO\\.?|NUMBER)",
+  dateOfBirth: "NGAY(?:, THANG, NAM)? SINH|DATE OF BIRTH|BIRTH DATE|DOB",
+  gender: "GIOI TINH|SEX|GENDER",
+  nationality: "QUOC TICH|NATIONALITY|NATIONLITY|NATITONAL(?:ITY)?",
+  origin: "QUE QUAN|PLACE OF ORI?GIN|NOI DANG KY KHAI SINH|NOI SINH|PLACE OF BIRTH",
+  birthPlace: "NOI SINH|PLACE OF BIRTH",
+  residence: "NOI THUONG TRU|NOI CU TRU|PLACE OF RESIDENCE|ADDRESS",
+  issuedPlace: "NOI CAP|CO QUAN CAP|PLACE OF ISSUE|ISSUING AUTHORITY|AUTHORITY",
+  issuedAt: "NGAY(?:, THANG, NAM)? CAP|DATE OF ISSUE|ISSUED ON",
+  backDate: "NGAY, THANG, NAM|DATE, MONTH, YEAR",
+  expiresAt: "CO GIA TRI DEN|NGAY(?:, THANG, NAM)? HET HAN|DATE OF EXPIRY|EXPIRY DATE|EXPIRES",
+  other: "DAC DIEM NHAN DANG|PERSONAL IDENTIFICATION|LOAI|TYPE|MA SO|CODE|CHU KY|SIGNATURE",
 };
 
-const residenceLabels = ["NOI THUONG TRU", "PLACE OF RESIDENCE", "ADDRESS"];
+// OCR có thể đọc dấu phân cách trước nhãn thành I, l hoặc 1.
+const misreadLabelSeparator = "(?:[IL1]\\s+)?";
+const identityFieldStart = new RegExp(
+  `^${misreadLabelSeparator}(?:${Object.values(identityLabels).filter((labels) => labels !== identityLabels.surname).join("|")}|SURNAME)(?=$|[\\s:/|])`,
+);
+const inlineIdentityField = new RegExp(
+  `\\s+${misreadLabelSeparator}(?:${Object.values(identityLabels).join("|")})\\s*[:/|]`,
+);
 
-const findCccdFrontResidence = (lines: string[]) => {
-  const labelIndex = lines.findIndex((line) =>
-    residenceLabels.some((label) => normalizeLine(line).includes(label)),
+const splitGenderNationality = new RegExp(
+  `\\s+${misreadLabelSeparator}(?:${identityLabels.nationality})\\b`,
+);
+
+const readIdentityField = (lines: string[], key: keyof typeof identityLabels) => {
+  const labels = key === "cccdNumber" ? `${identityLabels[key]}|SO|NO\\.?` : identityLabels[key];
+  const label = new RegExp(
+    `^${misreadLabelSeparator}(?:${labels})(?=$|[\\s.:/|])[\\s.:/|]*`,
   );
-  if (labelIndex < 0) return undefined;
+  const isFragment = (value: string) =>
+    (key === "nationality" && /^[\p{L}\p{N}]$/u.test(value)) ||
+    (key === "fullName" && /^[IL1]$/i.test(value));
+  const readValue = (line: string, nextLine?: string) => {
+    const normalized = normalizeLine(line);
+    if (identityFieldStart.test(normalized) || /^[A-Z0-9]+</.test(normalized)) return undefined;
+    const nextField = normalized.search(inlineIdentityField);
+    const value = cleanLine(nextField < 0 ? line : line.slice(0, nextField));
+    if (value && key === "residence" && nextField < 0 && nextLine &&
+      !identityFieldStart.test(normalizeLine(nextLine)) &&
+      /^[\p{L}\p{N}][\p{L}\p{N}\s./-]*(?:,\s*[\p{L}\p{N}][\p{L}\p{N}\s./-]*)+$/u.test(nextLine)) {
+      return `${value.replace(/,$/, "")}, ${nextLine}`;
+    }
+    return value && !isFragment(value) ? value : undefined;
+  };
 
-  const labelLine = lines[labelIndex];
-  const inlineValue = cleanLine(labelLine.slice(labelLine.search(/[:|]/) + 1));
-  const hasInlineValue = /[:|]/.test(labelLine) && Boolean(inlineValue);
-  const value = findValueByLabels(lines, residenceLabels);
-  if (!value) return undefined;
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = label.exec(normalizeLine(lines[index]));
+    if (!match) continue;
 
-  const nextLine = lines[labelIndex + (hasInlineValue ? 1 : 2)];
-  if (!nextLine || !/^[\p{L}\p{N}][\p{L}\p{N}\s./-]*(?:,\s*[\p{L}\p{N}][\p{L}\p{N}\s./-]*){1,}$/u.test(nextLine)) {
-    return value;
+    let remainder = lines[index].slice(match[0].length);
+    // Nh?n ti?ng Anh c? th? n?m sau d?u g?ch ch?o ho?c tr?n d?ng ri?ng.
+    let repeatedLabel = label.exec(normalizeLine(remainder));
+    while (repeatedLabel && (repeatedLabel[0].trim().length > 2 || repeatedLabel[0].trim() === normalizeLine(remainder))) {
+      remainder = remainder.slice(repeatedLabel[0].length);
+      repeatedLabel = label.exec(normalizeLine(remainder));
+    }
+    if (remainder) {
+      const value = readValue(remainder, lines[index + 1]);
+      if (value) return value;
+      if (!isFragment(cleanLine(remainder))) continue;
+    }
+
+    const nextIndex = isFragment(lines[index + 1] || "") ? index + 2 : index + 1;
+    const next = lines[nextIndex];
+    if (next && !label.test(normalizeLine(next))) {
+      const value = readValue(next, lines[nextIndex + 1]);
+      if (value) return value;
+    }
   }
-  return `${value.replace(/,$/, "")}, ${nextLine}`;
+  return undefined;
 };
 
 const findCccdBackAuthority = (lines: string[]) => {
   const text = lines.join(" ");
-  const authority = /\bCUC TRUONG CUC CANH SAT QUAN LY HANH CHINH VE TRAT TU XA HOI\b/.exec(
+  const authority = /\b(?:CUC TRUONG\s+)?(CUC CANH SAT QUAN LY HANH CHINH VE TRAT TU XA HOI)\b/.exec(
     normalizeLine(text),
   );
-  return authority ? text.slice(authority.index, authority.index + authority[0].length) : undefined;
+  if (authority) {
+    const start = authority.index + authority[0].length - authority[1].length;
+    return text.slice(start, start + authority[1].length);
+  }
+  return lines.find((line) =>
+    /^(?:BO CONG AN|MINISTRY OF PUBLIC SECURITY)(?:\s*[/|]\s*(?:BO CONG AN|MINISTRY OF PUBLIC SECURITY))?$/.test(normalizeLine(line)),
+  )?.split(/[/|]/)[0].trim();
 };
 
 const parseIdentity = (text: string, kind: OcrDocumentKind): OcrSuggestion => {
-  const rawLines = text.normalize("NFC").split(/\r?\n/).map(cleanLine).filter(Boolean);
-  const lines = kind === "cccd_front" ? rawLines.flatMap(splitCccdFrontFields) : rawLines;
-  const normalizedText = normalizeLine(text);
-  const dates = getAllDates(text);
-  const documentNumber =
-    kind === "passport"
-      ? normalizedText.match(/\b[A-Z][0-9]{7,8}\b/)?.[0]
-      : findCccdDocumentNumber(text);
-
-  const genderText = normalizeLine(
-    findValueByLabels(lines, ["GIOI TINH", "SEX", "GENDER"]) || "",
-  );
+  // IDVNM mở đầu vùng mã đọc máy trên mặt sau CCCD.
+  const hasCccdMachineReadableZone = /\bI\s*D\s*V\s*N\s*M(?=[<\s\d]|$)/.test(normalizeLine(text));
+  if (kind === "cccd_front" && hasCccdMachineReadableZone) {
+    return { warnings: ["Phát hiện mã ở mặt sau. Vui lòng tải đúng ảnh mặt trước CCCD."] };
+  }
+  const passport = kind === "passport";
+  const back = kind === "cccd_back";
+  const lines = text.normalize("NFC").split(/\r?\n/)
+    .map((line) => cleanLine(line.replace(/(\bdate,\s*month,\s*year)(?=\d)/gi, "$1 ")))
+    .filter(Boolean)
+    .flatMap((line) => {
+      if (!/^(?:GIOI TINH|SEX|GENDER)\b/.test(normalizeLine(line))) return [line];
+      const split = normalizeLine(line).search(splitGenderNationality);
+      return split < 0 ? [line] : [line.slice(0, split), cleanLine(line.slice(split))];
+    });
+  const field = (key: keyof typeof identityLabels) => readIdentityField(lines, key);
+  const date = (key: keyof typeof identityLabels) => {
+    const candidate = field(key)?.match(datePattern)?.[0];
+    return candidate ? parseDate(candidate) : undefined;
+  };
+  const genderText = normalizeLine(field("gender") || "");
   const gender = /\b(NU|FEMALE|F)\b/.test(genderText)
     ? "female"
-    : /\b(NAM|MALE|M)\b/.test(genderText)
-      ? "male"
-      : undefined;
+    : /\b(NAM|MALE|M)\b/.test(genderText) ? "male" : undefined;
+  const surname = passport ? field("surname") : undefined;
+  const givenNames = passport ? field("givenNames") : undefined;
+  const authority = passport || back ? field("issuedPlace") : undefined;
+  const nationality = field("nationality");
+  const fullName = field("fullName");
+  const dateOfBirth = date("dateOfBirth");
+  const cccdNumber = passport ? undefined : field("cccdNumber")?.replace(/[\s.-]/g, "").match(/^\d{12}$/)?.[0];
+
+  if (back && !hasCccdMachineReadableZone && (
+    cccdNumber || (fullName && (dateOfBirth || gender || nationality)) ||
+    lines.some((line) => /^(?:CAN CUOC(?: CONG DAN)?|(?:CITIZEN )?IDENTITY CARD)(?:\s*\/\s*(?:CITIZEN )?IDENTITY CARD)?$/.test(normalizeLine(line)))
+  )) {
+    return { warnings: ["Phát hiện thông tin ở mặt trước. Vui lòng tải đúng ảnh mặt sau CCCD."] };
+  }
 
   const suggestion: OcrSuggestion = {
-    documentNumber,
-    fullName: findValueByLabels(lines, ["HO VA TEN", "FULL NAME", "SURNAME"]),
-    issuedPlace:
-      findValueByLabels(lines, ["NOI CAP", "PLACE OF ISSUE"]) ||
-      (kind === "cccd_back" ? findCccdBackAuthority(lines) : undefined),
-    dateOfBirth: findDateByLabels(lines, [
-      "NGAY SINH",
-      "DATE OF BIRTH",
-      "BIRTH DATE",
-      "DOB",
-    ]),
-    gender,
-    nationality: findValueByLabels(lines, ["QUOC TICH", "NATIONALITY"]),
-    placeOfOrigin: findValueByLabels(lines, [
-      "QUE QUAN",
-      "PLACE OF ORIGIN",
-      "PLACE OF BIRTH",
-    ]),
-    placeOfResidence:
-      kind === "cccd_front"
-        ? findCccdFrontResidence(lines)
-        : findValueByLabels(lines, residenceLabels),
-    issuedAt:
-      findDateByLabels(lines, ["NGAY CAP", "DATE OF ISSUE", "ISSUED ON"]) ||
-      (kind === "cccd_back"
-        ? findDateByLabels(
-            lines.map((line) => line.replace(/(year)(?=\d)/gi, "$1 ")),
-            ["NGAY, THANG, NAM", "DATE, MONTH, YEAR"],
-          ) || dates[0]
-        : undefined),
-    expiresAt:
-      findDateByLabels(lines, [
-        "CO GIA TRI DEN",
-        "DATE OF EXPIRY",
-        "EXPIRY DATE",
-        "EXPIRES",
-      ]) || (dates.length > 1 ? dates[dates.length - 1] : undefined),
+    documentNumber: passport
+      ? field("passportNumber")?.toUpperCase().replace(/\s+/g, "").match(/^[A-Z0-9]{6,12}$/)?.[0]
+      : back ? undefined : cccdNumber,
+    fullName: back ? undefined : fullName || (surname && givenNames ? `${surname} ${givenNames}` : undefined),
+    issuedPlace: authority || (back ? findCccdBackAuthority(lines) : undefined),
+    dateOfBirth: back ? undefined : dateOfBirth,
+    gender: back ? undefined : gender,
+    nationality: back ? undefined : nationality && normalizeLine(nationality) === "VIET NAM" ? "Việt Nam" : nationality,
+    placeOfOrigin: field(passport ? "birthPlace" : "origin"),
+    placeOfResidence: passport ? undefined : field("residence"),
+    issuedAt: passport || back ? date("issuedAt") || (back ? date("backDate") : undefined) : undefined,
+    expiresAt: date("expiresAt"),
     warnings: [],
   };
 

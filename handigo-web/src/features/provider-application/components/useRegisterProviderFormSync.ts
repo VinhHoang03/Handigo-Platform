@@ -66,6 +66,8 @@ export function useRegisterProviderFormSync({
       } : serverForm);
       if (draft?.onboardingStep && [1, 2, 3].includes(draft.onboardingStep)) {
         setStep(Math.min(draft.onboardingStep, 2) as 1 | 2);
+      } else if (!loadedApplication && !draft) {
+        setStep(1);
       }
       setHydratedSource({ key: draftKey, application: loadedApplication });
     }, 0);
@@ -73,7 +75,8 @@ export function useRegisterProviderFormSync({
   }, [loadedApplication, providerApplication.loading, providerApplication.loadError, draftKey, sourceVersion, setForm, setStep]);
 
   useEffect(() => {
-    if (!hydrated || providerApplication.loading || providerApplication.loadError) return;
+    if (!hydrated || providerApplication.loading || providerApplication.loadError ||
+      providerApplication.deletingDraft || form === initialProviderApplicationForm) return;
     const status = providerApplication.application?.status;
     if (status && !["draft", "rejected"].includes(status)) {
       clearProviderApplicationDraft(draftKey);
@@ -107,6 +110,7 @@ export function useRegisterProviderFormSync({
     providerApplication.loading,
     providerApplication.loadError,
     providerApplication.submitting,
+    providerApplication.deletingDraft,
     providerApplication.application?.status,
     saveDraft,
     step,

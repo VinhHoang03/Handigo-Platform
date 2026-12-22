@@ -5,7 +5,7 @@ import {
   ProfileSelectField,
   ProfileTextInput,
 } from "./ProviderProfileFormFields";
-import { IdentityScanSlot } from "@/components/common/IdentityScanSlot";
+import { IdentityScanGroup, IdentityScanSlot } from "@/components/common/IdentityScanSlot";
 
 export function IdentityDocumentForm({
   form,
@@ -23,7 +23,7 @@ export function IdentityDocumentForm({
   onUpload: (
     field: "frontImageUrl" | "backImageUrl" | "passportImageUrl",
     file: File,
-  ) => void;
+  ) => Promise<boolean>;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
@@ -76,7 +76,7 @@ export function IdentityDocumentForm({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <IdentityScanGroup>
         {form.type === "cccd" ? (
           <>
             <IdentityScanSlot
@@ -101,7 +101,7 @@ export function IdentityDocumentForm({
             onScan={(file) => onUpload("passportImageUrl", file)}
           />
         )}
-      </div>
+      </IdentityScanGroup>
 
       <label className="flex items-start gap-3 rounded-lg bg-surface-container-low p-4 text-sm">
         <input

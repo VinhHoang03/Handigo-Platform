@@ -27,7 +27,7 @@ const cleanIdentity = (
     gender: identity.gender,
     nationality: optional(identity.nationality),
     placeOfOrigin: optional(identity.placeOfOrigin),
-    placeOfResidence: optional(identity.placeOfResidence),
+    placeOfResidence: identity.type === 'cccd' ? optional(identity.placeOfResidence) : undefined,
     frontImageUrl:
       identity.type === 'cccd' ? optional(identity.frontImageUrl) : undefined,
     backImageUrl:
@@ -120,7 +120,8 @@ const cleanDraft = (payload: ProviderApplicationDraftPayload): ProviderApplicati
     gender: payload.identityDocument.gender,
     nationality: optional(payload.identityDocument.nationality),
     placeOfOrigin: optional(payload.identityDocument.placeOfOrigin),
-    placeOfResidence: optional(payload.identityDocument.placeOfResidence),
+    placeOfResidence: payload.identityDocument.type === 'cccd'
+      ? optional(payload.identityDocument.placeOfResidence) : undefined,
     frontImageUrl: optional(payload.identityDocument.frontImageUrl),
     backImageUrl: optional(payload.identityDocument.backImageUrl),
     passportImageUrl: optional(payload.identityDocument.passportImageUrl),
@@ -150,6 +151,7 @@ export const providerApplicationService = {
   loadMine: providerApplicationApi.mine,
   loadDetail: providerApplicationApi.detail,
   uploadImage: providerApplicationApi.uploadImage,
+  deleteDraft: providerApplicationApi.deleteDraft,
   saveDraft: (payload: ProviderApplicationDraftPayload) =>
     providerApplicationApi.saveDraft(cleanDraft(payload)),
   submit: (payload: ProviderApplicationPayload) => {

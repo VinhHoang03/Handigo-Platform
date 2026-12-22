@@ -11,12 +11,22 @@ export function incompleteApplicationReasons(row: SourceRow): string[] {
   return reasons;
 }
 
-export function applicationImagesPassed(row: SourceRow, output: AIOutput): boolean {
+export function applicationImageReview(policy?: Pick<AdminAIPolicy, "criteria">) {
+  return {
+    identity: policy?.criteria.some(rule => rule.kind === "identity_images") ?? false,
+    certificates: policy?.criteria.some(rule => rule.kind === "certificate_presence") ?? false,
+  };
+}
+
+export function applicationImagesPassed(row: SourceRow, output: AIOutput, policy: AdminAIPolicy): boolean {
+  const review = applicationImageReview(policy);
   const identity = (row.identityDocument || {}) as Record<string, unknown>;
-  const identityUrls = row.applicationType === "service_addition" ? [] : identity.type === "passport"
+  const identityUrls = !review.identity || row.applicationType === "service_addition" ? [] : identity.type === "passport"
     ? [identity.passportImageUrl] : [identity.frontImageUrl, identity.backImageUrl];
   if (identityUrls.length === 2 && identityUrls[0] === identityUrls[1]) return false;
-  const urls = [...identityUrls, ...((row.certificates || []) as Array<{ imageUrls?: unknown[] }>).flatMap(item => item.imageUrls || [])];
+  const certificateUrls = review.certificates
+    ? ((row.certificates || []) as Array<{ imageUrls?: unknown[] }>).flatMap(item => item.imageUrls || []) : [];
+  const urls = [...identityUrls, ...certificateUrls];
   return urls.every(url => typeof url === "string" && output.imageAnalyses?.some(image => image.url === url
     && image.status === "analyzed" && image.relevant && image.consistent && image.observations.length > 0 && image.uncertainties.length === 0));
 }
@@ -55,9 +65,9 @@ export function evaluateCriteria(policy: AdminAIPolicy, row: SourceRow | null, n
     return { code: rule.code, status, reason, evidence: [] };
   });
 }
-export function allRequiredPassed(policy: AdminAIPolicy, checks: CriterionResult[], output: AIOutput) {
+export function allRequiredPassed(policy: AdminAIPolicy, checks: CriterionResult[]) {
   const required = policy.criteria.filter(item => item.required);
-  return required.length > 0 && output.missingData.length === 0 && required.every(rule => checks.filter(check => check.code === rule.code).length === 1 && checks.find(check => check.code === rule.code)?.status === "pass");
+  return required.length > 0 && required.every(rule => checks.filter(check => check.code === rule.code).length === 1 && checks.find(check => check.code === rule.code)?.status === "pass");
 }
 export function normalizeServiceName(name: string) {
   return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();

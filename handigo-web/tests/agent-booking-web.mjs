@@ -43,9 +43,10 @@ try {
       if (id === '\0api-client') return `export default {get: async (url) => {
         const f = window.__agentFixture;
         if (url.includes('/chat/orders/')) { f.chatOrderId = url.split('/')[3]; return {data:{data:{_id:'cuoc-tro-chuyen',providerId:{userId:{fullName:'Thợ thực tế'}},customerId:{fullName:'Khách kiểm thử'}}}}; }
+        if (url.endsWith('/availability')) return {data:{data:{activeOrder:{_id:f.chatOrderId,orderCode:'ORD-KIEM-THU'}}}};
         if (url.includes('/messages')) return {data:{data:{items:[],pagination:{page:1,total:0,totalPages:0}}}};
         throw Error('API chưa được khai báo trong fixture.');
-      }, post: async () => ({data:{data:{}}})};`;
+      }, post: async () => ({data:{data:{}}}), patch: async () => ({data:{data:{}}})};`;
       if (id.includes('booking.api')) return `export const bookingApi = {
         getOrderById: async (id) => { const f = window.__agentFixture; f.mapOrderId = id; if (++f.mapReads === 1) throw Error('Lỗi tải vị trí giả lập'); return f.orderDetail; },
         getPaymentById: async () => window.__agentFixture.paymentRecord,
@@ -68,7 +69,7 @@ try {
       if (id.includes('chatbot.api')) return `export const chatbotApi = {history: async () => ({items:[]})};`;
       if (id.includes('authenticatedSocket')) return `export const createAuthenticatedSocket = () => { const f = window.__agentFixture; f.socketHandlers ??= {}; return {socket:{on(event, handler){f.socketHandlers[event] = handler;},off(event){delete f.socketHandlers[event];}},dispose(){}}; };`;
       if (id.includes('tokenStorage')) return `export const tokenStorage = {prepareExternalRedirect(){window.__agentFixture.redirectCaptured = true; throw Error('Đã ghi nhận chuyển hướng ngoài trong kiểm thử.');}};`;
-      if (id.includes('auth.store')) return `export const useAuthStore = (selector) => selector({user:{id:'111111111111111111111111',role:'CUSTOMER'}});`;
+      if (id.includes('auth.store')) return `const state = {user:{id:'111111111111111111111111',role:'CUSTOMER'}}; export const useAuthStore = (selector) => selector(state); useAuthStore.getState = () => state;`;
       if (id.includes('/Toast')) return `import {useState} from 'react'; export const useToastFeedback = (value) => useState(value); export const useToast = () => ({addToast(){}});`;
     } }],
   });
@@ -114,9 +115,14 @@ try {
   const pages = await fetch(`http://${endpointUrl.host}/json/list`).then((response) => response.json());
   connection = new WebSocket(pages.find((page) => page.type === 'page').webSocketDebuggerUrl);
   const pending = new Map();
+  const runtimeErrors = [];
   let sequence = 0;
   connection.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
+    if (message.method === 'Runtime.exceptionThrown') {
+      const details = message.params.exceptionDetails;
+      runtimeErrors.push(details.exception?.description ?? details.text);
+    }
     const request = pending.get(message.id);
     if (!request) return;
     pending.delete(message.id);
@@ -135,6 +141,7 @@ try {
     connection.send(JSON.stringify({ id, method, params }));
   });
   const [width, height] = viewport.split(',').map(Number);
+  await invoke('Runtime.enable');
   await invoke('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await invoke('Page.navigate', { url: `http://127.0.0.1:${port}/agent-check${voucherForm ? '?voucher-form=true' : newSession ? '?new-session=true' : modelRecovery ? '?model-recovery=true' : visual ? `?visual=${encodeURIComponent(visual)}` : flowExtensions ? '?flow-extensions=true' : paymentCancellation ? '?payment-cancellation=true' : historyActions ? '?history-actions=true' : scroll ? '?scroll=true' : business ? '?business=true' : ''}` });
   let output = '';
@@ -149,6 +156,7 @@ try {
   if (failure) {
     const diagnostic = await invoke('Runtime.evaluate', { expression: 'JSON.stringify({state:window.__agentFixture?.session?.state,pending:window.__agentFixture?.session?.pendingConfirmation?.tool,request:window.__agentFixture?.calls.filter(x=>x.type==="send").at(-1)?.request,text:document.querySelector("aside")?.textContent.slice(-700)})', returnByValue: true });
     console.error(diagnostic.result.value);
+    if (runtimeErrors.length) console.error(runtimeErrors.join('\n'));
   }
   assert.equal(failure, undefined, failure);
   assert.match(output, /data-agent-booking-passed="true"/, output.slice(-4500));

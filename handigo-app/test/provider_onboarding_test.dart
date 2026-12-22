@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:handigo_app/app/providers/app_providers.dart';
 import 'package:handigo_app/app/theme/app_theme.dart';
 import 'package:handigo_app/core/network/api_client.dart';
@@ -15,6 +16,7 @@ import 'package:handigo_app/features/service_catalog/presentation/service_catalo
 class _Api extends ApiClient {
   _Api() : super(Dio(), CookieJar());
   Map<String, dynamic>? saved;
+  bool deleted = false;
   @override
   Future<Map<String, dynamic>> request(
     String path, {
@@ -25,6 +27,11 @@ class _Api extends ApiClient {
     Duration? receiveTimeout,
   }) async {
     expect(path, '/provider-applications/me/draft');
+    expect(authenticated, isTrue);
+    if (method == 'DELETE') {
+      deleted = true;
+      return {'data': null};
+    }
     expect(method, 'PATCH');
     saved = data;
     return {
@@ -34,6 +41,49 @@ class _Api extends ApiClient {
 }
 
 void main() {
+  testWidgets('Xóa bản nháp sau khi xác nhận rồi về màn hình bắt đầu', (
+    tester,
+  ) async {
+    final api = _Api();
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const ProviderOnboardingScreen()),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          providerApplicationProvider.overrideWith(
+            (ref) async => api.deleted
+                ? null
+                : const ProviderApplication(id: 'draft', status: 'draft'),
+          ),
+          serviceCatalogServicesProvider(null).overrideWith(
+            (ref) async =>
+                const PagedResult<Service>(items: [], page: 1, totalPages: 1),
+          ),
+        ],
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xóa bản nháp'));
+    await tester.pumpAndSettle();
+    expect(api.deleted, isFalse);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Xóa bản nháp'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(api.deleted, isTrue);
+    expect(find.text('Bắt đầu đăng ký'), findsOneWidget);
+    expect(find.text('Xóa bản nháp'), findsNothing);
+  });
+
   for (final (width, scale) in [
     (320.0, 1.0),
     (390.0, 1.0),

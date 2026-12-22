@@ -57,7 +57,13 @@ export function ProviderDescriptionStep({
   ) => {
     onChange((current) => ({
       ...current,
-      identityDocument: { ...current.identityDocument, ...value },
+      identityDocument: {
+        ...(value.type && value.type !== current.identityDocument.type
+          ? { documentNumber: "", fullName: "" }
+          : current.identityDocument),
+        ...value,
+        type: value.type ?? current.identityDocument.type,
+      },
     }));
   };
 
@@ -97,9 +103,7 @@ export function ProviderDescriptionStep({
         uploadingKey={uploadingKey}
         description={form.description}
         onUpdateIdentity={updateIdentity}
-        onUploadIdentity={(key, kind, file) =>
-          void uploadIdentity(key, kind, file)
-        }
+        onUploadIdentity={uploadIdentity}
         onDescriptionChange={(description) =>
           onChange((current) => ({ ...current, description }))
         }
