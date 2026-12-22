@@ -102,8 +102,26 @@ function setup(applicationType = 'initial', status = 'pending', failCommit = fal
     },
   };
   const exports = loadSource('../src/services/providerApplication.service.ts', modules);
-  return { review: exports.reviewApplication, list: exports.getApplications, models, application, events, userUpdates, notifications, emails, provider };
+  return { review: exports.reviewApplication, list: exports.getApplications, deleteDraft: exports.deleteDraftApplication, models, application, events, userUpdates, notifications, emails, provider };
 }
+
+test('Xóa bản nháp chỉ cập nhật hồ sơ đăng ký ban đầu ở trạng thái nháp của tài khoản', async () => {
+  const context = setup();
+  let calls = 0;
+  context.models.ProviderApplication.updateMany = async (filter, update, options) => {
+    calls++;
+    assert.equal(filter.userId, userId);
+    assert.equal(filter.status, 'draft');
+    assert.equal(filter.isDeleted, false);
+    assert.equal(JSON.stringify(filter.applicationType.$in), JSON.stringify(['initial', null]));
+    assert.equal(update.$set.isDeleted, true);
+    assert.ok(update.$set.deletedAt);
+    assert.equal(options.runValidators, true);
+  };
+  await assert.rejects(context.deleteDraft('sai-id'), { statusCode: 400 });
+  await context.deleteDraft(userId);
+  assert.equal(calls, 1);
+});
 
 test('Danh sách ưu tiên hồ sơ cần duyệt trước khi phân trang và giữ thứ tự khi lấy chi tiết', async () => {
   const context = setup();

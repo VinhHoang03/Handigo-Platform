@@ -42,6 +42,14 @@ class ProviderApplicationRepository {
           authenticated: true,
         ),
       );
+  Future<void> deleteDraft() async {
+    await _api.request(
+      '/provider-applications/me/draft',
+      method: 'DELETE',
+      authenticated: true,
+    );
+  }
+
   Future<ProviderApplication> submit(Map<String, dynamic> payload) async =>
       _parse(
         await _api.request(
