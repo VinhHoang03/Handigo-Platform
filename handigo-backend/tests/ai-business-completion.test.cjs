@@ -48,13 +48,16 @@ test('Hồ sơ chỉ đạt khi đủ quan sát ảnh rõ và nhất quán; ản
   const row = { identityDocument: { frontImageUrl: 'front', backImageUrl: 'back' }, certificates: [{ imageUrls: ['certificate'] }] };
   const image = url => ({ url, status: 'analyzed', relevant: true, consistent: true, observations: ['Có tài liệu rõ nét'], uncertainties: [] });
   const output = { imageAnalyses: ['front', 'back', 'certificate'].map(image) };
-  assert.equal(applicationImagesPassed(row, output), true);
+  const policy = { criteria: [{ kind: 'identity_images' }, { kind: 'certificate_presence' }] };
+  assert.equal(applicationImagesPassed(row, output, policy), true);
   for (const patch of [{ status: 'unreadable' }, { status: 'unavailable' }, { relevant: false }, { consistent: false }, { uncertainties: ['Chữ mờ'] }, { observations: [] }]) {
-    assert.equal(applicationImagesPassed(row, { imageAnalyses: [image('front'), image('back'), { ...image('certificate'), ...patch }] }), false);
+    assert.equal(applicationImagesPassed(row, { imageAnalyses: [image('front'), image('back'), { ...image('certificate'), ...patch }] }, policy), false);
   }
-  assert.equal(applicationImagesPassed(row, { imageAnalyses: [image('front')] }), false);
-  assert.equal(applicationImagesPassed({ identityDocument: { frontImageUrl: 'front', backImageUrl: 'front' } }, output), false);
-  assert.equal(applicationImagesPassed({ applicationType: 'service_addition', certificates: [] }, { imageAnalyses: [] }), true);
+  assert.equal(applicationImagesPassed(row, { imageAnalyses: [image('front')] }, policy), false);
+  assert.equal(applicationImagesPassed({ identityDocument: { frontImageUrl: 'front', backImageUrl: 'front' } }, output, policy), false);
+  assert.equal(applicationImagesPassed({ applicationType: 'service_addition', certificates: [] }, { imageAnalyses: [] }, policy), true);
+  assert.equal(applicationImagesPassed({ certificates: row.certificates }, { imageAnalyses: [image('certificate')] }, { criteria: [{ kind: 'certificate_presence' }] }), true);
+  assert.equal(applicationImagesPassed({}, { imageAnalyses: [] }, { criteria: [{ kind: 'description_length' }] }), true);
 });
 
 test('Ảnh thấy rõ nước gần ổ cắm trả cảnh báo trực tiếp, không tiếp tục tra bài hay dịch vụ', async () => {
@@ -177,8 +180,9 @@ test('Công cụ mới không nhận danh tính tùy ý, chỉ khách được d
   assert.equal(moderation.inputSchema.safeParse({ orderId, role: 'ADMIN' }).success, false);
 });
 
-for (const mode of ['clear', 'unreadable', 'irrelevant', 'inconsistent', 'download_failed', 'over_limit']) {
-  test(`Pipeline AI hồ sơ đọc ảnh thật qua bộ chuẩn bị ảnh và chuyển thủ công khi ${mode}`, async () => {
+for (const mode of ['not_requested', 'clear', 'unreadable', 'irrelevant', 'inconsistent', 'download_failed', 'over_limit']) {
+  test(`Luồng phân tích ảnh hồ sơ theo cấu hình trong trường hợp ${mode}`, async () => {
+    const readsImages = mode !== 'not_requested';
     let requests = 0, downloads = 0;
     const url = n => `https://res.cloudinary.com/ai-test/image/upload/handigo/provider-applications/${user.id}/identity/${n}.png`;
     const sources = [{ id: 'application', text: 'Có kinh nghiệm sửa điện' },
@@ -190,6 +194,7 @@ for (const mode of ['clear', 'unreadable', 'irrelevant', 'inconsistent', 'downlo
       requests++;
       const input = JSON.parse(body.contents[0].parts[0].text);
       assert.ok(body.systemInstruction.parts[0].text.includes('service_addition'));
+      assert.equal(input.imageInputs.length, readsImages ? sources.length - 1 : 0);
       const output = { summary: 'Phân tích hồ sơ', checks: [], evidence: [{ sourceId: 'application', quote: 'sửa điện' }],
         categoryId: null, normalizedName: null, normalizedDescription: null, duplicateServiceIds: [], classification: null,
         draftReply: null, timeline: [], missingData: [], complaintResolution: null,
@@ -198,25 +203,35 @@ for (const mode of ['clear', 'unreadable', 'irrelevant', 'inconsistent', 'downlo
           observations: ['Có giấy tờ trong ảnh'], uncertainties: [] })) };
       return { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(output) }] } }] };
     } }, '/logger': { createLogger: () => ({ warn() {} }) } }, { ADMIN_AI_API_KEY: 'gia-lap', CLOUDINARY_NAME: 'ai-test' });
-    const { output } = await load('ai/admin/admin-ai.provider.ts').generateAdminAI('provider_application', { criteria: [], instructions: '', categories: [] }, sources);
-    assert.equal(requests, 1); assert.equal(downloads, mode === 'over_limit' ? 8 : 2);
-    assert.equal(output.imageAnalyses.length, sources.length - 1);
-    assert.equal(output.missingData.length > 0, mode !== 'clear');
-    assert.equal(output.imageAnalyses[0].url, url(0));
+    const criteria = readsImages ? [{ kind: 'identity_images' }] : [];
+    const { output } = await load('ai/admin/admin-ai.provider.ts').generateAdminAI('provider_application', { criteria, instructions: '', categories: [] }, sources);
+    assert.equal(requests, 1); assert.equal(downloads, readsImages ? Math.min(sources.length - 1, 8) : 0);
+    assert.equal(output.imageAnalyses.length, readsImages ? sources.length - 1 : 0);
+    assert.equal(output.missingData.length > 0, readsImages && mode !== 'clear');
+    if (readsImages) assert.equal(output.imageAnalyses[0].url, url(0));
   });
 }
 
 test('Nguồn ảnh hồ sơ bị giới hạn đúng người đăng ký, không gửi ảnh người khác sang AI', async () => {
   const image = owner => `https://res.cloudinary.com/ai-test/image/upload/handigo/provider-applications/${owner}/identity/front.png`;
+  const certificateUrl = `https://res.cloudinary.com/ai-test/image/upload/handigo/provider-applications/${user.id}/certificates/anh.png`;
   const row = { _id: orderId, userId: user.id, applicationType: 'initial', status: 'pending', serviceIds: [quotationId],
-    identityDocument: { type: 'cccd', frontImageUrl: image(user.id), backImageUrl: image(orderId) }, certificates: [] };
+    identityDocument: { type: 'cccd', frontImageUrl: image(user.id), backImageUrl: image(orderId) }, certificates: [{ imageUrls: [certificateUrl] }] };
   const load = loader({ '/providerApplication.model': { ProviderApplication: { findOne: () => query(row) } },
     '/service.model': { Service: { find: () => query([{ _id: quotationId, name: 'Sửa điện' }]) } },
   }, { CLOUDINARY_NAME: 'ai-test' });
-  const result = await load('ai/admin/admin-ai.context.ts').loadContext({ sourceType: 'provider_application', sourceId: orderId });
+  const { loadContext } = load('ai/admin/admin-ai.context.ts');
+  const input = { sourceType: 'provider_application', sourceId: orderId };
+  const result = await loadContext({ ...input, policy: { criteria: [{ kind: 'identity_images' }] } });
   assert.equal(result.catalogComplete, false);
   const images = result.sources.filter(x => x.imageUrl);
   assert.equal(images.length, 1); assert.equal(images[0].imageUrl, image(user.id));
+  const certificatesOnly = await loadContext({ ...input, policy: { criteria: [{ kind: 'certificate_presence' }] } });
+  assert.equal(certificatesOnly.catalogComplete, true);
+  assert.equal(certificatesOnly.sources.filter(x => x.imageUrl).map(x => x.imageUrl).join(','), certificateUrl);
+  const noImages = await loadContext({ ...input, policy: { criteria: [{ kind: 'identity_expiry' }] } });
+  assert.equal(noImages.catalogComplete, true);
+  assert.equal(noImages.sources.some(x => x.imageUrl), false);
 });
 
 test('Graph xóa đơn yêu cầu xác nhận, chặn hết hạn, sai người và phát lại chỉ ghi một lần', async () => {

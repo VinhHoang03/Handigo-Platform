@@ -5,7 +5,7 @@ const fieldClass = "mt-2 min-h-11 w-full rounded-xl border border-outline-varian
 export function PolicyEditor({ feature, value, onChange, disabled }: { feature: Feature; value: Policy; onChange(value: Policy): void; disabled: boolean }) {
   const change = (patch: Partial<Policy>) => onChange({ ...value, ...patch });
   const instructionPlaceholder = {
-    provider_application: "Ví dụ: Mô tả phải phù hợp dịch vụ đăng ký. Thiếu giấy tờ thì chuyển Admin kiểm tra…",
+    provider_application: "Ví dụ: Đối chiếu kinh nghiệm mô tả với các dịch vụ đăng ký…",
     service_suggestion: "Ví dụ: Gợi ý phải rõ phạm vi công việc, phù hợp danh mục và không trùng dịch vụ hiện có…",
     complaint_summary: "Ví dụ: Đối chiếu bằng chứng với đơn hàng và chính sách; cần hoàn tiền hoặc có tranh chấp thì chuyển Admin…",
   }[feature];
@@ -41,6 +41,7 @@ export function PolicyEditor({ feature, value, onChange, disabled }: { feature: 
           <label className="block text-sm">Mô tả tiêu chuẩn<textarea className={fieldClass} rows={2} value={rule.description} maxLength={1000} onChange={event => change({ criteria: value.criteria.map((item, i) => i === index ? { ...item, description: event.target.value } : item) })} /></label>
           {["description_length", "experience_years"].includes(rule.kind) && <label className="block text-sm">{rule.kind === "experience_years" ? "Số năm kinh nghiệm tối thiểu" : "Số ký tự mô tả tối thiểu"}<input type="number" min={0} max={10000} className={fieldClass} value={rule.value} onChange={event => change({ criteria: value.criteria.map((item, i) => i === index ? { ...item, value: Number(event.target.value) } : item) })} /></label>}
           {rule.kind === "verified_identity" && <p className="rounded-lg bg-surface-container-low p-3 text-sm">Chưa có kết nối xác minh danh tính độc lập. Nếu đặt điều kiện này là bắt buộc, bạn sẽ chưa thể bật tự động duyệt.</p>}
+          {rule.kind === "identity_images" && <p className="rounded-lg bg-surface-container-low p-3 text-sm">Ảnh giấy tờ của lượt tải chỉ để OCR sẽ không còn để AI đối chiếu. Hồ sơ đăng ký ban đầu thiếu ảnh sẽ cần Admin kiểm tra.</p>}
           <div className="flex flex-wrap items-center justify-between gap-3"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={rule.required} onChange={event => change({ criteria: value.criteria.map((item, i) => i === index ? { ...item, required: event.target.checked } : item) })} />Bắt buộc phải đạt</label><button type="button" className="min-h-11 rounded-lg px-3 text-sm text-error underline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => change({ criteria: value.criteria.filter((_, i) => i !== index) })}>Xóa tiêu chí</button></div>
           <details><summary className="cursor-pointer text-xs text-on-surface-variant">Mã tham chiếu tiêu chí</summary><label className="mt-2 block text-sm">Mã tiêu chí<input className={fieldClass} value={rule.code} maxLength={50} onChange={event => change({ criteria: value.criteria.map((item, i) => i === index ? { ...item, code: event.target.value } : item) })} /></label></details>
         </div>

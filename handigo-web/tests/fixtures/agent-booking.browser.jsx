@@ -192,6 +192,7 @@ fixture.send = async (request) => {
     return structuredClone(session);
   }
   if (flowExtensions) {
+    if (request.message) session.messages.push({ _id: crypto.randomUUID(), sender: 'user', content: request.message, createdAt: new Date().toISOString() });
     const reply = (content) => session.messages.push({ _id: crypto.randomUUID(), sender: 'assistant', content, createdAt: new Date().toISOString() });
     const prepare = (tool, preview) => {
       session.pendingConfirmation = { actionId: crypto.randomUUID(), tool, preview, expiresAt: new Date(Date.now() + 600000).toISOString() };
@@ -401,10 +402,11 @@ function verifyDialogBounds() {
   const bounds = dialog().getBoundingClientRect();
   assert(bounds.left >= -1 && bounds.right <= innerWidth + 1, 'hộp thoại nằm trong chiều rộng màn hình');
 }
-const button = (text, root = document) => [...root.querySelectorAll('button')].find((item) => item.textContent.trim() === text);
+const button = (text, root = document) => [...(root?.querySelectorAll('button') ?? [])].find((item) => item.textContent.trim() === text);
 const dialog = () => document.querySelector('[role="dialog"]');
 const lastSend = () => calls.filter((item) => item.type === 'send').at(-1)?.request;
 async function click(text, root = document) {
+  assert(root, 'khu vực chứa nút ' + text);
   if (root === document && !button(text) && ['Tìm đơn cũ', 'Thợ từng đặt', 'Xem báo giá', 'Tra hoàn tiền', 'Đặt lại đơn này'].includes(text)) {
     await wait(() => document.querySelector('aside textarea') && !document.querySelector('aside textarea').disabled, 'sẵn sàng nhập yêu cầu tra cứu');
     const composer = document.querySelector('aside textarea');
@@ -508,8 +510,9 @@ async function verifyFlowExtensions() {
   assert(providerCard().textContent.includes('Thợ chưa chia sẻ vị trí.'), 'không bịa vị trí hoặc thời gian đến');
   await click('Nhắn tin', providerCard());
   await wait(() => fixture.chatOrderId === ids.order, 'mở trò chuyện đúng đơn');
-  const closeChat = document.querySelector('[aria-label="Đóng trò chuyện"]');
-  if (closeChat) closeChat.click();
+  await wait(() => document.querySelector('[aria-label="Đóng cửa sổ trò chuyện"]'), 'mở cửa sổ trò chuyện');
+  document.querySelector('[aria-label="Đóng cửa sổ trò chuyện"]').click();
+  await wait(() => !document.querySelector('[aria-label="Đóng cửa sổ trò chuyện"]') && providerCard(), 'quay lại thông tin thợ');
   await click('Xem vị trí thợ', providerCard());
   await wait(() => providerCard()?.querySelector('[role="alert"]'), 'xử lý lỗi tải bản đồ');
   await click('Xem vị trí thợ', providerCard());
@@ -518,6 +521,8 @@ async function verifyFlowExtensions() {
   fixture.providerMissing = true; await click('Làm mới', providerCard());
   await wait(() => providerCard() && !button('Nhắn tin', providerCard()), 'chưa có thợ thì bỏ liên hệ cũ');
   fixture.feedbackError = true;
+  change(document.querySelector('[aria-label="Nội dung gửi cho Trợ lý Handigo"]'), 'Tôi muốn đánh giá dịch vụ.');
+  await pause(); document.querySelector('[aria-label="Gửi tin nhắn"]').click();
   await click('Đánh giá dịch vụ');
   const form = () => document.querySelector('[aria-label="Đánh giá dịch vụ qua trợ lý"]');
   await wait(() => button('Thử lại', form()), 'xử lý lỗi kiểm tra đánh giá');
@@ -589,7 +594,7 @@ async function verifyFlowExtensions() {
   const lookupComposer = document.querySelector('[aria-label="Nội dung gửi cho Trợ lý Handigo"]');
   assert(!lookupComposer.disabled, 'đang đối soát vẫn nhập được yêu cầu tra cứu');
   assert(!document.querySelector('input[type="file"]'), 'chưa mở thao tác tải ảnh trong lúc đối soát');
-  assert(document.querySelector('[aria-label="Bắt đầu tác vụ mới"]').disabled, 'không bỏ hành động chưa rõ bằng reset');
+  assert(!document.querySelector('[aria-label="Bắt đầu tác vụ mới"]').disabled, 'có thể mở tác vụ mới trong phiên khác khi phiên này cần đối soát');
   change(lookupComposer, 'Tra cứu hỗ trợ của tôi'); await pause();
   assert(!document.querySelector('[aria-label="Gửi tin nhắn"]').disabled, 'gửi được câu tra cứu khi chưa có lỗi mạng');
   document.querySelector('[aria-label="Gửi tin nhắn"]').click();

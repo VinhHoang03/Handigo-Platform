@@ -16,7 +16,8 @@ import { Payment } from "../../models/payment.model";
 import { customerKnowledge } from "../knowledge/customer-knowledge";
 import { AppError } from "../../utils/appError";
 import type { AISource } from "./admin-ai.provider";
-import type { RunInput } from "./admin-ai.validation";
+import type { AdminAIPolicy, RunInput } from "./admin-ai.validation";
+import { applicationImageReview } from "./admin-ai.criteria";
 import { loadComplaintDetails } from "./admin-ai.complaint-context";
 import { assertAdminImageUrl } from "./admin-ai.images";
 
@@ -30,12 +31,13 @@ export function sourceModel(type: string): Model<SourceRow> {
 }
 export const privateText = (value: unknown) => String(value ?? "").replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[đã che email]").replace(/\b(?:\+?\d[\d .-]{8,}\d)\b/g, text => /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/.test(text) ? text : "[đã che số định danh]").slice(0, 6000);
 const source = (id: string, data: unknown): AISource => ({ id, text: JSON.stringify(data, (_key, value) => typeof value === "string" ? privateText(value) : value).slice(0, 6000) });
-export async function loadContext(input: Pick<RunInput, "sourceType" | "sourceId" | "from" | "to">, session?: ClientSession) {
+export async function loadContext(input: Pick<RunInput, "sourceType" | "sourceId" | "from" | "to"> & { policy?: AdminAIPolicy }, session?: ClientSession) {
   if (input.sourceType === "operations") throw new AppError("Báo cáo vận hành AI đã được ngừng sử dụng.", 410);
   const row = await sourceModel(input.sourceType).findOne({ _id: input.sourceId, isDeleted: false, ...(input.sourceType === "provider_application" ? { status: { $ne: "draft" } } : {}) }).session(session ?? null).lean();
   if (!row) throw new AppError("Không tìm thấy tài nguyên cần phân tích AI.", 404);
   const sources: AISource[] = [];
   let catalogComplete = true;
+  let providerServicesComplete = true;
   let complaintFingerprint: unknown = null;
   const imageUrls = new Set<string>();
   const addImages = (urls: unknown[], label: string) => {
@@ -46,7 +48,10 @@ export async function loadContext(input: Pick<RunInput, "sourceType" | "sourceId
     }
   };
   if (input.sourceType === "provider_application") {
-    const services = await Service.find({ _id: { $in: (row.serviceIds as unknown[] || []).map(String) }, isDeleted: false, isActive: true }).select("name categoryId").session(session ?? null).lean();
+    const review = applicationImageReview(input.policy);
+    const serviceIds = [...new Set((row.serviceIds as unknown[] || []).map(String))];
+    const services = await Service.find({ _id: { $in: serviceIds }, isDeleted: false, isActive: true }).select("name categoryId").session(session ?? null).lean();
+    providerServicesComplete = services.length === serviceIds.length;
     const certificates = row.certificates as Array<Record<string, unknown>> || [];
     const identity = (row.applicationType === "service_addition" ? {} : row.identityDocument || {}) as Record<string, unknown>;
     const provider = row.applicationType === "service_addition"
@@ -69,12 +74,21 @@ export async function loadContext(input: Pick<RunInput, "sourceType" | "sourceId
         }
       }
     };
-    addRegistrationImages([identity.frontImageUrl], "Mặt trước giấy tờ trong hồ sơ thợ.");
-    addRegistrationImages([identity.backImageUrl], "Mặt sau giấy tờ trong hồ sơ thợ.");
-    addRegistrationImages([identity.passportImageUrl], "Ảnh hộ chiếu trong hồ sơ thợ.");
-    for (const [index, certificate] of certificates.entries()) addRegistrationImages((certificate.imageUrls || []) as unknown[], `Ảnh chứng chỉ thứ ${index + 1}; đối chiếu với chứng chỉ đã khai.`);
+    if (review.identity && row.applicationType !== "service_addition") {
+      if (identity.type === "passport") {
+        addRegistrationImages([identity.passportImageUrl], "Ảnh hộ chiếu trong hồ sơ thợ.");
+      } else {
+        addRegistrationImages([identity.frontImageUrl], "Mặt trước giấy tờ trong hồ sơ thợ.");
+        addRegistrationImages([identity.backImageUrl], "Mặt sau giấy tờ trong hồ sơ thợ.");
+      }
+    }
+    if (review.certificates) {
+      for (const [index, certificate] of certificates.entries()) {
+        addRegistrationImages((certificate.imageUrls || []) as unknown[], `Ảnh chứng chỉ thứ ${index + 1}; đối chiếu với chứng chỉ đã khai.`);
+      }
+    }
     sources.push(source(`provider_application:${row._id}`, { description: row.description, experienceYears: row.experienceYears, identityDeclared: { type: identity.type, fullName: identity.fullName, issuedAt: identity.issuedAt, expiresAt: identity.expiresAt }, applicationType: row.applicationType, status: row.status, createdAt: row.createdAt, updatedAt: row.updatedAt, certificates: certificates.map(item => ({ title: item.title, issuer: item.issuer, description: item.description, issuedAt: item.issuedAt, expiresAt: item.expiresAt, hasImages: Array.isArray(item.imageUrls) && item.imageUrls.length > 0 })), services: services.map(item => ({ id: String(item._id), name: item.name })) }));
-    catalogComplete = catalogComplete && services.length === (row.serviceIds as unknown[] || []).length;
+    catalogComplete = catalogComplete && providerServicesComplete;
   } else if (input.sourceType === "service_suggestion") {
     const [services, categories] = await Promise.all([
       Service.find({ isDeleted: false }).select("name categoryId description").sort({ _id: 1 }).limit(501).session(session ?? null).lean(),
@@ -135,5 +149,5 @@ export async function loadContext(input: Pick<RunInput, "sourceType" | "sourceId
       }
     }
   }
-  return { row, sources, hash: hashSource({ row, sources, ...(complaintFingerprint ? { complaintFingerprint } : {}) }), catalogComplete: catalogComplete && sources.every(item => item.text.length < 6000), metrics: null as Record<string, unknown> | null };
+  return { row, sources, hash: hashSource({ row, sources, ...(complaintFingerprint ? { complaintFingerprint } : {}) }), providerServicesComplete, catalogComplete: catalogComplete && sources.every(item => item.text.length < 6000), metrics: null as Record<string, unknown> | null };
 }

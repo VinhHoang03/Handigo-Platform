@@ -89,8 +89,8 @@ function AutomaticReviewModal({ feature, onClose }: { feature: Feature; onClose(
   };
   return <Modal open title={info.title} size="md" fixedHeight contentRef={contentRef} onClose={close} closeOnEsc={!busy} closeOnOverlayClick={!busy}
     footer={section === "settings" && !loading && config && draft && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <p className={`text-xs ${dirty ? "font-semibold text-warning" : "text-on-surface-variant"}`}>{busy ? "Đang cập nhật…" : dirty ? "Có thay đổi chưa lưu" : `Cấu hình · Phiên bản ${config.revision}`}</p>
-      <div className="flex flex-wrap items-center gap-2">
+      {(busy || dirty) && <p className={`text-xs ${dirty ? "font-semibold text-warning" : "text-on-surface-variant"}`}>{busy ? "Đang cập nhật…" : "Có thay đổi chưa lưu"}</p>}
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {config.enabled && <button type="button" className={`${buttonClass} text-error`} disabled={busy} onClick={() => void change("disable")}>Tắt tự động</button>}
         {dirty && <button type="button" className={buttonClass} disabled={busy} onClick={() => void change("save")}>Lưu cấu hình</button>}
         {(!config.enabled || dirty) && <button type="button" className="btn-primary min-h-11 text-sm" disabled={busy || !configured || identityBlocked} onClick={() => void change("enable")}>

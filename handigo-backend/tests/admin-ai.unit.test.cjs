@@ -15,10 +15,10 @@ const output = () => ({ summary: 'Hồ sơ cần đối chiếu theo tiêu chí.
 
 test('Tiêu chí bắt buộc phải đạt đủ, không cho tự duyệt bằng danh sách rỗng', () => {
   const checks = [...evaluateCriteria(policy, { description: 'Có kinh nghiệm sửa điện', _id: 'abc' }), ...output().checks];
-  assert.equal(allRequiredPassed(policy, checks, output()), true);
-  assert.equal(allRequiredPassed(policy, checks.slice(1), output()), false);
-  assert.equal(allRequiredPassed(policySchema.parse({}), [], output()), false);
-  assert.equal(allRequiredPassed(policy, checks, { ...output(), missingData: ['Thiếu bằng chứng'] }), false);
+  assert.equal(allRequiredPassed(policy, checks), true);
+  assert.equal(allRequiredPassed(policy, checks.slice(1)), false);
+  assert.equal(allRequiredPassed(policySchema.parse({}), []), false);
+  assert.equal(allRequiredPassed(policy, [...checks, checks[0]]), false);
 });
 
 const resolutionOutput = () => aiOutputSchema.parse({ ...output(), checks: [], complaintResolution: {

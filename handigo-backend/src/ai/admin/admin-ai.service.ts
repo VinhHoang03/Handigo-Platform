@@ -8,7 +8,7 @@ import { updateServiceSuggestion } from "../../services/serviceSuggestion.servic
 import { AppError } from "../../utils/appError";
 import { AdminAIConfig, AdminAIConfigHistory, AdminAIAssessment, AdminAIQuota } from "./admin-ai.models";
 import { FEATURES, RETIRED_FEATURES, policySchema, type AdminAIFeature, type RunInput, type AIOutput, type CriterionResult } from "./admin-ai.validation";
-import { adminAIConfig, generateAdminAI, prepareComplaintResolution } from "./admin-ai.provider";
+import { ADMIN_AI_PROVIDER_OVERLOADED, adminAIConfig, generateAdminAI, prepareComplaintResolution } from "./admin-ai.provider";
 import { loadContext, sourceModel, type SourceRow } from "./admin-ai.context";
 import { evaluateCriteria, allRequiredPassed, normalizeServiceName, incompleteApplicationReasons, applicationImagesPassed } from "./admin-ai.criteria";
 import { applyComplaintAssessment } from "./admin-ai.complaint";
@@ -36,7 +36,7 @@ const ensureReviewableSource = (type: string, row: SourceRow | null) => {
 
 export const defaults = (feature: AdminAIFeature) => policySchema.parse({
   criteria: feature === "provider_application" ? [
-    { code: "identity_images", kind: "identity_images", description: "Có đủ ảnh giấy tờ theo loại đăng ký", required: true },
+    { code: "experience", kind: "experience_years", description: "Số năm kinh nghiệm tự khai hợp lệ", required: true },
     { code: "relevance", kind: "ai", description: "Mô tả hồ sơ phù hợp các dịch vụ đăng ký", required: true },
   ] : feature === "service_suggestion" ? [
     { code: "description", kind: "description_length", value: 30, description: "Mô tả đủ phạm vi công việc", required: true },
@@ -109,7 +109,7 @@ export async function enqueueAssessment(input: RunInput, adminId: string, schedu
   if (!config) throw new AppError("Chưa khởi tạo cấu hình AI quản trị.", 503);
   if (!input.preview && !config.enabled) throw new AppError("Tính năng tự động đang tắt.", 409);
   const policy = policySchema.parse(input.preview ? config.draft : config.policy);
-  const context = await loadContext(input);
+  const context = await loadContext({ ...input, policy });
   ensureReviewableSource(input.sourceType, context.row);
   if (!input.preview && input.feature === "complaint_summary") {
     const previous = await AdminAIAssessment.findOne({ feature: input.feature, sourceType: input.sourceType, sourceId: input.sourceId, revision: config.revision, preview: false, appliedSourceHash: context.hash });
@@ -142,12 +142,13 @@ export async function reserveCall(feature: string, limit: number, now = new Date
   const quota = await AdminAIQuota.findOneAndUpdate({ key, count: { $lt: limit } }, { $inc: { count: 1 } }, { returnDocument: "after", runValidators: true });
   if (!quota) throw new AppError("Đã hết hạn mức gọi AI quản trị trong ngày UTC.", 429);
 }
-async function guardAndComplete(job: Job, session: ClientSession, output: AIOutput, checks: CriterionResult[], outcome: string, status: "completed" | "manual" = "completed", applying = true) {
+async function guardAndComplete(job: Job, session: ClientSession, output: AIOutput, checks: CriterionResult[], outcome: string, status: "completed" | "manual" = "completed", applying = true, error: string | null = null) {
   const config = await AdminAIConfig.findOneAndUpdate({ feature: job.feature, revision: job.revision, ...(!job.preview ? { enabled: true } : {}) }, { $inc: { fence: 1 } }, { returnDocument: "after", runValidators: true, session });
   if (!config) throw new AppError("Công tắc hoặc phiên bản tiêu chí đã thay đổi.", 409);
   const admin = await User.exists({ _id: job.preview ? job.configuredBy : config.configuredBy, role: "ADMIN", status: "active", isDeleted: false }).session(session);
   if (!admin) throw new AppError("Admin cấu hình không còn quyền hoạt động.", 409);
-  const context = await loadContext({ sourceType: job.sourceType as RunInput["sourceType"], sourceId: job.sourceId, from: job.from?.toISOString(), to: job.to?.toISOString() }, session);
+  const policy = policySchema.parse(job.policy);
+  const context = await loadContext({ sourceType: job.sourceType as RunInput["sourceType"], sourceId: job.sourceId, from: job.from?.toISOString(), to: job.to?.toISOString(), policy }, session);
   ensureReviewableSource(job.sourceType, context.row);
   if (context.hash !== job.sourceHash) throw new AppError("Dữ liệu nguồn đã thay đổi sau khi phân tích.", 409);
   if (applying && job.feature === "provider_application" && context.row) {
@@ -155,20 +156,21 @@ async function guardAndComplete(job: Job, session: ClientSession, output: AIOutp
     if (!owner) throw new AppError("Chủ hồ sơ không còn đủ điều kiện tài khoản để tự duyệt.", 409);
   }
   if (applying && outcome === "auto_rejected") {
-    if (job.feature !== "provider_application" || !policySchema.parse(job.policy).autoRejectIncompleteApplications
+    if (job.feature !== "provider_application" || !policy.autoRejectIncompleteApplications
       || !policySchema.parse(config.policy).autoRejectIncompleteApplications || !context.row || !incompleteApplicationReasons(context.row).length) {
       throw new AppError("Hồ sơ không còn thiếu thông tin hoặc Admin chưa cho phép tự từ chối.", 409);
     }
   } else if (applying && ["provider_application", "service_suggestion"].includes(job.feature)) {
     if (job.feature === "provider_application" && context.row && incompleteApplicationReasons(context.row).length) throw new AppError("Hồ sơ còn thiếu mô tả, chưa thể tự duyệt.", 409);
-    if (job.feature === "provider_application" && context.row && !applicationImagesPassed(context.row, output)) throw new AppError("Ảnh hồ sơ chưa được phân tích đầy đủ và nhất quán. Cần Admin kiểm tra.", 409);
-    const latestChecks = [...evaluateCriteria(policySchema.parse(job.policy), context.row), ...output.checks];
-    if (!allRequiredPassed(policySchema.parse(job.policy), latestChecks, output)) throw new AppError("Hồ sơ không còn đạt đầy đủ tiêu chí.", 409);
+    if (job.feature === "provider_application" && context.row && !applicationImagesPassed(context.row, output, policy)) throw new AppError("Ảnh hồ sơ chưa được phân tích đầy đủ và nhất quán. Cần Admin kiểm tra.", 409);
+    const latestChecks = [...evaluateCriteria(policy, context.row), ...output.checks];
+    if (!allRequiredPassed(policy, latestChecks) || (job.feature === "service_suggestion" && output.missingData.length)) throw new AppError("Hồ sơ không còn đạt đầy đủ tiêu chí.", 409);
   }
-  const saved = await AdminAIAssessment.updateOne({ _id: job._id, status: "running", leaseToken: job.leaseToken, leaseUntil: { $gt: new Date() } }, { $set: { status, outcome, output, checks, leaseUntil: null, error: null } }, { session, runValidators: true });
+  const saved = await AdminAIAssessment.updateOne({ _id: job._id, status: "running", leaseToken: job.leaseToken, leaseUntil: { $gt: new Date() } }, { $set: { status, outcome, output, checks, leaseUntil: null, error } }, { session, runValidators: true });
   if (saved.modifiedCount !== 1) throw new AppError("Tác vụ AI đã mất quyền xử lý.", 409);
 }
-async function applyResult(job: Job, row: SourceRow | null, output: AIOutput, checks: CriterionResult[], catalogComplete: boolean) {
+async function applyResult(job: Job, context: Awaited<ReturnType<typeof loadContext>>, output: AIOutput, checks: CriterionResult[]): Promise<{ status: string; outcome: string; error?: string } | null> {
+  const { row, catalogComplete, providerServicesComplete } = context;
   const policy = policySchema.parse(job.policy);
   if (job.preview) return { status: "completed", outcome: "preview" };
   if (job.feature === "complaint_summary") return applyComplaintAssessment(job, row, output, checks, catalogComplete,
@@ -182,12 +184,21 @@ async function applyResult(job: Job, row: SourceRow | null, output: AIOutput, ch
       }, { assessmentId: String(job._id), beforeWrite: session => guardAndComplete(job, session, output, checks, "auto_rejected") });
       return null;
     }
-    if (!row || !["pending", "resubmitted"].includes(row.status || "") || incompleteApplicationReasons(row).length || !applicationImagesPassed(row, output) || !(row.serviceIds as unknown[] || []).length || !catalogComplete || !policy.applicationTypes.includes((row.applicationType || "initial") as "initial" | "service_addition") || !allRequiredPassed(policy, checks, output)) return { status: "manual", outcome: "manual_review" };
+    const manualReview = (error: string) => ({ status: "manual" as const, outcome: "manual_review", error });
+    if (!row || !reviewableStatuses.provider_application.includes(row.status || "")) return manualReview("Hồ sơ không còn ở trạng thái chờ duyệt hoặc gửi lại.");
+    const incomplete = incompleteApplicationReasons(row);
+    if (incomplete.length) return manualReview(incomplete.join(" "));
+    if (!applicationImagesPassed(row, output, policy)) return manualReview("Ảnh thuộc tiêu chí đã chọn còn thiếu hoặc chưa được phân tích rõ và nhất quán.");
+    if (!(row.serviceIds as unknown[] || []).length) return manualReview("Hồ sơ chưa có dịch vụ đăng ký.");
+    if (!providerServicesComplete) return manualReview("Một hoặc nhiều dịch vụ đăng ký không còn hoạt động hoặc không còn trong danh mục.");
+    if (!catalogComplete) return manualReview("Chưa đủ dữ liệu đối chiếu. Cần kiểm tra hồ sơ thợ khi bổ sung dịch vụ, nguồn ảnh hoặc giới hạn dữ liệu phân tích.");
+    if (!policy.applicationTypes.includes((row.applicationType || "initial") as "initial" | "service_addition")) return manualReview("Loại hồ sơ nằm ngoài phạm vi bộ tiêu chí đang áp dụng.");
+    if (!allRequiredPassed(policy, checks)) return manualReview("Chưa có kết quả đạt hợp lệ cho mọi tiêu chí bắt buộc.");
     await reviewApplication(String(job.configuredBy), job.sourceId, { status: "approved" }, { assessmentId: String(job._id), beforeWrite: session => guardAndComplete(job, session, output, checks, "auto_approved") });
     return null;
   }
   if (job.feature === "service_suggestion") {
-    if (!row || row.status !== "pending" || row.suggestionType !== "service" || !catalogComplete || output.duplicateServiceIds.length || !output.categoryId || !allRequiredPassed(policy, checks, output)) return { status: "manual", outcome: "manual_review" };
+    if (!row || row.status !== "pending" || row.suggestionType !== "service" || !catalogComplete || output.duplicateServiceIds.length || !output.categoryId || output.missingData.length || !allRequiredPassed(policy, checks)) return { status: "manual", outcome: "manual_review" };
     const category = await Category.exists({ _id: output.categoryId, isDeleted: false, isActive: true });
     const name = output.normalizedName?.trim() || String(row.suggestedServiceName || "");
     const names = await Service.find({ isDeleted: false }).select("name").limit(501).lean();
@@ -214,10 +225,10 @@ export async function processNextAssessment() {
     if (job.feature === "operations_report") throw new AppError("Báo cáo vận hành AI đã được ngừng sử dụng.", 410);
     const config = await AdminAIConfig.findOne({ feature: job.feature }).lean();
     if (!config || config.revision !== job.revision || (!job.preview && !config.enabled)) throw new AppError("Cấu hình đã đổi hoặc tự động hóa đã tắt.", 409);
-    const context = await loadContext({ sourceType: job.sourceType as RunInput["sourceType"], sourceId: job.sourceId, from: job.from?.toISOString(), to: job.to?.toISOString() });
+    const policy = policySchema.parse(job.policy);
+    const context = await loadContext({ sourceType: job.sourceType as RunInput["sourceType"], sourceId: job.sourceId, from: job.from?.toISOString(), to: job.to?.toISOString(), policy });
     ensureReviewableSource(job.sourceType, context.row);
     if (context.hash !== job.sourceHash) throw new AppError("Dữ liệu nguồn đã thay đổi. Hãy chạy phân tích lại.", 409);
-    const policy = policySchema.parse(job.policy);
     let generated: { output: AIOutput; model: string | null; usage: { inputTokens: number; outputTokens: number } | null };
     const incomplete = job.feature === "provider_application" && policy.autoRejectIncompleteApplications && context.row ? incompleteApplicationReasons(context.row) : [];
     if (incomplete.length) {
@@ -243,21 +254,24 @@ export async function processNextAssessment() {
     if (output.duplicateServiceIds.some(id => !context.sources.some(item => item.id === `service:${id}`))) throw new AppError("AI đối chiếu dịch vụ không tồn tại trong nguồn.", 502);
     const checks = [...evaluateCriteria(policy, context.row), ...output.checks];
     await AdminAIAssessment.updateOne(own, { $set: { model: generated.model, usage: generated.usage, metrics: context.metrics, output, checks } }, { runValidators: true });
-    const result = await applyResult(job, context.row, output, checks, context.catalogComplete);
+    const result = await applyResult(job, context, output, checks);
     if (result) {
-      await mongoose.connection.transaction(session => guardAndComplete(job, session, output, checks, result.outcome, result.status as "completed" | "manual", false));
+      await mongoose.connection.transaction(session => guardAndComplete(job, session, output, checks, result.outcome, result.status as "completed" | "manual", false, result.error));
     }
   } catch (error) {
     const code = error instanceof AppError ? error.statusCode : 500;
     const stale = [404, 409].includes(code);
     const quotaWait = code === 429;
     const retry = !stale && ![400, 410, 422, 429, 503].includes(code) && job.attempts < 3;
+    const overloaded = error instanceof AppError && error.code === ADMIN_AI_PROVIDER_OVERLOADED;
+    const retryDelay = overloaded && retry ? 60_000 * 2 ** (job.attempts - 1) + Math.floor(Math.random() * 5_000) : job.attempts * 30_000;
+    const message = error instanceof AppError ? error.message : "Tác vụ AI gặp lỗi nội bộ. Vui lòng kiểm tra thủ công.";
     const tomorrow = new Date();
     tomorrow.setUTCHours(24, 0, 0, 0);
     await AdminAIAssessment.updateOne(own, { $set: {
-      status: stale ? "stale" : retry || quotaWait ? "retry" : "error", outcome: stale ? "stale" : "manual_review",
-      error: error instanceof AppError ? error.message : "Tác vụ AI gặp lỗi nội bộ. Vui lòng kiểm tra thủ công.",
-      nextAt: quotaWait ? tomorrow : new Date(Date.now() + job.attempts * 30000), leaseUntil: null,
+      status: stale ? "stale" : retry || quotaWait ? "retry" : "error", outcome: stale ? "stale" : overloaded && retry ? null : "manual_review",
+      error: overloaded ? `${message} ${retry ? "Hệ thống sẽ tự thử lại." : "Đã hết lượt thử lại. Vui lòng kiểm tra thủ công."}` : message,
+      nextAt: quotaWait ? tomorrow : new Date(Date.now() + retryDelay), leaseUntil: null,
     }, ...(quotaWait ? { $inc: { attempts: -1 } } : {}) }, { runValidators: true });
   }
   return true;
