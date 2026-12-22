@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/handigo';
-import { bookService, submit } from './fixtures/booking';
+import { acceptSchedule, bookService, completeService, submit } from './fixtures/booking';
 
 test('Khách đặt lịch, thợ nhận và hoàn thành đơn tiền mặt, khách đánh giá', async ({ page, provider }) => {
   test.setTimeout(240_000);
@@ -12,9 +12,7 @@ test('Khách đặt lịch, thợ nhận và hoàn thành đơn tiền mặt, kh
   });
 
   await test.step('Thợ nhận đúng yêu cầu lịch hẹn của khách', async () => {
-    await provider.bringToFront();
-    const accepted = await submit(provider, 'Xác nhận lịch', /\/orders\/assignments\/[^/]+\/accept$/);
-    expect(accepted.order).toMatchObject({ _id: id, status: 'accepted' });
+    await acceptSchedule(provider, id);
     await provider.goto('/provider/orders/' + id);
     await expect(provider.getByRole('button', { name: 'Đã đến nơi' })).toBeVisible();
     await Promise.all([customerUpdate('accepted'), page.goto('/customer/bookings/' + id)]);
@@ -33,16 +31,10 @@ test('Khách đặt lịch, thợ nhận và hoàn thành đơn tiền mặt, kh
   });
 
   await test.step('Thợ chọn ảnh nghiệm thu và hoàn thành công việc', async () => {
-    const image = new URL('/favicon.png', provider.url()).href;
-    await provider.route('**/api/orders/attachments', route => route.fulfill({
-      status: 201, json: { success: true, data: { url: image } },
-    }));
-    await provider.getByLabel('Chọn ảnh hoàn thành').setInputFiles('public/favicon.png');
-    const [completed] = await Promise.all([
-      submit(provider, 'Xác nhận hoàn thành', endpoint + '/complete'),
+    await Promise.all([
+      completeService(provider, id),
       customerUpdate('completed'),
     ]);
-    expect(completed).toMatchObject({ _id: id, status: 'completed', completionEvidenceImages: [image] });
   });
 
   await test.step('Thợ xác nhận đã thu tiền mặt', async () => {

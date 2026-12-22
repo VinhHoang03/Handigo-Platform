@@ -24,7 +24,10 @@ test('Lấy tối thiểu sáu tháng và điền 0 ở tháng không phát sinh
     assert.deepEqual(pipeline[1].$lookup.pipeline[0].$match, { isDeleted: false, status: 'completed', paymentStatus: 'paid' });
     assert.equal(pipeline[3].$lookup.pipeline[0].$match.type, 'provider_earning');
     assert.equal(pipeline[3].$lookup.pipeline[0].$match.status, 'success');
-    assert.deepEqual(pipeline[4].$match['settledEarning.0'], { $exists: true });
+    assert.deepEqual(pipeline[4].$match.$or, [
+      { 'settledEarning.0': { $exists: true } },
+      { 'metadata.settlementWithoutCredit': true },
+    ]);
     return [{ _id: '2026-05', amount: 125000 }];
   });
   const data = await getAdminMonthlyTrend({ fromDate: new Date('2026-10-01T00:00:00+07:00'), toDate: new Date('2026-10-31T23:59:59+07:00') });

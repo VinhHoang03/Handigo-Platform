@@ -321,6 +321,14 @@ export const getWalletTransactionHistory = async (
 
   const filter = buildTransactionFilter(user.id, query);
   filter["metadata.systemRevenueOnly"] = { $ne: true };
+  if (user.role === "PROVIDER") {
+    filter.amount = { $gt: 0 };
+    filter["metadata.affectsWalletBalance"] = { $ne: false };
+    filter.$nor = [{ type: "provider_earning", "metadata.paymentMethod": "cash" }];
+    // Mục nạp tiền riêng vẫn cần giao dịch chờ để đồng bộ thanh toán.
+    if (query.type !== "deposit" || query.status) filter.status = "success";
+    if (query.direction) filter.direction = query.direction;
+  }
   if (user.role === "PROVIDER" && query.groupSettlements && (!query.type || query.type === "provider_earning")) {
     return getGroupedWalletTransactionHistory(filter, query);
   }
@@ -777,8 +785,10 @@ export const recordCompletedOrderSettlement = async (
   const balanceAfterSettlement = order.inspectionRequired
     ? balanceAfterGross
     : balanceAfterGross - platformFee;
-  wallet.balance = balanceAfterSettlement;
-  await wallet.save({ session });
+  if (balanceAfterSettlement !== balanceBefore) {
+    wallet.balance = balanceAfterSettlement;
+    await wallet.save({ session });
+  }
   order.pricing.platformCommissionAmount = platformFee;
   order.pricing.providerEarningAmount = netEarning;
 
@@ -794,28 +804,32 @@ export const recordCompletedOrderSettlement = async (
     platformDiscountAmount,
   };
 
-  const earningTransaction = await createWalletTransaction(
-    {
-      walletId: wallet._id as Types.ObjectId,
-      userId: provider.userId,
-      relatedOrderId: order._id as Types.ObjectId,
-      type: "provider_earning",
-      direction: "in",
-      amount: order.inspectionRequired ? netEarning : grossAmount,
-      balanceAfter: isCashOrder ? balanceBefore : balanceAfterGross,
-      description: order.inspectionRequired
-        ? undefined
-        : isCashOrder
-        ? "Ghi nhận doanh thu tiền mặt khi đơn hàng hoàn tất"
-        : "Cộng doanh thu dịch vụ khi đơn hàng hoàn tất",
-      transactionCodePrefix: "PROVIDER_EARNING",
-      metadata: {
-        ...commonMetadata,
-        affectsWalletBalance: !isCashOrder,
-      },
-    },
-    session,
-  );
+  // Cọc khảo sát thuộc nền tảng. Chỉ lập giao dịch thu nhập khi thợ có tiền được ghi nhận.
+  const earningAmount = order.inspectionRequired ? netEarning : grossAmount;
+  const earningTransaction = earningAmount > 0
+    ? await createWalletTransaction(
+        {
+          walletId: wallet._id as Types.ObjectId,
+          userId: provider.userId,
+          relatedOrderId: order._id as Types.ObjectId,
+          type: "provider_earning",
+          direction: "in",
+          amount: earningAmount,
+          balanceAfter: isCashOrder ? balanceBefore : balanceAfterGross,
+          description: order.inspectionRequired
+            ? undefined
+            : isCashOrder
+            ? "Ghi nhận doanh thu tiền mặt khi đơn hàng hoàn tất"
+            : "Cộng doanh thu dịch vụ khi đơn hàng hoàn tất",
+          transactionCodePrefix: "PROVIDER_EARNING",
+          metadata: {
+            ...commonMetadata,
+            affectsWalletBalance: !isCashOrder,
+          },
+        },
+        session,
+      )
+    : null;
 
   if (cashSubsidy > 0) {
     await createWalletTransaction({
@@ -857,6 +871,7 @@ export const recordCompletedOrderSettlement = async (
               ...commonMetadata,
               affectsWalletBalance: !order.inspectionRequired,
               systemRevenueOnly: order.inspectionRequired,
+              ...(!earningTransaction && { settlementWithoutCredit: true }),
             },
           },
           session,

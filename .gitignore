@@ -27,6 +27,7 @@ credentials/
 *.json
 # Các tệp cấu hình và khóa phiên bản cần có trên máy chạy CI.
 !/package.json
+!/package-lock.json
 !/handigo-backend/package.json
 !/handigo-backend/package-lock.json
 !/handigo-backend/tsconfig.json

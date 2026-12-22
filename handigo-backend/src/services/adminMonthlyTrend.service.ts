@@ -43,7 +43,10 @@ export const getAdminMonthlyTrend = async (query: AdminDashboardQuery, now = new
         { $match: { isDeleted: false, type: "provider_earning", direction: "in", status: "success", "metadata.netEarning": { $exists: true } } },
         { $limit: 1 }, { $project: { _id: 1 } },
       ], as: "settledEarning" } },
-      { $match: { "settledEarning.0": { $exists: true } } },
+      { $match: { $or: [
+        { "settledEarning.0": { $exists: true } },
+        { "metadata.settlementWithoutCredit": true },
+      ] } },
       { $group: { _id: month, amount: { $sum: "$amount" } } },
     ]),
   ]);

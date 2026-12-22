@@ -43,6 +43,7 @@ export interface WalletTransaction {
   description?: string | null;
   createdAt: string;
   updatedAt: string;
+  metadata?: { orderCode?: string };
   settlementDetails?: { grossAmount: number; platformFee: number; netEarning: number };
 }
 
@@ -80,6 +81,8 @@ export interface ListResult<T> {
 
 export interface WalletTransactionQuery {
   groupSettlements?: boolean;
+  direction?: WalletTransactionDirection;
+  status?: "success";
   page?: number;
   limit?: number;
   type?: WalletTransactionType | '';

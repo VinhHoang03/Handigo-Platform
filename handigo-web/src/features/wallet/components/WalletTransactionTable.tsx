@@ -19,8 +19,10 @@ export function WalletTransactionTable({ items }: { items: WalletTransaction[] }
           {items.map((item) => (
             <tr key={item._id} className="hover:bg-surface-container-low">
               <td className="py-4">
-                <p className="font-semibold text-on-surface">{item.settlementDetails ? 'Thu nhập sau phí nền tảng' : transactionLabels[item.type]}</p>
-                {item.type !== 'provider_earning' && (
+                <p className="font-semibold text-on-surface">{item.type === 'provider_earning' ? 'Tiền dịch vụ vào ví' : transactionLabels[item.type]}</p>
+                {item.type === 'provider_earning' ? (
+                  <p className="mt-1 text-sm text-on-surface-variant">{item.metadata?.orderCode || item.transactionCode}</p>
+                ) : (
                   <p className="mt-1 text-sm text-on-surface-variant">{item.description || item.transactionCode || 'Giao dịch ví'}</p>
                 )}
                 {item.settlementDetails && (
@@ -29,7 +31,7 @@ export function WalletTransactionTable({ items }: { items: WalletTransaction[] }
                     <dl className="mt-2 grid max-w-[360px] gap-1 rounded-lg bg-surface-container-low p-3">
                       <div className="flex justify-between gap-4"><dt>Doanh thu đơn hàng</dt><dd className="tabular-nums">{money.format(item.settlementDetails.grossAmount)}</dd></div>
                       <div className="flex justify-between gap-4"><dt>Phí nền tảng</dt><dd className="tabular-nums">−{money.format(item.settlementDetails.platformFee)}</dd></div>
-                      <div className="flex justify-between gap-4 font-semibold text-on-surface"><dt>Thu nhập thực nhận</dt><dd className="tabular-nums">{money.format(item.settlementDetails.netEarning)}</dd></div>
+                      <div className="flex justify-between gap-4 font-semibold text-on-surface"><dt>Đã cộng vào ví</dt><dd className="tabular-nums">{money.format(item.settlementDetails.netEarning)}</dd></div>
                     </dl>
                   </details>
                 )}

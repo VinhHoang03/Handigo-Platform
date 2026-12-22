@@ -1,3 +1,4 @@
+import { completedRevenueFilter } from "./walletHistory.service";
 import type { PipelineStage } from "mongoose";
 import { Payment } from "../models/payment.model";
 import { WalletTransaction } from "../models/walletTransaction.model";
@@ -12,8 +13,8 @@ interface ServiceRevenue {
 interface ChannelAmount { method: string; amount: number; count: number }
 
 const serviceRevenue = (fromDate: Date, toDate: Date) => WalletTransaction.aggregate<ServiceRevenue>([
-  { $match: { isDeleted: false, status: "success", type: "provider_earning", direction: "in",
-    "metadata.netEarning": { $exists: true }, createdAt: { $gte: fromDate, $lte: toDate } } },
+  { $match: { isDeleted: false, status: "success", ...completedRevenueFilter,
+    createdAt: { $gte: fromDate, $lte: toDate } } },
   { $lookup: { from: "orders", localField: "relatedOrderId", foreignField: "_id", as: "order" } },
   { $unwind: { path: "$order", preserveNullAndEmptyArrays: true } },
   { $group: { _id: { $ifNull: ["$order.serviceId", null] }, revenue: { $sum: { $ifNull: ["$metadata.grossAmount", "$amount"] } }, orderIds: { $addToSet: "$relatedOrderId" } } },
