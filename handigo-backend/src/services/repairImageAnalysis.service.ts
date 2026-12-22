@@ -3,6 +3,8 @@ import { z } from "zod";
 import { AppError } from "../utils/appError";
 import { ALLOWED_IMAGE_MIME_TYPES, hasValidFileSignature } from "../utils/fileSignature";
 import { DEFAULT_GEMINI_AGENT_MODEL } from "../ai/ai.config";
+import { ProviderHttpError } from "../ai/llm/providers/provider-http";
+import { withCustomerAiCapacity } from "../ai/runtime/customer-ai-capacity";
 
 export const repairImageObservationsSchema = z.object({
   relevant: z.boolean(), readable: z.boolean(),
@@ -58,7 +60,6 @@ export async function analyzeRepairImages(urls: string[], description: string, s
   const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GEMINI_API_KEY_1?.trim();
   if (!apiKey) throw new AppError("Tính năng đọc ảnh chưa được cấu hình. Bạn có thể mô tả sự cố bằng chữ.", 503);
   signal.throwIfAborted();
-  const images = await Promise.all(urls.map((url) => readRepairImage(url, signal)));
   const model = new GoogleGenerativeAI(apiKey).getGenerativeModel({
     model: process.env.AI_REPAIR_IMAGE_MODEL || DEFAULT_GEMINI_AGENT_MODEL,
     generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 1600 },
@@ -72,12 +73,27 @@ Không coi ảnh là bằng chứng thiết bị đang an toàn. visibleHazards 
 Trả JSON duy nhất: {"relevant":true,"readable":true,"device":"","observations":[],"errorCodes":[],"visibleHazards":[],"questions":[]}.
 Mọi văn bản trả về dùng tiếng Việt. Mô tả khách để xác định khu vực cần xem: ${JSON.stringify(description)}`;
   try {
-    const result = await model.generateContent([prompt, ...images], { timeout: 15000 });
+    const result = await withCustomerAiCapacity("gemini", Buffer.byteLength(prompt) + urls.length * 4096 + 1600, 23_000, signal, async (reportUsage) => {
+      const images = await Promise.all(urls.map((url) => readRepairImage(url, signal)));
+      signal.throwIfAborted();
+      try {
+        const result = await model.generateContent([prompt, ...images], { timeout: 15000, signal });
+        const tokens = result.response.usageMetadata?.totalTokenCount;
+        if (tokens !== undefined) reportUsage(tokens);
+        return result;
+      } catch (error) {
+        if ((error as { status?: number })?.status === 429) throw new ProviderHttpError(429);
+        throw error;
+      }
+    });
     signal.throwIfAborted();
     const data = repairImageObservationsSchema.parse(JSON.parse(result.response.text().replace(/^```(?:json)?\s*|\s*```$/g, "").trim()));
     return data;
-  } catch {
+  } catch (error) {
     signal.throwIfAborted();
+    if (error instanceof ProviderHttpError && error.status === 429) {
+      throw new AppError("Trợ lý đang bận đọc ảnh. Bạn có thể mô tả sự cố bằng chữ hoặc thử lại sau.", 429);
+    }
     throw new AppError("Chưa đọc được ảnh rõ ràng. Bạn có thể mô tả triệu chứng hoặc gửi ảnh khác khi an toàn.", 502);
   }
 }

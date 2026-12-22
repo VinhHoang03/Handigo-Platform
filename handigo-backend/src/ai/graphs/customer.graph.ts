@@ -14,6 +14,7 @@ import { READ_ONLY_GRAPH_TOOLS, routeReadOnlyDecision } from "../runtime/graph-r
 import { REPAIR_ADVICE_PROMPT } from "../agent/repair-advice-prompt";
 import { CUSTOMER_ACCESS_PROMPT } from "../agent/agent-prompt";
 import { formatRepairSafetyAdvice, repairSafetyAdvice } from "../knowledge/repair-advice";
+import { readBookingFaq } from "../knowledge/booking-faq";
 
 const PROMPT = `Bạn là trợ lý tra cứu Handigo dành cho khách hàng. Trả lời tiếng Việt có dấu, ngắn gọn.
 ${CUSTOMER_ACCESS_PROMPT}
@@ -77,6 +78,13 @@ export function buildReadOnlyCustomerGraph(deps: ReadOnlyGraphDependencies) {
       if (safety) {
         data.turn.reply = { state: "WAITING_USER_INPUT", message: formatRepairSafetyAdvice(safety) };
         return { data };
+      }
+      if (data.turn.iterations === 0 && deps.registry.list(context(data), ["search_customer_knowledge"]).length) {
+        const faq = await readBookingFaq(data.turn.message, deps.signal);
+        if (faq !== undefined) {
+          data.turn.reply = { state: "COMPLETED", message: faq };
+          return { data };
+        }
       }
       if (data.turn.iterations >= maxIterations) {
         data.turn.reply = data.turn.modelRetryCount ? { state: "FAILED", message: "Trợ lý chưa thể hoàn tất sau nhiều lần thử. Bạn có thể gửi lại yêu cầu sau." }

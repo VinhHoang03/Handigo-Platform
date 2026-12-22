@@ -42,6 +42,7 @@ export class CustomerMetricsSummary {
   private ignored = 0;
   private truncated = 0;
   private turnsWithUsage = 0;
+  private modelCalls = 0;
   private readonly usage = new Map<string, ModelUsage & { calls: number }>();
   private readonly cache = new Map<CustomerCacheName, { hits: number; misses: number }>();
 
@@ -56,6 +57,8 @@ export class CustomerMetricsSummary {
     this.reconciliation += Number(event.requiresReconciliation === true);
     this.interrupted += Number(event.interrupted === true);
     if (event.usage?.length) this.turnsWithUsage++;
+    const modelStage = event.stages?.some((item) => item.stage === "provider_model_attempt") ? "provider_model" : "model_request";
+    this.modelCalls += event.stages?.find((item) => item.stage === modelStage)?.count ?? 0;
     for (const item of event.cache ?? []) {
       const count = this.cache.get(item.name) ?? { hits: 0, misses: 0 };
       count.hits += item.hits;
@@ -91,7 +94,7 @@ export class CustomerMetricsSummary {
       ignored: this.ignored, truncated: this.truncated, outcomes: { ...this.outcomes }, failed: this.failed,
       requiresReconciliation: this.reconciliation, interrupted: this.interrupted, latency: latency(this.durations),
       turnsWithUsage: this.turnsWithUsage,
-      modelCalls: this.stages.get("model_request")?.counts ?? 0,
+      modelCalls: this.modelCalls,
       cache: [...this.cache].map(([name, count]) => ({ name, ...count,
         hitRate: count.hits + count.misses > 0 ? count.hits / (count.hits + count.misses) : null })),
       usage: [...this.usage.values()].map((item) => {

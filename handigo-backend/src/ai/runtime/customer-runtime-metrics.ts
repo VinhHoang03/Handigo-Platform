@@ -11,7 +11,7 @@ const logger = createLogger("AgentCustomerRuntime");
 export const CUSTOMER_RUNTIME_STAGES = ["route_request", "compact_context", "call_model", "route_tool", "validate_tool",
   "prepare_confirmation", "execute_read", "after_tool", "prepare_draft", "apply_address", "respond",
   "refresh_sources", "history_request", "voucher_request", "recover_draft", "recover_address",
-  "model_request", "checkpoint_read", "checkpoint_write", "merge_messages", "action_graph"] as const;
+  "model_request", "provider_admission", "provider_model_attempt", "provider_model", "checkpoint_read", "checkpoint_write", "merge_messages", "action_graph"] as const;
 export type CustomerRuntimeStage = typeof CUSTOMER_RUNTIME_STAGES[number];
 export const CUSTOMER_CACHE_NAMES = ["faq", "catalog", "query_embedding"] as const;
 export type CustomerCacheName = typeof CUSTOMER_CACHE_NAMES[number];

@@ -19,6 +19,11 @@ export function bookingSearchResult(session: AgentSession, args: unknown, tool =
 
 export function parseBookingHistoryRequest(message: string, session: AgentSession):
   { tool: string; args: unknown } | { error: string } | undefined {
+  if (/^(?:xem trạng thái đơn(?: của tôi)?|đơn của tôi (?:đến đâu rồi|đang ở trạng thái nào)|đơn (?:này|đó) (?:đến đâu rồi|đang ở trạng thái nào))[.!?]?$/iu.test(message.trim())) {
+    const orderIds = [...new Set([session.viewedOrder?.orderId, session.bookingDraft?.orderId].filter(Boolean))];
+    return orderIds.length === 1 ? { tool: "get_booking", args: { orderId: orderIds[0] } }
+      : { tool: "search_my_bookings", args: {} };
+  }
   const cancelQr = /^Hủy QR thanh toán đơn ([a-f\d]{24}), giao dịch ([a-f\d]{24})\.$/i.exec(message.trim());
   const cancelCurrentQr = /^(?:(?:tôi|mình) (?:muốn|cần) )?hủy (?:thanh toán|(?:mã )?qr|giao dịch(?: thanh toán)?)(?: payos)?(?: (?:đơn này|nhưng giữ (?:nguyên )?đơn(?: hàng)?))?[.!]?$/i.test(message.trim());
   if (cancelQr || cancelCurrentQr) {
@@ -80,13 +85,14 @@ export function parseBookingHistoryRequest(message: string, session: AgentSessio
     if (!Number.isSafeInteger(number) || number < 1 || number > 10000 || number > previous.pagination.totalPages) return { error: "Trang này không có trong kết quả hiện tại. Hãy tìm lại đơn hoặc chọn trang khả dụng." };
     return { tool: providers ? "get_previous_providers" : "search_my_bookings", args: bookingSearchSchema.parse({ ...previous.query, page: number }) };
   }
-  const action = /^(Đặt lại|Đặt lại cùng thợ cũ|Xem báo giá|Tra hoàn tiền) đơn ([a-f\d]{24}) \(([^\r\n]+)\)(?: từ kết quả tìm đơn cũ)?\.$/i.exec(message.trim());
+  const action = /^(Đặt lại|Đặt lại cùng thợ cũ|Xem báo giá|Tra hoàn tiền|Xem trạng thái) đơn ([a-f\d]{24}) \(([^\r\n]+)\)(?: từ kết quả tìm đơn cũ)?\.$/i.exec(message.trim());
   if (!action) return undefined;
   const orderId = action[2];
   const item = [...session.conversation].reverse().flatMap((entry) => entry.role === "assistant" ? entry.bookingSearch?.items ?? [] : [])
     .find((entry) => entry.orderId === orderId && entry.orderCode === action[3]);
   if (!item) return { error: "Đơn này không còn trong kết quả tìm kiếm của phiên. Hãy tìm lại đơn trước khi tiếp tục." };
   const name = action[1].toLocaleLowerCase("vi-VN");
+  if (name === "xem trạng thái") return { tool: "get_booking", args: { orderId: item.orderId } };
   if (name.startsWith("đặt lại")) {
     if (!["completed", "cancelled"].includes(item.status)) return { error: "Đơn này vẫn đang được xử lý. Bạn có thể mở chi tiết đơn để theo dõi; chưa tạo bản đặt lại." };
     return { tool: "rebook_booking", args: { orderId, useSameProvider: name === "đặt lại cùng thợ cũ" } };

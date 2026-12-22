@@ -13,7 +13,13 @@ const entries = [
     sourceKey: "handigo/customer/payment",
     answer: "Các phương thức gồm ví Handigo, chuyển khoản qua PayOS và tiền mặt tùy điều kiện của đơn.",
     questions: ["Handigo hỗ trợ thanh toán bằng cách nào?", "Handigo có những phương thức thanh toán nào?",
-      "Có những cách thanh toán nào trên Handigo?", "Handigo hỗ trợ những phương thức thanh toán nào?"],
+      "Có những cách thanh toán nào trên Handigo?", "Handigo hỗ trợ những phương thức thanh toán nào?",
+      "Có thể thanh toán bằng những cách nào?", "Có những phương thức thanh toán nào?"],
+  },
+  {
+    sourceKey: "handigo/customer/booking",
+    answer: "Chọn dịch vụ, tùy chọn và số lượng nếu có, địa chỉ, thời gian và phương thức thanh toán.",
+    questions: ["Đặt dịch vụ trên Handigo như thế nào?", "Làm sao để đặt dịch vụ trên Handigo?", "Cách đặt dịch vụ trên Handigo?"],
   },
   {
     sourceKey: "handigo/customer/booking",
@@ -23,7 +29,8 @@ const entries = [
   {
     sourceKey: "handigo/customer/support",
     answer: "Thông tin liên hệ công khai xem tại trang Hỗ trợ /ho-tro",
-    questions: ["Liên hệ Handigo ở đâu?", "Xem thông tin liên hệ Handigo ở đâu?", "Tìm thông tin liên hệ hỗ trợ ở đâu?"],
+    questions: ["Liên hệ Handigo ở đâu?", "Xem thông tin liên hệ Handigo ở đâu?", "Tìm thông tin liên hệ hỗ trợ ở đâu?",
+      "Làm sao để liên hệ Handigo?", "Liên hệ hỗ trợ ở đâu?"],
   },
 ];
 
