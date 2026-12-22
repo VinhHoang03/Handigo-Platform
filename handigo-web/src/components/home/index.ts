@@ -6,5 +6,4 @@ export * from './HowItWorksSection';
 export * from './ProvidersSection';
 export * from './FeaturesSection';
 export * from './TestimonialsSection';
-export * from './ClosingCta';
 export * from './HomeFooter';
