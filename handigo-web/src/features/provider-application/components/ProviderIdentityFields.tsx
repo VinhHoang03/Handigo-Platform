@@ -45,11 +45,12 @@ export function IdentityDetailFields({
     value: Partial<ProviderApplicationPayload["identityDocument"]>,
   ) => void;
 }) {
+  const passport = identity.type === "passport";
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <FloatingInput
         id="application-identity-number"
-        label="Số giấy tờ"
+        label={passport ? "Số hộ chiếu" : "Số CCCD"}
         value={identity.documentNumber}
         onValueChange={(documentNumber) =>
           onUpdateIdentity({ documentNumber })
@@ -99,21 +100,21 @@ export function IdentityDetailFields({
       />
       <FloatingInput
         id="application-identity-origin"
-        label="Quê quán / Nơi sinh"
+        label={passport ? "Nơi sinh" : "Quê quán / Nơi đăng ký khai sinh"}
         value={identity.placeOfOrigin || ""}
         onValueChange={(placeOfOrigin) => onUpdateIdentity({ placeOfOrigin })}
       />
-      <FloatingInput
+      {!passport && <FloatingInput
         id="application-identity-residence"
-        label="Nơi thường trú"
+        label="Nơi cư trú"
         value={identity.placeOfResidence || ""}
         onValueChange={(placeOfResidence) =>
           onUpdateIdentity({ placeOfResidence })
         }
-      />
+      />}
       <FloatingInput
         id="application-identity-issued-place"
-        label="Nơi cấp"
+        label="Nơi cấp / Cơ quan cấp"
         value={identity.issuedPlace || ""}
         onValueChange={(issuedPlace) => onUpdateIdentity({ issuedPlace })}
       />

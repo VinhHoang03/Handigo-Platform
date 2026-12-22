@@ -68,7 +68,7 @@ export function ProviderProfileDialogsGroup({
   onIdentityUpload: (
     field: "frontImageUrl" | "backImageUrl" | "passportImageUrl",
     file: File,
-  ) => void;
+  ) => Promise<boolean>;
   onIdentityClose: () => void;
   onIdentitySubmit: (event: FormEvent<HTMLFormElement>) => void;
   isPwdConfirmOpen: boolean;

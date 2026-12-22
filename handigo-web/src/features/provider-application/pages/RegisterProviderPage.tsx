@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { AsyncState } from "@/components/common/AsyncState";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DashboardShell } from "@/components/common/DashboardShell";
 import { ProviderApplicationStepper } from "../components/ProviderApplicationStepper";
 import { RegisterProviderStepPanel } from "../components/RegisterProviderStepPanel";
@@ -28,6 +29,7 @@ export default function RegisterProviderPage() {
   const [form, setForm] = useState(initialProviderApplicationForm);
   const [success, setSuccess] = useState("");
   const [uploadCount, setUploadCount] = useState(0);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const { localDraftError, formReady } = useRegisterProviderFormSync({
     user,
@@ -50,7 +52,25 @@ export default function RegisterProviderPage() {
   const canContinue = providerApplication.categories.some((category) => (category.services || []).length > 0) && form.serviceIds.length > 0;
 
   const submissionErrors = getProviderApplicationSubmissionErrors(form);
-  const canSubmit = submissionErrors.length === 0 && uploadCount === 0;
+  const canSubmit = submissionErrors.length === 0 && uploadCount === 0 &&
+    !providerApplication.identityNumbersUnavailable;
+  const canDeleteDraft = formReady && !providerApplication.loadError &&
+    (providerApplication.application?.status === "draft" ||
+      (!providerApplication.application && form !== initialProviderApplicationForm));
+
+  const deleteDraft = async () => {
+    setConfirmDelete(false);
+    try {
+      await providerApplication.deleteDraft(() => {
+        clearProviderApplicationDraft(providerApplicationDraftKey(user?.id || user?._id || ""));
+        setForm(initialProviderApplicationForm);
+        setStep(1);
+        if (applicationId) navigate("/register-provider", { replace: true });
+      });
+    } catch {
+      // Hook hiển thị lỗi xóa bản nháp.
+    }
+  };
 
   const uploadAsset = async (
     ...args: Parameters<typeof providerApplication.uploadImage>
@@ -126,6 +146,25 @@ export default function RegisterProviderPage() {
         </div>
 
         <ProviderApplicationStepper step={step} />
+        {canDeleteDraft && (
+          <button
+            type="button"
+            className="btn-secondary text-error"
+            disabled={uploadCount > 0 || providerApplication.submitting || providerApplication.deletingDraft}
+            onClick={() => setConfirmDelete(true)}
+          >
+            {providerApplication.deletingDraft ? "Đang xóa bản nháp..." : "Xóa bản nháp"}
+          </button>
+        )}
+        <ConfirmDialog
+          open={confirmDelete}
+          title="Xóa bản nháp hồ sơ?"
+          message="Thông tin đã lưu trong bản nháp sẽ bị xóa. Bạn có thể bắt đầu hồ sơ mới."
+          confirmLabel="Xóa bản nháp"
+          variant="danger"
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => void deleteDraft()}
+        />
 
         {providerApplication.application?.status === "rejected" && (
           <section className="rounded-2xl border border-error/20 bg-error-container/30 p-4 text-on-error-container">
@@ -141,9 +180,27 @@ export default function RegisterProviderPage() {
           </section>
         )}
 
+        {providerApplication.identityNumbersUnavailable && !providerApplication.loadError && (
+          <div className="rounded-2xl bg-warning-container p-4 text-sm text-on-warning-container" role="status">
+            <p>
+              Hệ thống chưa thể tải số giấy tờ được bảo vệ. Bạn vẫn có thể chỉnh sửa
+              hồ sơ và gửi lại sau khi dịch vụ bảo vệ số giấy tờ được khôi phục.
+            </p>
+            <button
+              type="button"
+              className="btn-secondary mt-3"
+              disabled={providerApplication.loading || uploadCount > 0 || Boolean(localDraftError)}
+              onClick={() => void providerApplication.loadData()}
+            >
+              Thử tải lại số giấy tờ
+            </button>
+          </div>
+        )}
+
         <AsyncState
           loading={
             providerApplication.loading ||
+            providerApplication.deletingDraft ||
             (!formReady && !providerApplication.loadError)
           }
           error={providerApplication.loadError}
@@ -164,7 +221,6 @@ export default function RegisterProviderPage() {
             draftError={providerApplication.draftError || localDraftError}
             submissionErrors={submissionErrors}
             uploading={uploadCount > 0}
-            isRejected={providerApplication.application?.status === "rejected"}
             success={success}
             canContinue={canContinue}
             canSubmit={canSubmit}

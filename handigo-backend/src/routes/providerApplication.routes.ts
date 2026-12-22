@@ -62,4 +62,11 @@ router.patch(
   providerApplicationController.saveDraftApplication,
 );
 
+router.delete(
+  "/me/draft",
+  authMiddleware,
+  roleMiddleware("CUSTOMER", "PROVIDER"),
+  providerApplicationController.deleteDraftApplication,
+);
+
 export default router;

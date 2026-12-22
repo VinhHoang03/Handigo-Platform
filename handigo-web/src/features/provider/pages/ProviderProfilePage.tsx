@@ -153,9 +153,7 @@ function ProviderProfileContent() {
         identityError={identity.identityError}
         uploadingAsset={uploadingAsset}
         onIdentityChange={identity.setIdentityForm}
-        onIdentityUpload={(field, file) =>
-          void identity.handleIdentityFileUpload(field, file)
-        }
+        onIdentityUpload={identity.handleIdentityFileUpload}
         onIdentityClose={() => identity.setIsIdentityModalOpen(false)}
         onIdentitySubmit={identity.handleIdentitySubmit}
         isPwdConfirmOpen={password.isPwdConfirmOpen}

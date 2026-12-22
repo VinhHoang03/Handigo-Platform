@@ -4,7 +4,7 @@ import type {
   OcrDocumentKind,
   ProviderApplicationPayload,
 } from "../types/providerApplication.types";
-import { IdentityScanSlot } from "@/components/common/IdentityScanSlot";
+import { IdentityScanGroup, IdentityScanSlot } from "@/components/common/IdentityScanSlot";
 import {
   IdentityDetailFields,
   IdentityTypeSelect,
@@ -23,7 +23,7 @@ type ProviderIdentityDocumentSectionProps = {
     key: string,
     kind: Exclude<OcrDocumentKind, "certificate">,
     file: File,
-  ) => void;
+  ) => Promise<boolean>;
   onDescriptionChange: (description: string) => void;
 };
 
@@ -50,7 +50,7 @@ export function ProviderIdentityDocumentSection({
         onChange={(type) => onUpdateIdentity({ type })}
       />
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <IdentityScanGroup>
         {identity.type === "cccd" ? (
           <>
             <IdentityScanSlot
@@ -81,7 +81,7 @@ export function ProviderIdentityDocumentSection({
             }
           />
         )}
-      </div>
+      </IdentityScanGroup>
 
       <IdentityDetailFields
         identity={identity}

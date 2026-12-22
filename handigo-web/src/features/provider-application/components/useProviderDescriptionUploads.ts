@@ -5,17 +5,23 @@ import type {
   OcrDocumentKind,
   ProviderApplicationAssetUpload,
   ProviderApplicationCertificate,
-  ProviderApplicationOcrSuggestion,
   ProviderApplicationPayload,
 } from "../types/providerApplication.types";
 import {
   applyIdentityOcrSuggestion,
   emptyCertificate,
   fillCertificateEmptyFields,
+  hasIdentityOcrValues,
 } from "./providerDescriptionStepHelpers";
 
 type UploadPurpose = "identity" | "certificate";
 type IdentityOcrKind = Exclude<OcrDocumentKind, "certificate">;
+
+const identityScanLabel: Record<IdentityOcrKind, string> = {
+  cccd_front: "mặt trước CCCD",
+  cccd_back: "mặt sau CCCD",
+  passport: "trang hộ chiếu",
+};
 
 /**
  * Xử lý tải giấy tờ, chứng chỉ và tự điền OCR cho hồ sơ xác thực.
@@ -32,7 +38,6 @@ export function useProviderDescriptionUploads(
   const { addToast } = useToast();
   const [uploadingKey, setUploadingKey] = useState("");
   const [uploadError, setUploadError] = useToastFeedback<string>("", "error");
-  const previousIdentityOcr = useRef<Partial<Record<IdentityOcrKind, ProviderApplicationOcrSuggestion>>>({});
   const certificateUrlsByHash = useRef(new Map<string, Set<string>>());
   const uploadInProgress = useRef(false);
 
@@ -41,38 +46,40 @@ export function useProviderDescriptionUploads(
     kind: IdentityOcrKind,
     file: File,
   ) => {
-    if (uploadInProgress.current) return;
+    if (uploadInProgress.current) return false;
     uploadInProgress.current = true;
     try {
       setUploadError("");
       setUploadingKey(key);
       const uploaded = await onUploadAsset(file, "identity", kind);
       const suggestion = uploaded.ocrSuggestion;
-      const previousSuggestion = previousIdentityOcr.current[kind];
-      if (suggestion) {
-        previousIdentityOcr.current[kind] = { ...previousSuggestion, ...suggestion };
+      const documentType = kind === "passport" ? "passport" : "cccd";
+      if (!hasIdentityOcrValues(documentType, suggestion)) {
+        addToast(
+          `Không đọc được thông tin. Vui lòng tải đúng ảnh ${identityScanLabel[kind]} vào vị trí này.`,
+          "info",
+        );
+        return false;
       }
 
       onChange((current) => {
-        const documentType = kind === "passport" ? "passport" : "cccd";
         if (current.identityDocument.type !== documentType) return current;
 
         const nextIdentity = applyIdentityOcrSuggestion(
           current.identityDocument,
           suggestion,
-          previousSuggestion,
         );
         return { ...current, identityDocument: nextIdentity };
       });
-      const warning = uploaded.ocrSuggestion?.warnings.join(" ");
+      const warning = suggestion?.warnings.join(" ");
       addToast(
-        warning || (uploaded.ocrSuggestion
-          ? "OCR hoàn tất. Bạn có thể kiểm tra và chỉnh sửa thông tin."
-          : "Chưa đọc được thông tin từ giấy tờ. Vui lòng nhập thông tin thủ công."),
-        warning || !uploaded.ocrSuggestion ? "info" : "success",
+        warning || "OCR hoàn tất. Bạn có thể kiểm tra và chỉnh sửa thông tin.",
+        warning ? "info" : "success",
       );
+      return true;
     } catch (error) {
       setUploadError(getErrorMessage(error, "Không thể đọc giấy tờ."));
+      return false;
     } finally {
       uploadInProgress.current = false;
       setUploadingKey("");

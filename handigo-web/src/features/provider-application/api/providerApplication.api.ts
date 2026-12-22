@@ -91,6 +91,9 @@ export const providerApplicationApi = {
         await api.patch('/provider-applications/me/draft', payload),
       ),
     ),
+  deleteDraft: async () => {
+    await api.delete('/provider-applications/me/draft');
+  },
   uploadImage: async (
     file: File,
     purpose: 'identity' | 'certificate',
