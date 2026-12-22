@@ -10,10 +10,17 @@ async function updateFixNowCatalog() {
       "Nhóm vòi nước, máy bơm và các thiết bị cấp thoát nước trong gia đình. Kỹ thuật viên kiểm tra vị trí xảy ra sự cố, thống nhất phương án và vật tư cần dùng trước khi sửa."],
     ["6a32bd29311d1698ee5a99d8", "dien-tu-nha-thong-minh", "2026-10-06T08:42:08.813Z", "Tivi, camera và thiết bị thông minh",
       "Nhóm tivi, camera an ninh và thiết bị điều khiển gia đình. Phạm vi gồm kiểm tra nguồn, kết nối, cài đặt và linh kiện theo từng thiết bị."],
-    ["6a32bdf1311d1698ee5a99d9", "noi-that-do-go", "2026-10-30T11:25:04.344Z", "Giường, tủ và rèm cửa",
-      "Nhóm đồ dùng trong nhà cần lắp ráp hoặc căn chỉnh tại chỗ. Kiểm tra kích thước, phụ kiện và tình trạng mặt bằng trước khi lắp."],
-    ["6afc337060b55b0791b1d889", "danh-muc-demo", "2026-11-17T11:00:15.192Z", "Thiết bị mẫu nội bộ",
-      "Danh mục dùng để thử hiển thị và kiểm tra biểu mẫu quản trị với dữ liệu mẫu."],
+  ];
+
+  const nontechnicalCategories = [
+    ["6a3064441b36f54714e526bf", "don-dep-nha-cua"],
+    ["6a316da0dbe9d7f4da84ad10", "diet-con-trung"],
+    ["6a32b8a4311d1698ee5a99d3", "lap-dat-thi-cong"],
+    ["6a32b9b9311d1698ee5a99d4", "son-hoan-thien-nha-cua"],
+    ["6a32b9f5311d1698ee5a99d5", "chuyen-don-nha-tro"],
+    ["6a32ba1b311d1698ee5a99d6", "cham-soc-nha-cua"],
+    ["6a32bdf1311d1698ee5a99d9", "noi-that-do-go"],
+    ["6afc337060b55b0791b1d889", "danh-muc-demo"],
   ];
 
   const categoriesToAdd = [
@@ -39,42 +46,16 @@ async function updateFixNowCatalog() {
       "Kiểm tra lỗi không cấp hoặc thoát nước, rò nước, báo lỗi hoặc rửa còn bẩn. Phạm vi sửa được xác nhận sau khi kiểm tra bộ lọc, tay phun và kết nối nước.", "may-rua-chen"],
     ["6a32bf34311d1698ee5a99e0", "bong-den", exportedBatch, "Kiểm tra và thay bóng đèn trong nhà",
       "Kiểm tra bóng đèn không sáng hoặc nhấp nháy. Xác nhận kiểu đui, công suất và vị trí lắp trước khi thay bóng tương thích, sau đó thử bật tắt tại chỗ.", "thiet-bi-chieu-sang"],
-    ["6a32bf5f311d1698ee5a99e1", "don-dep-nha-cua", exportedBatch, "Dọn dẹp nhà theo khu vực",
-      "Thu gom rác, lau bụi, làm sạch sàn và bề mặt trong các phòng được thống nhất. Phạm vi phụ thuộc diện tích, đồ đạc và tình trạng thực tế."],
     ["6a32bfc5311d1698ee5a99e3", "binh-nong-lanh", exportedBatch, "Sửa bình nóng lạnh",
       "Kiểm tra bình chậm nóng, không nóng, rò nước hoặc ngắt bất thường. Kỹ thuật viên xác định nguyên nhân và báo phương án trước khi thay linh kiện.", "binh-nong-lanh"],
-    ["6a32bfd7311d1698ee5a99e4", "cat-tia-hoa", exportedBatch, "Cắt tỉa cây hoa và cây cảnh",
-      "Tỉa phần khô héo và tạo dáng cho cây nhỏ theo giống cây, kích thước và nhu cầu của khách. Thu gom cành lá sau khi hoàn tất."],
-    ["6a32bfe9311d1698ee5a99e5", "diet-gian", exportedBatch, "Xử lý gián trong nhà",
-      "Khảo sát nơi gián xuất hiện, nguồn thức ăn và điểm ẩn náu. Thống nhất khu vực xử lý và hướng dẫn khách bảo quản thực phẩm, theo dõi tái phát."],
-    ["6a32bffc311d1698ee5a99e6", "diet-chuot", exportedBatch, "Kiểm soát chuột trong nhà",
-      "Xác định dấu vết, đường di chuyển và điểm chuột có thể xâm nhập. Thống nhất biện pháp phù hợp với không gian sinh hoạt, trẻ nhỏ và vật nuôi."],
-    ["6a32c00a311d1698ee5a99e7", "diet-kien-moi", exportedBatch, "Khảo sát và xử lý kiến, mối",
-      "Xác định loại côn trùng và khu vực bị ảnh hưởng. Phương án xử lý được báo riêng theo tình trạng kiến hoặc mối và khả năng tiếp cận."],
     ["6a32c030311d1698ee5a99e8", "bon-cau", exportedBatch, "Sửa bồn cầu và bộ xả",
       "Kiểm tra bồn cầu xả yếu, chảy nước liên tục, rò tại két hoặc đầu nối. Thống nhất hạng mục sửa bộ xả hoặc xử lý thông tắc theo kết quả khảo sát."],
     ["6a32c037311d1698ee5a99e9", "may-bom", exportedBatch, "Kiểm tra và sửa máy bơm nước",
       "Kiểm tra máy bơm không chạy, lên nước yếu, phát tiếng ồn hoặc ngắt liên tục. Đối chiếu nguồn cấp, đường ống và loại bơm trước khi báo phương án."],
-    ["6a32c079311d1698ee5a99eb", "chuyen-nha", exportedBatch, "Chuyển đồ gia đình giữa hai địa chỉ",
-      "Khảo sát số lượng đồ, kích thước, điều kiện bốc xếp và quãng đường. Phạm vi đóng gói, tháo lắp và vận chuyển được xác nhận trước khi thực hiện."],
-    ["6a32c0ab311d1698ee5a99ed", "son-chong-tham", exportedBatch, "Thi công sơn chống thấm",
-      "Kiểm tra bề mặt và nguồn thấm trước khi chọn giải pháp. Thống nhất khu vực xử lý, vật liệu và thời gian khô theo điều kiện thực tế."],
-    ["6a32c0b7311d1698ee5a99ee", "son-ngoai-that", exportedBatch, "Sơn hoàn thiện bề mặt ngoài nhà",
-      "Khảo sát diện tích, vật liệu nền và vị trí thi công. Xác nhận màu, phạm vi chuẩn bị bề mặt và số lớp sơn trước khi làm."],
-    ["6a32c139311d1698ee5a99f1", "xay-vach-ngan", exportedBatch, "Thi công vách ngăn trong nhà",
-      "Khảo sát kích thước, nền, trần và đường kỹ thuật tại vị trí lắp. Thống nhất vật liệu, công năng, vị trí và phạm vi hoàn thiện."],
-    ["6a32c147311d1698ee5a99f2", "xay-ho-ca", exportedBatch, "Thi công hồ cá theo kích thước",
-      "Khảo sát vị trí, tải trọng nền và khả năng cấp thoát nước. Xác nhận kích thước, vật liệu và phạm vi lắp hệ thống lọc phù hợp."],
-    ["6a32c177311d1698ee5a99f3", "lap-rem-cua", exportedBatch, "Lắp rèm và thanh treo rèm",
-      "Đo vị trí, kiểm tra nền lắp và đối chiếu bộ rèm, thanh hoặc ray. Lắp theo kích thước đã thống nhất và thử đóng mở khi bàn giao."],
     ["6a39186cae89695fae24e939", "thong-cong", exportedBatch, "Thông tắc đường thoát nước",
       "Xác định vị trí tắc và loại ống tại khu vực có thể tiếp cận. Kiểm tra lưu lượng nước sau xử lý và ghi nhận phần đường ống cần theo dõi thêm.", "ong-nuoc"],
     ["6a391a7b375cd583316bb7b3", "sua-dieu-khien", exportedBatch, "Sửa điều khiển từ xa thiết bị gia đình",
       "Kiểm tra pin, tiếp điểm, phím bấm và tín hiệu của điều khiển khi thiết bị phản hồi kém. Xác định lỗi ở điều khiển hay thiết bị nhận trước khi báo sửa."],
-    ["6aeb6cf4767c09c67b69411a", "lap-bo-hen-gio-tuoi-cay-ban-cong", "2026-11-04T17:35:48.401Z", "Lắp hẹn giờ tưới nhỏ giọt ban công",
-      "Lắp bộ hẹn giờ và đường tưới nhỏ giọt cho khu vực ban công đã khảo sát. Thử độ kín, cài lịch tưới theo nhu cầu và hướng dẫn sử dụng bộ hẹn giờ."],
-    ["6afc338560b55b0791b1d88a", "dich-vu-demo", "2026-11-17T11:00:13.047Z", "Kiểm tra thiết bị mẫu nội bộ",
-      "Dữ liệu thử nghiệm dành cho biểu mẫu và luồng quản trị dịch vụ. Mục này được giữ ở trạng thái tắt."],
   ];
 
   // Dịch vụ mới là bản nháp giá khảo sát. Quản trị viên xác nhận tiền cọc và ảnh trước khi bật.
@@ -153,8 +134,29 @@ async function updateFixNowCatalog() {
     const categories = await database.getCollection("categories").find({}).toArray();
     const services = await database.getCollection("services").find({}).toArray();
     const categoryBySlug = new Map(categories.map((row) => [row.slug, row]));
-    const planned = { categoryChanges: [], newCategories: [], serviceChanges: [], newServices: [] };
+    const planned = {
+      categoryChanges: [], categoryDisables: [], newCategories: [],
+      serviceChanges: [], serviceDisables: [], newServices: [],
+    };
     const now = new Date();
+
+    const disabledCategoryIds = new Set();
+    for (const [id, slug] of nontechnicalCategories) {
+      const row = categoryBySlug.get(slug);
+      if (!row) continue;
+      if (String(row._id) !== id || id === hvacCategoryId || isHvac(row)) {
+        throw new Error(`Danh mục ngoài phạm vi kỹ thuật không khớp bản xuất: ${slug}.`);
+      }
+      disabledCategoryIds.add(id);
+      if (row.isActive === true && !row.isDeleted) {
+        planned.categoryDisables.push({ row, fields: { isActive: false } });
+      }
+    }
+    for (const row of services) {
+      if (!disabledCategoryIds.has(String(row.categoryId)) || row.isActive !== true || row.isDeleted) continue;
+      if (isHvac(row)) throw new Error(`Dịch vụ thuộc nhóm cần giữ nguyên đang nằm trong danh mục ngoài phạm vi: ${row.slug}.`);
+      planned.serviceDisables.push({ row, fields: { isActive: false } });
+    }
 
     for (const [id, slug, exportedAt, name, description] of categoryUpdates) {
       const row = categoryBySlug.get(slug);
@@ -164,7 +166,7 @@ async function updateFixNowCatalog() {
       }
       const fields = { name, description };
       if (!hasChanges(row, fields)) continue;
-      if (row.updatedAt?.toISOString() !== exportedAt) throw new Error(`Danh mục ${slug} đã thay đổi sau khi xuất dữ liệu.`);
+      if (Number(row.updatedAt) !== Date.parse(exportedAt)) throw new Error(`Danh mục ${slug} đã thay đổi sau khi xuất dữ liệu.`);
       planned.categoryChanges.push({ row, fields });
     }
 
@@ -186,7 +188,8 @@ async function updateFixNowCatalog() {
 
     const categoryIdFor = (slug) => {
       const category = categoryBySlug.get(slug);
-      if (!category || category.isDeleted || String(category._id) === hvacCategoryId || isHvac(category)) {
+      if (!category || category.isDeleted || disabledCategoryIds.has(String(category._id)) ||
+          String(category._id) === hvacCategoryId || isHvac(category)) {
         throw new Error(`Danh mục đích không hợp lệ: ${slug}.`);
       }
       return category._id;
@@ -213,7 +216,7 @@ async function updateFixNowCatalog() {
         }
       }
       if (!hasChanges(row, fields)) continue;
-      if (row.updatedAt?.toISOString() !== exportedAt) throw new Error(`Dịch vụ ${slug} đã thay đổi sau khi xuất dữ liệu.`);
+      if (Number(row.updatedAt) !== Date.parse(exportedAt)) throw new Error(`Dịch vụ ${slug} đã thay đổi sau khi xuất dữ liệu.`);
       planned.serviceChanges.push({ row, fields });
     }
 
@@ -247,10 +250,12 @@ async function updateFixNowCatalog() {
   function report(planned) {
     print(`FixNow · ${apply ? "Đã áp dụng" : "Xem trước"}`);
     for (const [label, rows] of [
-      ["Danh mục cập nhật", planned.categoryChanges.map(({ fields, row }) => ({ slug: row.slug, ...fields }))],
+      ["Danh mục kỹ thuật cập nhật", planned.categoryChanges.map(({ fields, row }) => ({ ...row, ...fields }))],
       ["Danh mục thêm mới", planned.newCategories],
-      ["Dịch vụ tắt cập nhật", planned.serviceChanges.map(({ fields, row }) => ({ slug: row.slug, ...fields }))],
+      ["Danh mục ngoài phạm vi chuyển sang tắt", planned.categoryDisables.map(({ row }) => row)],
+      ["Dịch vụ kỹ thuật đang tắt được cập nhật", planned.serviceChanges.map(({ fields, row }) => ({ ...row, ...fields }))],
       ["Dịch vụ thêm mới (đang tắt)", planned.newServices],
+      ["Dịch vụ ngoài phạm vi chuyển sang tắt", planned.serviceDisables.map(({ row }) => row)],
     ]) {
       print(`${label}: ${rows.length}`);
       for (const row of rows) print(`  - ${row.name} (${row.slug})`);
@@ -282,8 +287,8 @@ async function updateFixNowCatalog() {
     await session.withTransaction(async () => {
       const database = session.getDatabase("FixNow");
       const planned = await plan(database);
-      await writeChanges(database.getCollection("categories"), planned.categoryChanges, planned.newCategories);
-      await writeChanges(database.getCollection("services"), planned.serviceChanges, planned.newServices);
+      await writeChanges(database.getCollection("categories"), [...planned.categoryChanges, ...planned.categoryDisables], planned.newCategories);
+      await writeChanges(database.getCollection("services"), [...planned.serviceChanges, ...planned.serviceDisables], planned.newServices);
       applied = planned;
     }, { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });
   } finally {

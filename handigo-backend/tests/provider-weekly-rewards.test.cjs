@@ -22,7 +22,7 @@ test("Giá cố định chia đúng biên và đơn báo giá luôn nhận 10 ki
   assert.deepEqual([100000, 200000, 500000].map((amount) => providerOrderDiamonds(true, amount)), [10, 10, 10]);
 });
 
-test("Chốt cộng dồn đúng mốc và yêu cầu đạt đủ ba điều kiện", () => {
+test("Chốt cộng dồn đúng mốc theo tỷ lệ hoàn thành và điểm đánh giá", () => {
   assert.equal(summarizeProviderRewards(74, 9, 1, 24, 5).amount, 0);
   assert.equal(summarizeProviderRewards(160, 9, 1, 24, 5).amount, 50000);
   assert.equal(summarizeProviderRewards(225, 9, 1, 24, 5).amount, 100000);

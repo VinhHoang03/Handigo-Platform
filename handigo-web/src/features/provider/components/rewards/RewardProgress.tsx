@@ -49,7 +49,6 @@ export function RewardProgress({ week }: { week: ProviderRewardWeek }) {
           </h3>
           <ul className="mt-3 space-y-3 text-sm">
             <Condition label="Hoàn thành đơn" target="Cần từ 90%" value={summary.completionRate} unit="%" met={summary.completionMet} />
-            <Condition label="Hủy đơn" target="Tối đa 10%" value={summary.cancellationRate} unit="%" met={summary.cancellationMet} />
             <Condition label="Đánh giá" target="Cần từ 4,8 sao" value={summary.averageRating} unit=" sao" met={summary.ratingMet} />
           </ul>
           <p className="mt-4 flex justify-between gap-3 text-on-surface">

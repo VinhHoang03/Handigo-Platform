@@ -42,7 +42,7 @@ export function summarizeProviderRewards(diamonds: number, completed: number, ca
   const completionMet = total > 0 && completed * 10 >= total * 9;
   const cancellationMet = total > 0 && cancelled * 10 <= total;
   const ratingMet = ratingCount > 0 && ratingSum * 5 >= ratingCount * 24;
-  const eligible = completionMet && cancellationMet && ratingMet;
+  const eligible = completionMet && ratingMet;
   const milestones = providerRewardMilestones.filter((milestone) => diamonds >= milestone.diamonds);
   return {
     diamonds, completed, cancelled, completionRate, cancellationRate, averageRating, ratingCount,
