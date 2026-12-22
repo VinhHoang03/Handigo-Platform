@@ -12,7 +12,7 @@ import { WalletWithdrawalsSection } from '../components/WalletWithdrawalsSection
 import { getErrorMessage } from '../components/wallet-formatters';
 import { useWalletAmountForms } from '../components/useWalletAmountForms';
 import { useWalletDepositReturn } from '../components/useWalletDepositReturn';
-import { Banknote, CreditCard, Hourglass, ReceiptText, TrendingUp, Wallet } from "lucide-react";
+import { Banknote, CreditCard, Hourglass, ReceiptText, Wallet } from "lucide-react";
 
 type WalletRole = 'CUSTOMER' | 'PROVIDER';
 
@@ -64,7 +64,7 @@ export function WalletPage({ role }: { role: WalletRole }) {
     return [
       { icon: Wallet, label: 'Số dư khả dụng', value: currentBalance, strong: true },
       { icon: Hourglass, label: 'Đang chờ xử lý', value: wallet?.pendingBalance ?? 0 },
-      { icon: TrendingUp, label: 'Tổng thu nhập', value: wallet?.totalEarnings ?? summary?.totalEarnings ?? 0 },
+      { icon: CreditCard, label: 'Tổng đã nạp', value: wallet?.totalDeposited ?? summary?.totalDeposited ?? 0 },
       { icon: Banknote, label: 'Đã rút', value: wallet?.totalWithdrawn ?? summary?.totalWithdrawals ?? 0 },
     ];
   }, [isProvider, summary, wallet]);

@@ -535,13 +535,13 @@ class _RewardPolicyScreen extends StatelessWidget {
           icon: Symbols.fact_check,
           children: [
             Text(
-              'Trong tuần, thợ cần đạt cả ba điều kiện: hoàn thành ít nhất '
-              '90% số đơn, hủy tối đa 10% số đơn và có điểm đánh giá '
-              'trung bình từ 4,8 sao.',
+              'Trong tuần, thợ cần hoàn thành ít nhất 90% số đơn và có '
+              'điểm đánh giá trung bình từ 4,8 sao.',
             ),
             SizedBox(height: 8),
             Text(
-              'Tỷ lệ tính trên các đơn hoàn thành và đơn do thợ hủy trong tuần. '
+              'Tỷ lệ hoàn thành tính trên các đơn hoàn thành và đơn do thợ '
+              'hủy trong tuần. '
               'Điểm sao tính theo đánh giá khách gửi trong tuần. '
               'Tuần chưa có đánh giá chưa đủ điều kiện.',
             ),
@@ -716,14 +716,6 @@ class _RewardConditions extends StatelessWidget {
                 '≥ 90%',
                 value: summary?.completionRate,
                 met: summary?.completionMet,
-                unit: '%',
-              ),
-              _ConditionTile(
-                Symbols.cancel_presentation,
-                'Tỷ lệ hủy đơn',
-                '≤ 10%',
-                value: summary?.cancellationRate,
-                met: summary?.cancellationMet,
                 unit: '%',
               ),
               _ConditionTile(

@@ -171,3 +171,19 @@ test("Tiền mặt được dùng khoản tài trợ để trả phí, chặn s�
   assert.equal(insufficient.ledger.length, 0);
   assert.equal(insufficient.wallet.balance, 0);
 });
+
+test("Hoàn thành đơn báo giá chỉ ghi cọc cho nền tảng, không cộng 0 đồng vào ví thợ", async () => {
+  const fixture = walletFixture("bank", 0);
+  fixture.order.inspectionRequired = true;
+  const result = await fixture.settle();
+  assert.equal(result.earningTransaction, null);
+  assert.equal(fixture.wallet.balance, 100000);
+  assert.equal(fixture.ledger.length, 1);
+  const [fee] = fixture.ledger;
+  assert.equal(fee.type, "platform_fee");
+  assert.equal(fee.amount, 120000);
+  assert.equal(fee.metadata.affectsWalletBalance, false);
+  assert.equal(fee.metadata.systemRevenueOnly, true);
+  assert.equal(fee.metadata.settlementWithoutCredit, true);
+  await assert.rejects(fixture.settle(), /đã được ghi nhận/);
+});
