@@ -72,6 +72,7 @@ export function useProviderIdentityFlow({
         warning || "OCR hoàn tất. Bạn có thể kiểm tra và chỉnh sửa thông tin.",
         warning ? "info" : "success",
       );
+      return true;
     } catch (uploadError) {
       setIdentityError(
         getErrorMessage(
@@ -79,6 +80,7 @@ export function useProviderIdentityFlow({
           "Không thể đọc giấy tờ. Vui lòng thử lại.",
         ),
       );
+      return false;
     } finally {
       setUploadingAsset(null);
     }

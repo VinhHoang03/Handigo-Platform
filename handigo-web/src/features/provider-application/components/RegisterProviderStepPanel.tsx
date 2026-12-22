@@ -26,7 +26,6 @@ type RegisterProviderStepPanelProps = {
   draftError: string;
   submissionErrors: string[];
   uploading: boolean;
-  isRejected: boolean;
   success: string;
   canContinue: boolean;
   canSubmit: boolean;
@@ -49,7 +48,6 @@ export function RegisterProviderStepPanel({
   draftError,
   submissionErrors,
   uploading,
-  isRejected,
   success,
   canContinue,
   canSubmit,
@@ -86,11 +84,6 @@ export function RegisterProviderStepPanel({
         </p>
       )}
 
-      {!success && !savingDraft && isRejected && (
-        <p className="mt-4 text-sm text-on-surface-variant">
-          Bản chỉnh sửa được giữ trong phiên trình duyệt khi bạn tải lại trang. Hồ sơ chỉ được cập nhật khi bấm Gửi hồ sơ.
-        </p>
-      )}
       {step === 2 && !success && submissionErrors.length > 0 && (
         <div className="mt-5 rounded-2xl bg-warning-container p-4 text-sm text-on-warning-container" aria-live="polite">
           <p className="font-semibold">Thông tin cần hoàn thành trước khi gửi:</p>

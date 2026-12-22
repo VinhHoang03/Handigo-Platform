@@ -169,7 +169,7 @@ class _ProviderOnboardingScreenState
         'nationality': nationality.text.trim(),
       if (placeOfOrigin.text.trim().isNotEmpty)
         'placeOfOrigin': placeOfOrigin.text.trim(),
-      if (placeOfResidence.text.trim().isNotEmpty)
+      if (documentType == 'cccd' && placeOfResidence.text.trim().isNotEmpty)
         'placeOfResidence': placeOfResidence.text.trim(),
       if (_apiDate(issuedAt.text) != null) 'issuedAt': _apiDate(issuedAt.text),
       if (_apiDate(expiresAt.text) != null)
@@ -194,6 +194,7 @@ class _ProviderOnboardingScreenState
   };
 
   Future<void> _save() async {
+    if (saving) return;
     setState(() => saving = true);
     try {
       current = await ref
@@ -208,7 +209,93 @@ class _ProviderOnboardingScreenState
     }
   }
 
+  void _resetIdentity() {
+    for (final controller in [
+      fullName,
+      documentNumber,
+      dateOfBirth,
+      nationality,
+      placeOfOrigin,
+      placeOfResidence,
+      issuedAt,
+      expiresAt,
+      issuedPlace,
+    ]) {
+      controller.clear();
+    }
+    gender = null;
+    frontUrl = backUrl = passportUrl = null;
+    frontName = backName = passportName = activeDocumentName = null;
+    ocrWarnings = const [];
+    ignoreCurrentOcr = false;
+    identityReviewPage = 0;
+    identityReviewCompleted = false;
+  }
+
+  Future<void> _deleteDraft() async {
+    if (saving || current?.status != 'draft') return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Xóa bản nháp hồ sơ?'),
+        content: const Text('Thông tin đã lưu trong bản nháp sẽ bị xóa.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Hủy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Xóa bản nháp'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || saving || confirmed != true || current?.status != 'draft') {
+      return;
+    }
+    setState(() => saving = true);
+    try {
+      await ref.read(providerApplicationRepositoryProvider).deleteDraft();
+      if (!mounted) return;
+      setState(() {
+        current = null;
+        started = false;
+        step = 1;
+        profilePage = 0;
+        returnToSummary = false;
+        documentType = 'cccd';
+        _resetIdentity();
+        description.clear();
+        experience.text = '3';
+        serviceSearch.clear();
+        serviceQuery = '';
+        expandedCategory = null;
+        selectedServices.clear();
+        for (final controllers in [
+          certificateTitles,
+          certificateIssuers,
+          certificateIssuedAts,
+        ]) {
+          for (final controller in controllers) {
+            controller.dispose();
+          }
+          controllers.clear();
+        }
+        certificateUrls.clear();
+        certificateNames.clear();
+      });
+      ref.invalidate(providerApplicationProvider);
+      _message('Đã xóa bản nháp.');
+    } catch (error) {
+      if (mounted) _message('Không thể xóa bản nháp: $error');
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   Future<void> _submit() async {
+    if (saving) return;
     final certificatesValid = certificateTitles.every(
       (controller) => controller.text.trim().isNotEmpty,
     );
@@ -237,11 +324,14 @@ class _ProviderOnboardingScreenState
 
   Future<void> _pickIdentity(bool front) async {
     if (saving) return;
+    final selectedType = documentType;
     final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       imageQuality: 80,
     );
-    if (file == null) return;
+    if (!mounted || saving || documentType != selectedType || file == null) {
+      return;
+    }
     final previousName = documentType == 'passport'
         ? passportName
         : (front ? frontName : backName);
@@ -313,7 +403,9 @@ class _ProviderOnboardingScreenState
           _applyOcrText(suggestion, 'dateOfBirth', dateOfBirth, date: true);
           _applyOcrText(suggestion, 'nationality', nationality);
           _applyOcrText(suggestion, 'placeOfOrigin', placeOfOrigin);
-          _applyOcrText(suggestion, 'placeOfResidence', placeOfResidence);
+          if (documentType == 'cccd') {
+            _applyOcrText(suggestion, 'placeOfResidence', placeOfResidence);
+          }
           _applyOcrText(suggestion, 'issuedAt', issuedAt, date: true);
           _applyOcrText(suggestion, 'expiresAt', expiresAt, date: true);
           _applyOcrText(suggestion, 'issuedPlace', issuedPlace);
@@ -404,8 +496,7 @@ class _ProviderOnboardingScreenState
       : frontName != null && backName != null;
 
   bool get _identityInformationComplete =>
-      fullName.text.trim().isNotEmpty &&
-      documentNumber.text.trim().isNotEmpty;
+      fullName.text.trim().isNotEmpty && documentNumber.text.trim().isNotEmpty;
 
   Future<void> _pickCertificate() async {
     if (saving) return;
@@ -625,6 +716,11 @@ class _ProviderOnboardingScreenState
       _Progress(step),
       if (current?.status == 'rejected') _rejection(current!),
       Expanded(child: _animatedStepBody()),
+      if (current?.status == 'draft')
+        TextButton(
+          onPressed: saving ? null : _deleteDraft,
+          child: const Text('Xóa bản nháp'),
+        ),
       _ActionBar(
         label: _primaryActionLabel,
         onPrimary: (step == 1 && selectedServices.isEmpty) ? null : _continue,
@@ -1073,11 +1169,13 @@ class _ProviderOnboardingScreenState
         const SizedBox(height: 10),
         _DocumentTypeSwitch(
           value: documentType,
-          onChanged: (value) => setState(() {
-            documentType = value;
-            identityReviewPage = 0;
-            identityReviewCompleted = false;
-          }),
+          onChanged: (value) {
+            if (saving || value == documentType) return;
+            setState(() {
+              documentType = value;
+              _resetIdentity();
+            });
+          },
         ),
         const SizedBox(height: 12),
         if (documentType == 'passport')
@@ -1226,22 +1324,26 @@ class _ProviderOnboardingScreenState
 
   Widget _documentInformationStep() => _identityReviewPage(
     eyebrow: '${documentType.toUpperCase()} · THÔNG TIN GIẤY TỜ (2/2)',
-    title: 'Địa chỉ và cấp giấy',
+    title: 'Thông tin nơi sinh và cấp giấy tờ',
     children: [
       _OcrField(
-        label: 'Quê quán',
+        label: documentType == 'passport'
+            ? 'Nơi sinh'
+            : 'Quê quán / Nơi đăng ký khai sinh',
         controller: placeOfOrigin,
         maxLines: 2,
         textCapitalization: TextCapitalization.sentences,
       ),
       const SizedBox(height: 10),
-      _OcrField(
-        label: 'Nơi thường trú',
-        controller: placeOfResidence,
-        maxLines: 3,
-        textCapitalization: TextCapitalization.sentences,
-      ),
-      const SizedBox(height: 10),
+      if (documentType == 'cccd') ...[
+        _OcrField(
+          label: 'Nơi cư trú',
+          controller: placeOfResidence,
+          maxLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        const SizedBox(height: 10),
+      ],
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1266,7 +1368,7 @@ class _ProviderOnboardingScreenState
       ),
       const SizedBox(height: 10),
       _OcrField(
-        label: 'Nơi cấp',
+        label: 'Nơi cấp / Cơ quan cấp',
         controller: issuedPlace,
         maxLines: 2,
         textCapitalization: TextCapitalization.sentences,
@@ -2233,9 +2335,7 @@ class _UploadProgressCard extends StatelessWidget {
         style: _T.navigationPrimary,
       ),
       const SizedBox(height: 16),
-      const _Hint(
-        'Ảnh chỉ dùng để OCR đọc thông tin và không được lưu lại.',
-      ),
+      const _Hint('Ảnh chỉ dùng để OCR đọc thông tin và không được lưu lại.'),
     ],
   );
 }

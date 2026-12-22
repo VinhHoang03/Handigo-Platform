@@ -418,6 +418,7 @@ export const createApplication = async (
     if (!payload.identityDocument) {
       throw new AppError("Hồ sơ đăng ký provider chưa đầy đủ", 400);
     }
+    draftApplication.$where = { status: "draft", isDeleted: false };
     draftApplication.applicationType = "initial";
     draftApplication.description = payload.description || "";
     draftApplication.experienceYears = payload.experienceYears || 0;
@@ -437,7 +438,12 @@ export const createApplication = async (
       actorRole: user.role,
       occurredAt: submittedAt,
     });
-    const savedApplication = await draftApplication.save();
+    const savedApplication = await draftApplication.save().catch((error: unknown) => {
+      if (error instanceof Error && error.name === "DocumentNotFoundError") {
+        throw new AppError("Bản nháp đã thay đổi. Vui lòng tải lại hồ sơ.", 409);
+      }
+      throw error;
+    });
     if (user.providerOnboardingStatus || user.role === "PROVIDER") {
       user.providerOnboardingStatus = "PENDING_REVIEW";
       user.providerOnboardingStep = 3;
@@ -569,6 +575,21 @@ export const saveDraftApplication = async (
   }
 
   return getMyApplication(String(application.userId));
+};
+
+export const deleteDraftApplication = async (userId: string) => {
+  assertObjectId(userId, "người dùng");
+
+  await ProviderApplication.updateMany(
+    {
+      userId,
+      applicationType: { $in: ["initial", null] },
+      status: "draft",
+      isDeleted: false,
+    },
+    { $set: { isDeleted: true, deletedAt: new Date() } },
+    { runValidators: true },
+  );
 };
 
 export const getMyApplication = async (userId: string) => {

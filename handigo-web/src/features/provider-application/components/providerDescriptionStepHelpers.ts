@@ -37,36 +37,37 @@ export const formatExperienceYears = (years: number) => {
   return `${years} năm`;
 };
 
+const identityOcrTextFields = [
+  "documentNumber",
+  "fullName",
+  "issuedPlace",
+  "issuedAt",
+  "expiresAt",
+  "dateOfBirth",
+  "nationality",
+  "placeOfOrigin",
+  "placeOfResidence",
+] as const;
+
+export const hasIdentityOcrValues = (
+  type: ProviderApplicationPayload["identityDocument"]["type"],
+  suggestion?: ProviderApplicationOcrSuggestion,
+) => Boolean(suggestion?.gender || identityOcrTextFields.some((field) =>
+  (type === "cccd" || field !== "placeOfResidence") && suggestion?.[field]?.trim(),
+));
+
 export const applyIdentityOcrSuggestion = (
   identity: ProviderApplicationPayload["identityDocument"],
   suggestion?: ProviderApplicationOcrSuggestion,
-  previousSuggestion?: ProviderApplicationOcrSuggestion,
 ) => {
   if (!suggestion) return identity;
 
-  const valueFor = <Field extends keyof ProviderApplicationOcrSuggestion & keyof typeof identity>(
-    field: Field,
-  ) => {
-    const current = identity[field];
-    const detected = suggestion[field];
-    return detected && (!current || current === previousSuggestion?.[field])
-      ? detected
-      : current;
-  };
-
-  return {
-    ...identity,
-    documentNumber: valueFor("documentNumber") || "",
-    fullName: valueFor("fullName") || "",
-    issuedPlace: valueFor("issuedPlace") || "",
-    issuedAt: valueFor("issuedAt") || "",
-    expiresAt: valueFor("expiresAt") || "",
-    dateOfBirth: valueFor("dateOfBirth") || "",
-    gender: valueFor("gender"),
-    nationality: valueFor("nationality") || "",
-    placeOfOrigin: valueFor("placeOfOrigin") || "",
-    placeOfResidence: valueFor("placeOfResidence") || "",
-  };
+  const next = { ...identity, gender: suggestion.gender || identity.gender };
+  for (const field of identityOcrTextFields) {
+    const value = suggestion[field];
+    next[field] = value?.trim() ? value : identity[field] || "";
+  }
+  return next;
 };
 
 export const fillCertificateEmptyFields = (

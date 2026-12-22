@@ -1,4 +1,5 @@
 import { useToastFeedback } from "@/components/common/Toast";
+import { isAxiosError } from "axios";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { providerApplicationService } from '../services/providerApplication.service';
 import { providerApplicationApi } from '../api/providerApplication.api';
@@ -16,10 +17,13 @@ export function useProviderApplication(applicationId?: string | null) {
   const loadVersion = useRef(0);
   const draftQueue = useRef<Promise<unknown>>(Promise.resolve());
   const submitLocked = useRef(false);
+  const deleteLocked = useRef(false);
   const submitted = useRef(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
+  const [deletingDraft, setDeletingDraft] = useState(false);
+  const [identityNumbersUnavailable, setIdentityNumbersUnavailable] = useState(false);
   const [loadError, setLoadError] = useToastFeedback<string>('', "error");
   const [submitError, setSubmitError] = useToastFeedback<string>('', "error");
   const [draftError, setDraftError] = useToastFeedback<string>('', "error");
@@ -35,10 +39,23 @@ export function useProviderApplication(applicationId?: string | null) {
           ? providerApplicationService.loadDetail(applicationId)
           : providerApplicationService.loadMine(),
       ]);
-      const editableApplication = applicationValue && ['draft', 'rejected'].includes(applicationValue.status)
-        ? await providerApplicationApi.withEditNumbers(applicationValue)
-        : applicationValue;
+      let editableApplication = applicationValue;
+      let numbersUnavailable = false;
+      if (applicationValue && ['draft', 'rejected'].includes(applicationValue.status)) {
+        try {
+          editableApplication = await providerApplicationApi.withEditNumbers(applicationValue);
+        } catch (error) {
+          if (applicationValue.status !== 'rejected' ||
+            !isAxiosError<{ code?: string }>(error) ||
+            error.response?.status !== 503 ||
+            error.response.data?.code !== 'IDENTITY_NUMBER_KEY_UNAVAILABLE') {
+            throw error;
+          }
+          numbersUnavailable = true;
+        }
+      }
       if (version !== loadVersion.current) return;
+      setIdentityNumbersUnavailable(numbersUnavailable);
       setCategories(categoryValue);
       setApplication(applicationValue);
       setLoadedApplication(editableApplication);
@@ -60,7 +77,10 @@ export function useProviderApplication(applicationId?: string | null) {
   }, [loadData]);
 
   const submit = async (payload: ProviderApplicationPayload) => {
-    if (submitLocked.current || submitted.current ||
+    if (identityNumbersUnavailable) {
+      throw new Error('Cần khôi phục dịch vụ bảo vệ số giấy tờ trước khi gửi lại hồ sơ.');
+    }
+    if (deleteLocked.current || submitLocked.current || submitted.current ||
       application?.status === 'pending' || application?.status === 'resubmitted') {
       throw new Error('Hồ sơ đang được gửi hoặc đang chờ xét duyệt.');
     }
@@ -90,7 +110,7 @@ export function useProviderApplication(applicationId?: string | null) {
 
   const saveDraft = useCallback((payload: ProviderApplicationDraftPayload) => {
     const save = draftQueue.current.then(async () => {
-      if (submitLocked.current || submitted.current) return;
+      if (deleteLocked.current || submitLocked.current || submitted.current) return;
       try {
         setSavingDraft(true);
         setDraftError('');
@@ -110,6 +130,27 @@ export function useProviderApplication(applicationId?: string | null) {
     return save;
   }, [setDraftError]);
 
+  const deleteDraft = async (resetForm: () => void) => {
+    if (deleteLocked.current || submitLocked.current || submitted.current ||
+      (application && application.status !== "draft")) return;
+    deleteLocked.current = true;
+    setDeletingDraft(true);
+    setDraftError('');
+    try {
+      await draftQueue.current;
+      await providerApplicationService.deleteDraft();
+      resetForm();
+      setApplication(null);
+      setLoadedApplication(null);
+    } catch (error) {
+      setDraftError(error instanceof Error ? error.message : 'Không thể xóa bản nháp hồ sơ.');
+      throw error;
+    } finally {
+      deleteLocked.current = false;
+      setDeletingDraft(false);
+    }
+  };
+
   return {
     categories,
     application,
@@ -117,12 +158,15 @@ export function useProviderApplication(applicationId?: string | null) {
     loading,
     submitting,
     savingDraft,
+    deletingDraft,
+    identityNumbersUnavailable,
     loadError,
     submitError,
     draftError,
     loadData,
     submit,
     saveDraft,
+    deleteDraft,
     uploadImage: providerApplicationService.uploadImage,
   };
 }
