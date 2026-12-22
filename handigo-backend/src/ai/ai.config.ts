@@ -5,6 +5,7 @@ import type { LLMProvider, ProviderConfig } from "./llm/llm.interface";
 import { OpenAIProvider } from "./llm/providers/openai.provider";
 import { GeminiProvider } from "./llm/providers/gemini.provider";
 import { ClaudeProvider } from "./llm/providers/claude.provider";
+import { limitCustomerModel } from "./runtime/customer-ai-capacity";
 
 const factories: Record<string, (config: ProviderConfig) => LLMProvider> = {
   openai: (config) => new OpenAIProvider(config),
@@ -35,5 +36,6 @@ export function loadAgentConfig(env: NodeJS.ProcessEnv = process.env) {
   });
   if (!result.success || !factories[provider]) throw new AppError("Trợ lý AI chưa được cấu hình hợp lệ.", 503);
   return { ...result.data, systemPrompt: `${AGENT_PROMPT}\n${env.AI_AGENT_SYSTEM_PROMPT || ""}`,
-    createProvider: () => factories[provider](result.data) };
+    createProvider: () => limitCustomerModel(factories[provider](result.data), provider,
+      provider === "gemini" ? 6000 : 3000, result.data.timeoutMs, env) };
 }

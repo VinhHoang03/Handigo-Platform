@@ -164,7 +164,7 @@ function loader(mocks, env = {}) {
     if (cache.has(filename)) return cache.get(filename);
     const exports = {}; cache.set(filename, exports);
     const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-    vm.runInNewContext(code, { exports, Date, Map, Set, Buffer, URL, AbortSignal, JSON, structuredClone, console, setTimeout, clearTimeout,
+    vm.runInNewContext(code, { exports, Date, Map, Set, Buffer, URL, AbortController, AbortSignal, JSON, structuredClone, console, setTimeout, clearTimeout,
       process: { env, stdout: { isTTY: false } }, require(name) { const key = Object.keys(mocks).find(key => name.endsWith(key));
         if (key) return mocks[key];
         if (name === 'mongoose') return isolated;
@@ -235,6 +235,55 @@ test('FAQ công khai trả lời trước model, kiểm tra bản công bố và
   const report = summary.report();
   assert.equal(report.modelCalls, 4);
   assert.equal(report.cache.find(item => item.name === 'faq').hitRate, 1 / 3);
+});
+
+test('FAQ cách đặt dịch vụ và tra trạng thái đơn vẫn trả lời khi model quá tải', async () => {
+  const load = loader({
+    '/agentBooking.service': { AgentBookingService: {} }, '/agentAddress.service': {},
+    '/agentPayment.service': { agentPaymentResultSchema: z.object({}) },
+  });
+  const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
+  const { ToolRegistry } = load('ai/tools/tool-registry.ts');
+  const { ProviderHttpError } = load('ai/llm/providers/provider-http.ts');
+  const { runCustomerModelGraph } = load('ai/graphs/customer-model.graph.ts');
+  const registry = new ToolRegistry().register({ name: 'search_customer_knowledge', roles: ['CUSTOMER'],
+    inputSchema: z.object({}), mutates: false, requiresConfirmation: false })
+    .register({ name: 'get_booking', roles: ['CUSTOMER'],
+      inputSchema: z.object({ orderId: z.string() }), mutates: false, requiresConfirmation: false,
+      execute: async (context, args) => {
+        assert.equal(context.user.id, user.id);
+        assert.equal(args.orderId, serviceId);
+        return { orderId: serviceId, orderCode: 'ORD-THU-NGHIEM', status: 'accepted', paymentStatus: 'paid' };
+      } });
+  let modelCalls = 0;
+  const loop = new AgentLoop({ generate: async () => { modelCalls++; throw new ProviderHttpError(429); } }, registry,
+    { maxIterations: 8, timeoutMs: 1000, systemPrompt: '' }, undefined, runCustomerModelGraph);
+  async function send(message, orderId) {
+    const f = fixture();
+    f.session.activeRequest.input.message = message;
+    if (orderId) f.session.viewedOrder = { orderId, orderCode: 'ORD-THU-NGHIEM' };
+    f.session.conversation.push({ role: 'user', content: message });
+    await loop.run(f.session, f.context, async () => {});
+    return f.session.conversation.at(-1).content;
+  }
+  assert.match(await send('Tư vấn giúp tôi dịch vụ vệ sinh máy lạnh'), /đang bận/);
+  assert.match(await send('Đặt dịch vụ trên Handigo như thế nào?'), /Chọn dịch vụ/);
+  assert.match(await send('Đơn của tôi đến đâu rồi?', serviceId), /ORD-THU-NGHIEM.*thợ đã nhận.*Đã thanh toán/);
+  assert.equal(modelCalls, 1);
+});
+
+test('Phiên thử nghiệm chỉ đọc vẫn trả lời FAQ khi mô hình không nhận thêm lượt', async () => {
+  const load = loader({});
+  const { ReadOnlyAgentRuntime, InProcessGraphPilotAccess } = load('ai/runtime/agent-runtime.ts');
+  const { ToolRegistry } = load('ai/tools/tool-registry.ts');
+  const { MemorySaver } = require('@langchain/langgraph');
+  const registry = new ToolRegistry().register({ name: 'search_customer_knowledge', roles: ['CUSTOMER'],
+    inputSchema: z.object({}), mutates: false, requiresConfirmation: false });
+  const runtime = new ReadOnlyAgentRuntime({ registry, checkpointer: new MemorySaver(),
+    provider: { generate: async () => assert.fail('FAQ không cần gọi mô hình') } }, new InProcessGraphPilotAccess());
+  const result = await runtime.send(user, randomUUID(), { requestId: randomUUID(), message: 'Làm sao để đặt dịch vụ trên Handigo?' });
+  assert.equal(result.state, 'COMPLETED');
+  assert.match(result.conversation.at(-1).content, /Chọn dịch vụ/);
 });
 
 test('Cache danh mục gộp truy vấn, hết hạn, và không ghi lại kết quả cũ sau vô hiệu hóa', async ({ mock }) => {
@@ -313,6 +362,27 @@ test('Cache embedding chỉ dùng chung cụm công khai và tách riêng thế 
   aborted.abort(new Error('Đã hủy'));
   await assert.rejects(provider.embed(query, 'query', aborted.signal), /Đã hủy/);
   assert.equal(calls, 7);
+});
+
+test('Nhiều người hỏi cùng cụm công khai chỉ tạo một embedding và có thể hủy riêng từng lượt', async () => {
+  const { cacheQueryEmbeddings } = loader({})('ai/knowledge/embeddings/query-embedding-cache.ts');
+  let calls = 0;
+  let finish;
+  const response = new Promise((resolve) => { finish = resolve; });
+  const provider = cacheQueryEmbeddings({ generation: 'generation-burst', embed: async (_query, _purpose, signal) => {
+    calls++;
+    const result = await response;
+    signal.throwIfAborted();
+    return result;
+  } });
+  const canceled = new AbortController();
+  const first = provider.embed([' CÁCH ĐẶT DỊCH VỤ '], 'query', canceled.signal);
+  const others = Array.from({ length: 30 }, () => provider.embed(['cách đặt dịch vụ'], 'query', new AbortController().signal));
+  canceled.abort(new Error('Đã hủy'));
+  finish([[123]]);
+  await assert.rejects(first, /Đã hủy/);
+  assert.equal((await Promise.all(others)).filter((result) => result[0][0] === 123).length, 30);
+  assert.equal(calls, 1);
 });
 
 test('Công cụ tra cứu Atlas tự dùng lại embedding và đọc nguồn mỗi lượt', async () => {

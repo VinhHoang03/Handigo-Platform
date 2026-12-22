@@ -2,6 +2,8 @@ import { z } from "zod";
 import { AppError } from "../../../utils/appError";
 import { withAgentTimeout } from "../../agent/timeout";
 import type { KnowledgeConfig } from "../knowledge.config";
+import { withCustomerAiCapacity } from "../../runtime/customer-ai-capacity";
+import { ProviderHttpError, providerRetryAfterMs } from "../../llm/providers/provider-http";
 
 export interface EmbeddingProvider {
   readonly generation: string;
@@ -26,25 +28,40 @@ export function createEmbeddingProvider(config: KnowledgeConfig, env: NodeJS.Pro
     }
     const signal = AbortSignal.any([parentSignal, AbortSignal.timeout(config.timeoutMs)]);
     const post = async (url: string, headers: Record<string, string>, body: unknown) => {
-      signal.throwIfAborted();
-      const response = await request(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify(body), signal });
-      if (!response.ok) { await response.body?.cancel(); throw new AppError("Dịch vụ embedding tạm thời không khả dụng.", 503); }
-      const reader = response.body?.getReader();
-      if (!reader) throw new AppError("Dịch vụ embedding không trả nội dung.", 503);
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      try {
-        while (true) {
-          signal.throwIfAborted();
-          const { value, done } = await reader.read();
-          if (done) break;
-          size += value.byteLength;
-          if (size > 2_000_000) throw new AppError("Phản hồi embedding vượt giới hạn.", 503);
-          chunks.push(value);
+      const serialized = JSON.stringify(body);
+      const send = async (reportUsage: (tokens: number) => void) => {
+        signal.throwIfAborted();
+        const response = await request(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers },
+          body: serialized, signal });
+        if (purpose === "query" && response.status === 429) {
+          await response.body?.cancel().catch(() => undefined);
+          throw new ProviderHttpError(429, undefined, undefined, providerRetryAfterMs(response.headers.get("retry-after")));
         }
-      } finally { await reader.cancel().catch(() => undefined); }
-      return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+        if (!response.ok) { await response.body?.cancel(); throw new AppError("Dịch vụ embedding tạm thời không khả dụng.", 503); }
+        const reader = response.body?.getReader();
+        if (!reader) throw new AppError("Dịch vụ embedding không trả nội dung.", 503);
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        try {
+          while (true) {
+            signal.throwIfAborted();
+            const { value, done } = await reader.read();
+            if (done) break;
+            size += value.byteLength;
+            if (size > 2_000_000) throw new AppError("Phản hồi embedding vượt giới hạn.", 503);
+            chunks.push(value);
+          }
+        } finally { await reader.cancel().catch(() => undefined); }
+        const data = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+          usage?: { total_tokens?: number }; usageMetadata?: { promptTokenCount?: number };
+        } | null;
+        const tokens = data?.usage?.total_tokens ?? data?.usageMetadata?.promptTokenCount;
+        if (typeof tokens === "number") reportUsage(tokens);
+        return data;
+      };
+      return purpose === "query"
+        ? withCustomerAiCapacity(config.provider, Buffer.byteLength(serialized) + 256, config.timeoutMs, signal, send, env)
+        : send(() => {});
     };
     const operation = async () => {
       if (config.provider === "gemini") {

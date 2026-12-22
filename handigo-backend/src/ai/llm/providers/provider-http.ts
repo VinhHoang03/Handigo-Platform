@@ -2,10 +2,17 @@ import { llmResponseSchema, type LLMRequest, type ProviderConfig } from "../llm.
 
 export class ProviderHttpError extends Error {
   constructor(readonly status: number, readonly diagnostic?: ProviderDiagnostic,
-    readonly request?: { endpoint: string; model: string; payloadBytes: number; toolNames: string[] }) {
+    readonly request?: { endpoint: string; model: string; payloadBytes: number; toolNames: string[] },
+    readonly retryAfterMs?: number) {
     super("Nhà cung cấp AI trả về lỗi HTTP.");
     this.name = "ProviderHttpError";
   }
+}
+
+export function providerRetryAfterMs(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) ? Math.max(1000, ms) : undefined;
 }
 
 type ProviderDiagnostic = { reason: string; fields: string[]; message?: string;
@@ -129,7 +136,8 @@ export async function postJson(url: string, headers: Record<string, string>, bod
     }).filter((name): name is string => typeof name === "string").map((name) => redact(name, privateValues, 100)!) : [];
     const endpoint = new URL(url);
     throw new ProviderHttpError(response.status, diagnostic, { endpoint: `${endpoint.origin}${endpoint.pathname}`,
-      model: redact(config.model, privateValues, 120)!, payloadBytes: Buffer.byteLength(serialized), toolNames });
+      model: redact(config.model, privateValues, 120)!, payloadBytes: Buffer.byteLength(serialized), toolNames },
+    response.status === 429 ? providerRetryAfterMs(response.headers.get("retry-after")) : undefined);
   }
   const text = await response.text();
   if (text.length > 256_000) throw new Error("Phản hồi AI vượt giới hạn.");

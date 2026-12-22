@@ -11,13 +11,34 @@ const publicQueries = new Set([
 const ttlMs = 10 * 60_000;
 const maxEntries = 128;
 const cache = new Map<string, { vector: number[]; expiresAt: number }>();
+type PendingEmbedding = { controller: AbortController; promise: Promise<number[]>; waiters: number };
+const pendingEmbeddings = new Map<string, PendingEmbedding>();
+
+async function readPending(key: string, pending: PendingEmbedding, signal: AbortSignal) {
+  pending.waiters++;
+  let onAbort: () => void = () => {};
+  try {
+    return [[...await new Promise<number[]>((resolve, reject) => {
+      onAbort = () => reject(signal.reason);
+      signal.addEventListener("abort", onAbort, { once: true });
+      pending.promise.then(resolve, reject);
+      if (signal.aborted) onAbort();
+    })]];
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+    if (--pending.waiters === 0 && pendingEmbeddings.get(key) === pending) {
+      pendingEmbeddings.delete(key);
+      pending.controller.abort();
+    }
+  }
+}
 
 export function cacheQueryEmbeddings(provider: EmbeddingProvider): EmbeddingProvider {
   return {
     generation: provider.generation,
     async embed(texts, purpose, signal) {
-      const query = texts[0];
-      if (purpose !== "query" || texts.length !== 1 || !publicQueries.has(query.normalize("NFC").trim().toLocaleLowerCase("vi-VN"))) {
+      const query = texts[0]?.normalize("NFC").trim().toLocaleLowerCase("vi-VN");
+      if (purpose !== "query" || texts.length !== 1 || !query || !publicQueries.has(query)) {
         return provider.embed(texts, purpose, signal);
       }
 
@@ -29,14 +50,25 @@ export function cacheQueryEmbeddings(provider: EmbeddingProvider): EmbeddingProv
         return [[...entry.vector]];
       }
 
-      recordCustomerCache("query_embedding", false);
+      const inFlight = pendingEmbeddings.get(key);
+      recordCustomerCache("query_embedding", Boolean(inFlight));
+      if (inFlight) return readPending(key, inFlight, signal);
       if (entry) cache.delete(key);
-      const vectors = await provider.embed(texts, purpose, signal);
-      signal.throwIfAborted();
-      const oldest = cache.keys().next().value;
-      if (cache.size >= maxEntries && oldest !== undefined) cache.delete(oldest);
-      cache.set(key, { vector: [...vectors[0]], expiresAt: Date.now() + ttlMs });
-      return vectors;
+      if (pendingEmbeddings.size >= maxEntries) return provider.embed([query], purpose, signal);
+      const controller = new AbortController();
+      const pending: PendingEmbedding = { controller, waiters: 0, promise: provider.embed([query], purpose, controller.signal)
+        .then(([vector]) => {
+          controller.signal.throwIfAborted();
+          const oldest = cache.keys().next().value;
+          if (cache.size >= maxEntries && oldest !== undefined) cache.delete(oldest);
+          cache.set(key, { vector, expiresAt: Date.now() + ttlMs });
+          return vector;
+        }).finally(() => {
+          if (pendingEmbeddings.get(key) === pending) pendingEmbeddings.delete(key);
+        }),
+      };
+      pendingEmbeddings.set(key, pending);
+      return readPending(key, pending, signal);
     },
   };
 }

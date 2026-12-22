@@ -256,7 +256,9 @@ export class AgentModelWorkflow {
           f.phase = "call_model";
           delete f.response;
           delete f.selected;
-          f.message = host.reply(session, "FAILED", session.activeRequest && "message" in session.activeRequest.input
+          f.message = host.reply(session, "FAILED", status === 429 && session.activeRequest && "message" in session.activeRequest.input
+            ? "Trợ lý đang bận. Bạn có thể thử lại sau hoặc hỏi về cách đặt dịch vụ, thanh toán hay trạng thái đơn."
+            : session.activeRequest && "message" in session.activeRequest.input
             ? "Trợ lý tạm thời chưa thể trả lời. Bạn có thể thử lại hoặc gửi yêu cầu khác."
             : "Trợ lý tạm thời chưa thể trả lời. Chọn Thử lại để kiểm tra và tiếp tục thao tác trước.");
         }
