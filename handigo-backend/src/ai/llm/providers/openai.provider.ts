@@ -7,11 +7,14 @@ import { nativeTools, nativeToolReply, NATIVE_TOOL_INSTRUCTION, NativeToolRespon
 export class OpenAIProvider implements LLMProvider {
   constructor(private readonly config: ProviderConfig) {}
   async generate(request: LLMRequest) {
-    // Các model suy luận này không nhận temperature tùy chỉnh.
-    const supportsTemperature = !/^(?:o[134](?:-|$)|gpt-5(?:-(?:mini|nano))?(?:$|-\d{4}-\d{2}-\d{2}$))/.test(this.config.model);
+    // Giữ temperature mặc định của API cho các dòng model suy luận.
+    const useDefaultTemperature = /^(?:o\d+(?:-|$)|gpt-(?:[5-9]|[1-9]\d+)(?:[.-]|$))/.test(this.config.model);
+    // Chat Completions yêu cầu tắt chế độ suy luận khi gọi công cụ từ GPT-5.4 trở đi.
+    const toolsRequireNoReasoning = /^gpt-(?:5\.(?:[4-9]|[1-9]\d+)|[6-9]|[1-9]\d+)(?:[.-]|$)/.test(this.config.model);
     const data = await postJson("https://api.openai.com/v1/chat/completions",
       { Authorization: `Bearer ${this.config.apiKey}` }, {
-        model: this.config.model, ...(supportsTemperature ? { temperature: this.config.temperature } : {}),
+        model: this.config.model, ...(useDefaultTemperature ? {} : { temperature: this.config.temperature }),
+        ...(toolsRequireNoReasoning ? { reasoning_effort: "none" } : {}),
         max_completion_tokens: 3000, parallel_tool_calls: false, tool_choice: "required",
         tools: nativeTools(request).map((tool) => ({ type: "function", function: {
           name: tool.name, description: tool.description,
