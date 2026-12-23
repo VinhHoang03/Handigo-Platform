@@ -114,12 +114,34 @@ class ProviderRepository {
         if (toDate != null) 'toDate': '${toDate}T23:59:59.999+07:00',
       },
     );
-    return PagedResult.fromJson(
-      response['data'] as Map<String, dynamic>,
-      withdrawal
-          ? ProviderFinanceEntry.withdrawal
-          : ProviderFinanceEntry.fromJson,
-    );
+    final data = response['data'] as Map<String, dynamic>;
+    if (withdrawal) {
+      return PagedResult.fromJson(data, ProviderFinanceEntry.withdrawal);
+    }
+    return _walletPage(data, ProviderFinanceEntry.fromJson);
+  }
+
+  // Bản ghi báo giá cũ có thể có số tiền 0 hoặc chỉ ghi nhận doanh thu hệ thống.
+  PagedResult<T> _walletPage<T>(
+    Map<String, dynamic> data,
+    T Function(Map<String, dynamic>) parse,
+  ) {
+    final items = <Map<String, dynamic>>[];
+    for (final row in (data['items'] as List).cast<Map<String, dynamic>>()) {
+      final raw = row['amount'];
+      final amount = raw is num ? raw : num.tryParse('$raw');
+      if (amount == null || !amount.isFinite || amount <= 0) continue;
+      final metadata = row['metadata'];
+      if (metadata is Map &&
+          (metadata['affectsWalletBalance'] == false ||
+              metadata['systemRevenueOnly'] == true ||
+              (row['type'] == 'provider_earning' &&
+                  metadata['paymentMethod'] == 'cash'))) {
+        continue;
+      }
+      items.add({...row, 'amount': amount});
+    }
+    return PagedResult.fromJson({...data, 'items': items}, parse);
   }
 
   Future<Map<String, dynamic>> deposit(double amount) =>
@@ -579,7 +601,7 @@ class ProviderRepository {
               authenticated: true,
             ))['data']
             as Map<String, dynamic>;
-    return PagedResult.fromJson(data, WalletTransactionItem.fromJson);
+    return _walletPage(data, WalletTransactionItem.fromJson);
   }
 
   Future<PagedResult<Map<String, dynamic>>> withdrawals() async {

@@ -1030,7 +1030,7 @@ class _WalletHistoryPanel extends ConsumerWidget {
         data: (page) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (page.items.isEmpty)
+            if (page.items.isEmpty && page.totalPages <= 1)
               const AppMessage(message: 'Chưa có giao dịch ví.')
             else ...[
               for (final entry in page.items.take(10))

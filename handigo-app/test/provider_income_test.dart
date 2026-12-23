@@ -38,6 +38,7 @@ Map<String, dynamic> _entry(
 
 class _Api extends ApiClient {
   _Api() : super(Dio(), CookieJar());
+  List<Map<String, dynamic>>? walletRows;
   final calls =
       <
         ({
@@ -154,6 +155,14 @@ class _Api extends ApiClient {
     }
     if (path.endsWith('/sync')) {
       return {'data': _entry('deposit', 'deposit', 100000, status: 'pending')};
+    }
+    if (path == '/wallets/me/transactions' && walletRows != null) {
+      return {
+        'data': {
+          'items': walletRows,
+          'pagination': {'page': 1, 'totalPages': 1},
+        },
+      };
     }
     return {
       'data': {
@@ -736,6 +745,63 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test(
+    'Ví thợ chỉ giữ biến động thực và giữ phân trang khi lọc dòng cũ',
+    () async {
+      final api = _Api()
+        ..walletRows = [
+          _entry('zero', 'provider_earning', 0),
+          _entry(
+            'cash',
+            'provider_earning',
+            200000,
+            metadata: {'paymentMethod': 'cash'},
+          ),
+          _entry(
+            'system',
+            'platform_fee',
+            50000,
+            metadata: {'systemRevenueOnly': true},
+          ),
+          _entry('fee', 'platform_fee', 30000),
+        ];
+      addTearDown(api.close);
+      final repo = ProviderRepository(api);
+      expect((await repo.walletTransactions()).items.single.id, 'fee');
+      expect((await repo.financeHistory()).items.single.id, 'fee');
+      api.walletRows = [_entry('zero', 'provider_earning', 0)];
+      final empty = await repo.financeHistory();
+      expect(empty.items, isEmpty);
+      expect(empty.totalPages, 1);
+    },
+  );
+
+  testWidgets('Ví thợ bỏ dòng 0 đồng ở cả xem nhanh và lịch sử đầy đủ', (
+    tester,
+  ) async {
+    final api = _Api()
+      ..walletRows = [
+        _entry('zero', 'provider_earning', 0)
+          ..['description'] = 'Báo giá chưa thu',
+        _entry('paid', 'provider_earning', 0)
+          ..['amount'] = '150000'
+          ..['description'] = 'Báo giá đã thu',
+      ];
+    await _show(tester, api, asTab: true);
+    await _wallet(tester);
+    expect(find.text('Báo giá chưa thu'), findsNothing);
+    expect(find.text('Báo giá đã thu'), findsOneWidget);
+    expect(find.textContaining('150.000'), findsOneWidget);
+    final history = find.text('Xem tất cả giao dịch');
+    await tester.ensureVisible(history);
+    await tester.pumpAndSettle();
+    await tester.tap(history);
+    await tester.pumpAndSettle();
+    expect(find.text('Lịch sử giao dịch'), findsOneWidget);
+    expect(find.text('Báo giá chưa thu'), findsNothing);
+    expect(find.textContaining('150.000'), findsOneWidget);
+  });
 
   testWidgets('Tài khoản ngân hàng hiển thị ngay trong tab Ví', (tester) async {
     await _show(tester, _Api());
