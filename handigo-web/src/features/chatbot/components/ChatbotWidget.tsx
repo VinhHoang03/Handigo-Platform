@@ -89,7 +89,7 @@ export function ChatbotWidget({
       && !session.requiresReconciliation && !session.pendingConfirmation;
     setCanSendNewRequest(canReplace);
     if (pendingRequest.current) setError(canReplace
-      ? "Trợ lý tạm thời chưa thể trả lời. Bạn có thể thử lại hoặc gửi yêu cầu khác."
+      ? "Tin nhắn đã được lưu. Bạn có thể thử lại hoặc gửi tin nhắn khác."
       : "Lượt trước chưa hoàn tất. Chọn Thử lại để tiếp tục an toàn.");
     try { sessionStorage.setItem(storageKey, session.sessionId); } catch { /* Vẫn dùng được chat khi trình duyệt chặn lưu trữ. */ }
   };

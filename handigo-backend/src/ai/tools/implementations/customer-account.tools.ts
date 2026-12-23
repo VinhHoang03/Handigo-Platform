@@ -46,6 +46,10 @@ export const getMyWalletTool: AgentTool<z.infer<typeof empty>> = {
   name: "get_my_wallet", description: "Tra số dư ví hiện tại của chính khách. Không dùng kết quả lượt cũ để kết luận đủ tiền.",
   inputSchema: empty, roles: ["CUSTOMER"], mutates: false, requiresConfirmation: false,
   execute: (ctx) => getCurrentWallet(ctx.user),
+  reply: (result) => {
+    const wallet = z.object({ balance: z.number() }).safeParse(result);
+    if (wallet.success) return { state: "COMPLETED", message: `Số dư hiện tại của Ví Handigo là **${wallet.data.balance.toLocaleString("vi-VN")} đ**.` };
+  },
 };
 export const getWalletHistoryTool: AgentTool<z.infer<typeof history>> = {
   name: "get_wallet_history", description: "Tra lịch sử ví của khách theo loại, khoảng ngày và trang; trả mã khoản nạp để đối soát. Không nhầm khoản nạp với thanh toán đơn.",
@@ -61,7 +65,7 @@ export const createWalletDepositTool: AgentTool<z.infer<typeof amount>> = {
   name: "create_wallet_deposit", description: "Tạo liên kết PayOS nạp ví với số tiền nguyên VND khách yêu cầu. Cần nút xác nhận trước khi tạo. Chỉ tạo QR/liên kết; chưa ghi nhận tiền vào ví. Không tạo lại nếu kết quả cũ chưa rõ.",
   inputSchema: amount, roles: ["CUSTOMER"], mutates: true, requiresConfirmation: true,
   preview: async (_ctx, args) => ({ title: "Tạo liên kết nạp ví", amount: args.amount, paymentMethod: "bank",
-    note: "Bạn cần thanh toán liên kết PayOS; ví chỉ được cộng khi backend xác minh đã nhận đủ tiền." }),
+    note: "Vui lòng thanh toán qua liên kết PayOS." }),
   execute: (ctx, args) => account.createDeposit(ctx.user, args.amount, ctx.actionId),
   reconcile: (ctx, args) => account.reconcileDeposit(ctx.user, args.amount, ctx.actionId), reply,
 };

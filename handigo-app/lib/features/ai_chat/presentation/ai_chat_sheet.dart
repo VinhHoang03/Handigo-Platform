@@ -189,7 +189,7 @@ class _AiChatSheetState extends ConsumerState<AiChatSheet> {
     if (text.isEmpty) return;
     await controller.send(text, attachments: _attachments);
     if (!mounted) return;
-    if (controller.error == null) {
+    if (controller.error == null || controller.canReplaceInterruptedMessage) {
       _input.clear();
       setState(() => _attachments = null);
     }
@@ -231,6 +231,8 @@ class _AiChatSheetState extends ConsumerState<AiChatSheet> {
         ? controller.messages.isEmpty
               ? 'Đang tải cuộc trò chuyện'
               : 'Đang xử lý yêu cầu'
+        : controller.canReplaceInterruptedMessage
+        ? null
         : controller.error != null
         ? 'Cần thử lại yêu cầu'
         : controller.needsReconciliation
@@ -360,7 +362,9 @@ class _AiChatSheetState extends ConsumerState<AiChatSheet> {
                       Icon(
                         Icons.circle,
                         size: 6,
-                        color: controller.error != null
+                        color:
+                            controller.error != null &&
+                                !controller.canReplaceInterruptedMessage
                             ? scheme.error
                             : scheme.primary,
                       ),
@@ -538,7 +542,13 @@ class _AiChatSheetState extends ConsumerState<AiChatSheet> {
                                     children: [
                                       Text(
                                         controller.error!,
-                                        style: TextStyle(color: scheme.error),
+                                        style: TextStyle(
+                                          color:
+                                              controller
+                                                  .canReplaceInterruptedMessage
+                                              ? scheme.onSurfaceVariant
+                                              : scheme.error,
+                                        ),
                                       ),
                                       TextButton(
                                         onPressed: controller.busy
@@ -816,24 +826,40 @@ class _AiMessageContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final listMarker = RegExp(r'^\s*(?:[-*•]|\d+[.)])\s+');
+    final listMarker = RegExp(r'^[ \t]*(?:[-*•]|(\d+[.)]))[ \t]+');
+    final paragraphs = <List<String>>[];
+    List<String>? paragraph;
+    final normalized = content.replaceAll(RegExp(r'(?:\\+r)?\\+n|\r\n?'), '\n');
+    for (final line in normalized.trim().split('\n')) {
+      if (line.trim().isEmpty) {
+        paragraph = null;
+        continue;
+      }
+      if (paragraph == null ||
+          listMarker.hasMatch(paragraph.first) != listMarker.hasMatch(line)) {
+        paragraph = [];
+        paragraphs.add(paragraph);
+      }
+      paragraph.add(line);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final paragraph in content.trim().split(RegExp(r'\n\s*\n')))
+        for (final paragraph in paragraphs)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: paragraph.split('\n').every(listMarker.hasMatch)
+            child: listMarker.hasMatch(paragraph.first)
                 ? Column(
                     children: [
-                      for (final line in paragraph.split('\n'))
+                      for (final line in paragraph)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '•  ',
+                                (listMarker.firstMatch(line)?.group(1) ?? '•') +
+                                    '  ',
                                 style: TextStyle(color: scheme.primary),
                               ),
                               Expanded(
@@ -846,7 +872,7 @@ class _AiMessageContent extends StatelessWidget {
                         ),
                     ],
                   )
-                : SelectableText.rich(_inline(paragraph)),
+                : SelectableText.rich(_inline(paragraph.join('\n'))),
           ),
       ],
     );

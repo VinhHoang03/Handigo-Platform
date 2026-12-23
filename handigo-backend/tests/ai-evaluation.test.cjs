@@ -51,6 +51,8 @@ test('Đánh giá chatbot, báo giá, hồ sơ và giọng nói với phản h�
   t.after(() => { process.env = previous; process.chdir(cwd); });
   const adapter = prepare(false);
   adapter.validateCases(cases);
+  process.env.AI_AGENT_PROVIDER = 'gemini';
+  process.env.AI_AGENT_CAPACITY_ENABLED = 'false';
   for (const key of ['GEMINI_API_KEY', 'ADMIN_AI_API_KEY', 'QUOTATION_AI_API_KEY']) process.env[key] = randomUUID();
   const evidence = [{ sourceId: 'provider_application:sample', quote: 'sửa máy lạnh' }];
   const queue = [

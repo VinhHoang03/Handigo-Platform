@@ -57,8 +57,8 @@ export function AgentBookingSearchResults({ result, disabled, paginationDisabled
         <div className="mt-3 grid grid-cols-2 items-start gap-2">
           {!canChooseProvider && !canRebook && detailLink}
           {canChooseProvider && <button type="button" className={buttonClass} disabled={disabled} onClick={() => {
-            void onSend(`Chọn thợ từ đơn ${item.orderId} (${item.orderCode}).`).catch(() => undefined);
-          }}>Chọn thợ này</button>}
+            void onSend(`Đặt dịch vụ với thợ từ đơn ${item.orderId} (${item.orderCode}).`).catch(() => undefined);
+          }}>Đặt dịch vụ với thợ này</button>}
           {canRebook && <button type="button" className={buttonClass} disabled={disabled} aria-expanded={canKeepProvider ? rebookId === item.orderId : undefined}
             onClick={() => canKeepProvider ? setRebookId(rebookId === item.orderId ? null : item.orderId) : send("Đặt lại", item)}>Đặt lại</button>}
           {(!previousProviders || canChooseProvider || canRebook || canReadQuotation || canReadRefund) && <details className="group min-w-0">

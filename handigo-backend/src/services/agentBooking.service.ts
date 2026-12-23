@@ -3,6 +3,7 @@ import { ActionPreconditionError } from "../utils/actionPreconditionError";
 import { createHash } from "node:crypto";
 import { Order } from "../models/order.model";
 import { getEarliestScheduledAt, isWithinAppointmentHours } from "../utils/bookingPolicy";
+import { normalizeAgentAddressPart } from "../utils/agentAddressFormatting";
 import { getServiceById, listServices } from "./service.service";
 import { getOptionsByServiceId } from "./serviceOption.service";
 import { buildServicePricingSnapshot, previewServiceBooking } from "./servicePricing.service";
@@ -90,10 +91,10 @@ export const AgentBookingService = {
 
     let docs = await queryDocs(tokenFilter);
 
-    // Fallback sang tìm phrase nguyên nếu multi-token không ra kết quả
-    if (!docs.length && tokens.length > 1) {
-      const phraseEscaped = escape(search.trim());
-      docs = await queryDocs({ $or: [{ name: { $regex: phraseEscaped, $options: "i" } }, { slug: { $regex: phraseEscaped, $options: "i" } }] });
+    // Tìm theo slug không dấu khi tên khách nhập không khớp trực tiếp với danh mục.
+    const slugTokens = normalizeAgentAddressPart(search).split(" ").filter(Boolean);
+    if (!docs.length && slugTokens.length) {
+      docs = await queryDocs({ $and: slugTokens.map((token) => ({ slug: { $regex: `(?:^|-)${token}(?:-|$)`, $options: "i" } })) });
     }
 
     if (!docs.length) return [];
@@ -182,6 +183,17 @@ export const AgentBookingService = {
     const minimum = Math.min(...matching.map((voucher) => voucher.minOrderAmount ?? 0));
     if (amount < minimum) return `Đơn chưa đạt mức tối thiểu ${minimum.toLocaleString("vi-VN")}đ để dùng mã. Bạn có thể tiếp tục không dùng mã.`;
     return "Hiện chưa có mã giảm giá phù hợp với số tiền cần thanh toán của đơn này. Bạn có thể tiếp tục không dùng mã.";
+  },
+  async ratedProviders(serviceId: string) {
+    const service = await activeService(serviceId);
+    const activeUsers = await User.distinct("_id", { status: "active", isDeleted: false });
+    const providers = await Provider.find({
+      serviceIds: service._id, userId: { $in: activeUsers }, verified: true, isDeleted: false, totalFeedbacks: { $gt: 0 },
+    }).select("userId averageRating totalFeedbacks")
+      .sort({ averageRating: -1, totalFeedbacks: -1, _id: 1 }).limit(10)
+      .populate<{ userId: { fullName: string } | null }>("userId", "fullName").lean();
+    return { serviceName: service.name, providers: providers.flatMap(({ userId, averageRating, totalFeedbacks }) =>
+      userId ? [{ name: userId.fullName, averageRating, totalFeedbacks }] : []) };
   },
   async providers(userId: string, args: BookingArguments & { providerQuery?: string }, draft?: DraftBookingAddress) {
     const service = await activeService(args.serviceId);

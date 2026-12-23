@@ -129,20 +129,19 @@ const normalizeOptionName = (value: string) => normalizeAddress(value).replace(/
 
 export function parseBookingVoucherRequest(message: string): Pick<BookingDraftPatch, "voucherCode" | "voucherPreference"> | undefined {
   let text = normalizeAddress(message).replace(/[!?]+$/, "").trim();
-  const group = /^(?:voucher co the su dung|kiem tra voucher):\s*(.+)$/.exec(text);
+  const group = /^voucher co the su dung:\s*(.+)$/.exec(text);
   if (group) {
     text = group[1].split(/\s*[—–]\s*/)[0].trim();
     if (/^[a-z0-9][a-z0-9_-]{1,49}$/.test(text)) return { voucherCode: text.toUpperCase() };
   }
-  if (text === "kiem tra lai voucher") return { voucherPreference: "choose" };
+  if (text === "kiem tra voucher: kiem tra lai voucher") return { voucherPreference: "choose" };
   const prefix = "(?:(?:toi|minh|em) (?:muon|can) |cho toi |giup toi )?";
   const object = "(?:ma giam gia|voucher|ma)";
-  const action = "(?:ap(?: dung)?|su dung|dung|chon|xem|kiem tra)";
+  const action = "(?:ap(?: dung)?|su dung|dung|chon)";
   const tail = "(?: (?:cho don nay|vao don nay|giup toi|nhe|voi))?";
   if (new RegExp(`^${prefix}(?:bo|go|khong (?:su )?dung) ${object}${tail}$`).test(text)) return { voucherCode: null };
   if (new RegExp(`^${prefix}${action} ${object} (?:tot nhat|giam nhieu nhat|co loi nhat)${tail}$`).test(text)) return { voucherPreference: "best" };
-  if (new RegExp(`^${prefix}${action} ${object}${tail}$`).test(text)
-    || /^(?:toi|minh|em) co (?:ma giam gia|voucher|ma) nao (?:dung duoc|khong)$/.test(text)) return { voucherPreference: "choose" };
+  if (new RegExp(`^${prefix}${action} ${object}${tail}$`).test(text)) return { voucherPreference: "choose" };
   const code = new RegExp(`^${prefix}${action} ${object} ([a-z0-9][a-z0-9_-]{1,49})${tail}$`).exec(text);
   return code ? { voucherCode: code[1].toUpperCase() } : undefined;
 }
