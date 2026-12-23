@@ -34,6 +34,51 @@ const query = value => ({ select() { return this; }, session() { return this; },
   lean: async () => value, exec: async () => value, then: (a, b) => Promise.resolve(value).then(a, b) });
 const signal = () => new AbortController().signal;
 
+test('Bổ sung mốc hoàn thành đơn đã theo dõi khi bị lỡ sự kiện và chỉ gửi một lần', async () => {
+  const completedAt = new Date('2030-01-02T03:00:00Z');
+  const subscription = { orderId, userId: user.id, sessionId: 'phien-dat-lich', createdAt: new Date('2030-01-01T03:00:00Z') };
+  const order = { _id: orderId, orderCode: 'ORD-TEST', status: 'completed', updatedAt: completedAt,
+    confirmation: { providerConfirmedAt: completedAt } };
+  const initial = { ...subscription, _id: `booking:${orderId}`, content: 'Thợ đang thực hiện dịch vụ.' };
+  const saved = new Map([[initial._id, initial]]);
+  const emitted = [];
+  const api = loader({
+    '/agentOrderProgress.model': {
+      AgentOrderSubscription: { findOne: () => query(subscription) },
+      AgentOrderMessage: {
+        exists: async filter => [...saved.values()].some(message => Object.entries(filter).every(([key, value]) =>
+          value instanceof RegExp || Object.prototype.toString.call(value) === '[object RegExp]' ? value.test(message[key]) : message[key] === value)),
+        updateOne: async ({ _id }, { $setOnInsert }) => {
+          if (saved.has(_id)) return { upsertedCount: 0 };
+          saved.set(_id, { _id, ...$setOnInsert });
+          return { upsertedCount: 1 };
+        },
+      },
+    },
+    '/order.model': { Order: { collection: { collectionName: 'orders' }, findOne: filter => {
+      assert.equal(filter.customerId, user.id);
+      assert.equal(filter.isDeleted, false);
+      return query(order);
+    } } },
+    '/supportTicket.model': { SupportTicket: { collection: { collectionName: 'tickets' } } },
+    '/report.model': { Report: { collection: { collectionName: 'reports' } } },
+    '/socketServer': { emitToUser: (...args) => emitted.push(args) },
+  })('services/agentOrderProgress.service.ts');
+  const session = { id: subscription.sessionId, userId: user.id,
+    actions: [{ tool: 'create_booking', status: 'SUCCEEDED', result: { orderId } }] };
+  await api.restoreAgentProgressTracking(session);
+  const completion = [...saved.values()].find(message => message._id !== initial._id);
+  assert.match(completion?.content ?? '', /ORD-TEST:\nĐơn hàng đã hoàn tất\./);
+  assert.equal(completion.createdAt, completedAt);
+  await api.publishAgentOrderChange({ _id: { _data: 'su-kien-hoan-thanh' }, operationType: 'update', ns: { coll: 'orders' },
+    fullDocument: order, wallTime: completedAt, updateDescription: { updatedFields: { status: 'completed' } } });
+  await api.restoreAgentProgressTracking(session);
+  assert.equal(saved.size, 2);
+  assert.equal(emitted.length, 1);
+  assert.equal(emitted[0][0], user.id);
+  assert.equal(emitted[0][1], 'agent:order:message');
+});
+
 test('Bổ sung dịch vụ không bị coi là thiếu giấy tờ; tiêu chí xác minh danh tính không bị giả đạt', () => {
   const api = loader()('ai/admin/admin-ai.criteria.ts');
   const row = { _id: orderId, applicationType: 'service_addition', description: '', certificates: [] };

@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as speech;
 import '../../../core/network/api_exception.dart';
 import '../../../app/providers/app_providers.dart';
+import '../../../shared/widgets/app_feedback.dart';
 import '../../auth/domain/app_user.dart';
 import 'ai_chat_controller.dart';
 import 'ai_chat_history.dart';
@@ -215,6 +216,13 @@ class _AiChatSheetState extends ConsumerState<AiChatSheet> {
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(aiChatControllerProvider);
+    ref.listen(
+      aiChatControllerProvider.select((value) => value.bookingPaymentNotice),
+      (_, notice) {
+        if (notice != null)
+          AppToast.show(context, notice, type: AppToastType.success);
+      },
+    );
     final scheme = Theme.of(context).colorScheme;
     final confirmation = controller.confirmation;
     final payment = controller.payment;

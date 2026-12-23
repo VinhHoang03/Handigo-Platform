@@ -206,6 +206,8 @@ export async function restoreAgentProgressTracking(session: AgentSession) {
     if (action.tool === "create_booking" && typeof result.orderId === "string" && mongoose.isObjectIdOrHexString(result.orderId)) {
       if (!await AgentOrderMessage.exists({ _id: `booking:${result.orderId}`, sessionId: session.id, userId: session.userId })) {
         await safelyTrackAgentBooking(session.userId, session.id, result.orderId);
+      } else {
+        await restoreBookingCompletion(session, result.orderId);
       }
     }
     if (["create_support_ticket", "create_complaint"].includes(action.tool)
@@ -217,6 +219,20 @@ export async function restoreAgentProgressTracking(session: AgentSession) {
       }
     }
   }
+}
+
+async function restoreBookingCompletion(session: AgentSession, orderId: string) {
+  const scope = { orderId, sessionId: session.id, userId: session.userId };
+  // Nhận cả thông báo hoàn thành cũ có ID sinh từ sự kiện MongoDB.
+  if (await AgentOrderMessage.exists({ ...scope, content: /^Đơn hàng đã hoàn tất\.$/m })) return;
+  const order = await Order.findOne({ _id: orderId, customerId: session.userId, status: "completed", isDeleted: false })
+    .select("orderCode updatedAt confirmation.providerConfirmedAt").lean();
+  if (!order) return;
+  const subscription = await AgentOrderSubscription.findOne(scope).lean();
+  if (!subscription) return;
+  const completedAt = order.confirmation?.providerConfirmedAt;
+  const lines = describeOrderProgress({ status: "completed", "confirmation.providerConfirmedAt": completedAt });
+  await deliver(subscription, `order-event:completed:${orderId}`, `Cập nhật đơn ${order.orderCode}:\n${lines.join("\n")}`, completedAt ?? order.updatedAt);
 }
 
 // Directory chỉ định nguồn đọc; kết quả graph phải lấy từ checkpoint, không dùng cache dự phòng.
@@ -343,6 +359,11 @@ export async function publishAgentOrderChange(change: ChangeStreamDocument<Docum
     lines = describeOrderProgress(progress);
     if (progress.status === "cancelled") {
       await deliver(subscription, `order-event:cancelled:${orderId}`, `Cập nhật đơn ${order.orderCode}:\n${lines.join("\n")}`, change.wallTime ?? new Date(), undefined, true);
+      return;
+    }
+    if (progress.status === "completed") {
+      await deliver(subscription, `order-event:completed:${orderId}`, `Cập nhật đơn ${order.orderCode}:\n${lines.join("\n")}`,
+        doc.confirmation?.providerConfirmedAt ?? change.wallTime ?? new Date());
       return;
     }
   } else if (change.ns.coll === Payment.collection.collectionName) {
