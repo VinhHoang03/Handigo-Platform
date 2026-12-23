@@ -8,8 +8,18 @@ const { selectToolGroup } = require('../src/ai/tools/tool-groups');
 const { OpenAIProvider } = require('../src/ai/llm/providers/openai.provider');
 const { GeminiProvider } = require('../src/ai/llm/providers/gemini.provider');
 const { bookingDraftPatchSchema } = require('../src/ai/agent/booking-draft');
+const { loadAgentConfig } = require('../src/ai/ai.config');
 
-test('OpenAI nhận schema object ở cấp gốc sau khi chọn nhóm công cụ đặt lịch', async ({ mock }) => {
+test('Booking chọn model OpenAI từ biến AI_AGENT_MODEL', () => {
+  const env = { AI_AGENT_PROVIDER: 'openai', OPENAI_API_KEY: 'gia-lap', AI_CHAT_MODEL: 'gemini-gia-lap' };
+  assert.throws(() => loadAgentConfig(env), { statusCode: 503 });
+  for (const model of ['gpt-4.1-mini', 'gpt-5.6-luna', 'gpt-6-luna']) {
+    assert.equal(loadAgentConfig({ ...env, AI_AGENT_MODEL: model }).model, model);
+  }
+  assert.equal(loadAgentConfig({ ...env, AI_AGENT_PROVIDER: 'gemini', GEMINI_API_KEY: 'gia-lap' }).model, 'gemini-gia-lap');
+});
+
+for (const model of ['gpt-5.4-mini', 'gpt-5.6-luna', 'gpt-6-luna']) test(`OpenAI gửi schema object và tắt suy luận khi gọi công cụ với ${model}`, async ({ mock }) => {
   const bookingPlan = {
     name: bookingPlanTool.name,
     description: bookingPlanTool.description,
@@ -18,7 +28,12 @@ test('OpenAI nhận schema object ở cấp gốc sau khi chọn nhóm công c�
   assert.ok(bookingPlan.inputSchema.oneOf ?? bookingPlan.inputSchema.anyOf);
 
   const fetch = mock.method(globalThis, 'fetch', async (_url, options) => {
-    const tools = JSON.parse(options.body).tools.map((tool) => tool.function);
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, model);
+    assert.equal(body.reasoning_effort, 'none');
+    assert.equal(body.tool_choice, 'required');
+    assert.equal(Object.hasOwn(body, 'temperature'), false);
+    const tools = body.tools.map((tool) => tool.function);
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object');
       for (const keyword of ['oneOf', 'anyOf', 'allOf', 'enum', 'const', 'not']) {
@@ -41,7 +56,7 @@ test('OpenAI nhận schema object ở cấp gốc sau khi chọn nhóm công c�
     } }] });
   });
 
-  const provider = new OpenAIProvider({ apiKey: 'gia-lap', model: 'gpt-4.1-mini', temperature: 0.2, timeoutMs: 2000 });
+  const provider = new OpenAIProvider({ apiKey: 'gia-lap', model, temperature: 0.2, timeoutMs: 2000 });
   const request = { system: '', goal: '', conversation: [], signal: new AbortController().signal };
   const selection = await provider.generate({ ...request, tools: [selectToolGroup] });
   assert.deepEqual(selection, { type: 'TOOL_CALL', tool: selectToolGroup.name, arguments: { intent: 'booking' } });
@@ -65,6 +80,8 @@ test('Gemini và OpenAI gửi cùng schema và giải mã cùng lời gọi cậ
       })));
       return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ functionCall: { name, args } }] } }] });
     }
+    assert.equal(body.temperature, 0.2);
+    assert.equal(Object.hasOwn(body, 'reasoning_effort'), false);
     schemas.push(body.tools.map(({ function: { name, description, parameters } }) => ({ name, description, parameters })));
     return Response.json({ choices: [{ finish_reason: 'tool_calls', message: {
       tool_calls: [{ type: 'function', function: { name, arguments: JSON.stringify(args) } }],
