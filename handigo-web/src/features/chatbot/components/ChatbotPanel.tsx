@@ -89,11 +89,14 @@ export function ChatbotPanel({
   const toolsAnchorRef = useRef<HTMLDivElement>(null);
   const [bookingTool, setBookingTool] = useState<{ tool: AgentBookingTool; fingerprint: string } | null>(null);
   const [attachmentEdit, setAttachmentEdit] = useState<string | null>(null);
+  const [attachmentSource, setAttachmentSource] = useState<string | null>(null);
   const [composerBusy, setComposerBusy] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState("");
   const latestDialogueId = agentSession?.messages.findLast((message) => !message._id.startsWith("order-event:") && !message._id.startsWith("booking:"))?._id ?? "";
   const fingerprint = `${agentSession?.sessionId}:${agentSession?.bookingDraft?.revision}:${pendingConfirmation?.actionId ?? ""}:${latestDialogueId}`;
   const attachmentsDirty = attachmentEdit !== null && attachmentEdit === (agentSession?.sessionId ?? "new");
+  const savedAttachments = pendingConfirmation?.tool === "create_booking" && Array.isArray(pendingConfirmation.preview.customerAttachments)
+    ? pendingConfirmation.preview.customerAttachments.filter((url): url is string => typeof url === "string" && url.startsWith("https://")) : [];
   const blockingError = Boolean(error) && !recoverableError;
   const controlsDisabled = isLoading || isReplying || taskBlocked || blockingError || Boolean(availabilityMessage);
   const flow = getAgentConversationFlow(agentSession);
@@ -120,6 +123,8 @@ export function ChatbotPanel({
   const renderConfirmation = (action: AgentConfirmation, readOnly: boolean) => audience === "CUSTOMER" && action.tool === "create_booking" && !readOnly
     ? <AgentBookingConfirmation key={action.actionId} action={action} values={agentSession?.bookingDraft?.values}
       vouchers={agentSession?.bookingDraft?.availableVouchers}
+      onEditAttachments={onUploadAttachment && savedAttachments.length && action.actionId !== attachmentSource
+        ? () => setAttachmentSource(action.actionId) : undefined}
       onVoucherChange={agentSession?.bookingDraft ? async (voucherCode) => {
         await onSend(voucherCode ? `Áp mã ${voucherCode}.` : "Không dùng voucher.", undefined,
           { type: "update", revision: agentSession.bookingDraft!.revision, patch: { voucherCode } });
@@ -258,6 +263,7 @@ export function ChatbotPanel({
         onSend={onSend}
         onUploadAttachment={onUploadAttachment}
         onPreviewImage={setPreviewImageUrl}
+        attachmentUrls={attachmentSource && attachmentSource === pendingConfirmation?.actionId ? savedAttachments : undefined}
         attachmentPurpose={agentSession?.bookingDraft?.status === "active" ? "booking" : "general"}
         onAttachmentChange={(dirty) => setAttachmentEdit(dirty ? agentSession?.sessionId ?? "new" : null)}
         onActivityChange={setComposerBusy}

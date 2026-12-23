@@ -165,3 +165,18 @@ test('Ẩn nguồn trong câu trả lời AI cũ, giữ hướng dẫn, liên k�
     assert.equal(agentDisplayText(text), text);
   }
 });
+
+test('Tin nhắn trợ lý hiển thị tiêu đề, danh sách có thứ tự và nội dung HTML dưới dạng chữ', () => {
+  const render = loadComponent('ChatbotMessageList');
+  const content = '### Lịch hẹn\n\n3. Xem **khung giờ**\n4. <b>Chọn giờ</b>';
+  const tree = render({ messages: [{ _id: 'tra-loi', sender: 'assistant', createdAt: '2026-11-26T12:00:00Z', content }],
+    isReplying: false, audience: 'CUSTOMER', onPreviewImage() {} });
+  const message = find(tree, node => typeof node.type === 'function' && node.props.content === content);
+  assert.ok(message);
+  const body = message.type(message.props);
+  assert.ok(find(body, node => node.type === 'p' && node.props.children.includes('Lịch hẹn')));
+  assert.equal(find(body, node => node.type === 'ol').props.start, 3);
+  assert.ok(find(body, node => node.type === 'strong' && node.props.children === 'khung giờ'));
+  assert.ok(find(body, node => node.type === 'li' && node.props.children.includes('<b>Chọn giờ</b>')));
+  assert.equal(find(body, node => node.type === 'b'), undefined);
+});

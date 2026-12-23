@@ -18,13 +18,19 @@ const formatTime = (value: string) =>
 
 function AgentMessageContent({ content }: { content: string }) {
   const listMarker = /^[ \t]*(?:[-*•]|(\d+)[.)])[ \t]+/;
+  const headingMarker = /^[ \t]*#{1,6}[ \t]+/;
   const inline = (text: string) => text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
     part.startsWith("**") && part.endsWith("**")
       ? <strong key={index} className="font-semibold text-on-surface">{part.slice(2, -2)}</strong> : part);
-  const blocks: { kind: "text" | "bullets" | "numbered"; lines: string[] }[] = [];
+  const blocks: { kind: "text" | "heading" | "bullets" | "numbered"; lines: string[] }[] = [];
   let previous: (typeof blocks)[number] | undefined;
   for (const line of content.trim().split("\n")) {
     if (!line.trim()) {
+      previous = undefined;
+      continue;
+    }
+    if (headingMarker.test(line)) {
+      blocks.push({ kind: "heading", lines: [line.replace(headingMarker, "").trim()] });
       previous = undefined;
       continue;
     }
@@ -36,15 +42,16 @@ function AgentMessageContent({ content }: { content: string }) {
       blocks.push(previous);
     }
   }
-  return <div className="space-y-2 break-words [overflow-wrap:anywhere]">
+  return <div className="space-y-2.5 break-words [overflow-wrap:anywhere]">
     {blocks.map(({ kind, lines }, index) => {
+      if (kind === "heading") return <p key={index} className="font-semibold leading-5 text-on-surface">{inline(lines[0])}</p>;
       if (kind === "text") return <p key={index} className="whitespace-pre-wrap">{inline(lines.join("\n"))}</p>;
       const items = lines.map((line, lineIndex) => <li key={lineIndex}>{inline(line.replace(listMarker, ""))}</li>);
       if (kind === "numbered") {
         return <ol key={index} start={Number(listMarker.exec(lines[0])?.[1])}
-          className="list-decimal space-y-1 pl-5 marker:text-primary/70">{items}</ol>;
+          className="list-decimal space-y-1.5 pl-5 marker:font-semibold marker:text-primary">{items}</ol>;
       }
-      return <ul key={index} className="list-disc space-y-1 pl-5 marker:text-primary/70">{items}</ul>;
+      return <ul key={index} className="list-disc space-y-1.5 pl-5 marker:text-primary">{items}</ul>;
     })}
   </div>;
 }
@@ -156,6 +163,7 @@ export function ChatbotMessageList({
     >
       {messages.map((message) => {
         const isUser = message.sender === "user";
+        const isBookingAssistant = !isUser && audience === "CUSTOMER";
         const visibleContent = isUser && message.customerAttachments?.length && [
           "Ảnh đính kèm.", "Cập nhật ảnh hiện trạng cho bản nháp đặt dịch vụ này.",
           "Tôi gửi ảnh đính kèm. Hãy hỏi tôi muốn dùng ảnh cho yêu cầu nào nếu chưa rõ.",
@@ -174,13 +182,17 @@ export function ChatbotMessageList({
         const canChooseBookingVouchers = bookingVoucherChoicesEnabled && isBookingConfirmation
           && message.confirmation?.actionId === pendingActionId
           && message.choiceGroups?.every((group) => ["Voucher có thể sử dụng", "Kiểm tra voucher"].includes(group.label));
+        const compactReply = isBookingAssistant && !message.confirmation && !message.bookingSearch && !showChoices && !message.customerAttachments?.length;
         return (
           <Fragment key={message._id}>
           <div ref={isUser && message._id === latestUserMessage?._id ? latestUserRef : undefined}
             className={`flex min-w-0 ${isUser ? "justify-end" : "justify-start"}`}>
             <div className={isUser ? "min-w-0 max-w-[88%]" : "min-w-0 w-full"}>
-              <div className={`mb-2 flex items-center gap-2 px-1 text-[11px] ${isUser ? "justify-end text-on-surface-variant" : "font-semibold text-primary"}`}>
-                {!isUser && <Bot size={14} aria-hidden="true" />}
+              <div className={`mb-2 flex items-center gap-2 ${isBookingAssistant ? "text-xs font-semibold text-on-surface"
+                : `px-1 text-[11px] ${isUser ? "justify-end text-on-surface-variant" : "font-semibold text-primary"}`}`}>
+                {!isUser && (isBookingAssistant
+                  ? <span className="grid size-7 shrink-0 place-items-center rounded-[10px] bg-primary/10 text-primary"><Bot size={15} aria-hidden="true" /></span>
+                  : <Bot size={14} aria-hidden="true" />)}
                 <span>{isUser ? "Bạn" : "Trợ lý Handigo"}</span>
                 <span aria-hidden="true" className="h-0.5 w-0.5 rounded-full bg-outline-variant" />
                 <time dateTime={message.createdAt} className="font-normal tabular-nums text-on-surface-variant">{formatTime(message.createdAt)}</time>
@@ -190,7 +202,9 @@ export function ChatbotMessageList({
               className={`${isBookingConfirmation ? "mt-3 " : ""}rounded-2xl px-4 py-3 text-sm leading-6 ${
                 isUser
                   ? "rounded-tr-sm bg-primary text-on-primary shadow-sm"
-                  : "rounded-tl-sm border border-outline-variant/35 bg-surface-container-lowest text-on-surface shadow-[0_2px_4px_rgba(19,27,46,0.02)]"
+                  : isBookingAssistant
+                    ? `rounded-tl-md border border-outline-variant/50 bg-surface-container-lowest text-on-surface shadow-sm ${compactReply ? "w-fit max-w-[94%]" : ""}`
+                    : "rounded-tl-sm border border-outline-variant/35 bg-surface-container-lowest text-on-surface shadow-[0_2px_4px_rgba(19,27,46,0.02)]"
               }`}
             >
               {visibleContent && (isUser ? <p className="whitespace-pre-wrap break-words">{agentDisplayText(visibleContent)}</p>

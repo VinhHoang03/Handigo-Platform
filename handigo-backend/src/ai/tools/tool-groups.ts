@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bookingDraftIntent } from "../agent/booking-intent";
 
 // Tool đọc đơn được dùng chung để tìm đúng tài nguyên trước khi thao tác.
 const orders = ["get_my_bookings", "get_booking", "search_my_bookings"];
@@ -31,7 +32,8 @@ export function inferToolIntent(message: string): ToolIntent | undefined {
   if (/\b(yeu cau ho tro|phieu ho tro|ticket|lien he ho tro)\b/.test(text)) matches.push("support");
   if (/\b(thanh toan|ma qr|huy qr|quet qr|giao dich|nap vi|rut tien|rut vi|yeu cau rut|so du|lich su vi|vi con|vi cua toi)\b/.test(text)) matches.push("payment");
   if (/\b(doi lich|doi gio|doi ngay|tho den|tho toi|bao lau|huy don|xoa don|kiem duyet|phi huy|tien do don|trang thai don|danh gia|bao gia|hoan tien|doi tho|chon lai tho|lien he tho|vi tri tho)\b/.test(text)) matches.push("order");
-  if (/\b(diem thuong|doi diem|tich diem|dat (lich|don|dich vu|lai)|dich vu|bang gia|don gia|voucher|ma (giam gia|uu dai)|dia chi|tho tung)\b/.test(text)) matches.push("booking");
+  if (bookingDraftIntent(message) === "book"
+    || /\b(diem thuong|doi diem|tich diem|dat (lich|don|dich vu|lai)|dich vu|bang gia|don gia|voucher|ma (giam gia|uu dai)|dia chi|tho tung)\b/.test(text)) matches.push("booking");
   if (matches.length === 1) return matches[0];
   if (!matches.length && /\bord-[a-z0-9]+\b/.test(text)) return "order";
   return undefined;

@@ -1,4 +1,5 @@
 import type { AgentMessage, AgentSession } from "./agent-state";
+import { bookingCalendar } from "./booking-intent";
 
 export function compactAgentContext(session: AgentSession, signal: AbortSignal) {
   signal.throwIfAborted();
@@ -51,6 +52,7 @@ export function agentContext(session: AgentSession) {
       ? `Yêu cầu đang soạn: ${planItem.request}\nTin nhắn mới nhất: ${latestUser?.content ?? ""}` : latestUser?.content ?? session.currentGoal,
     conversation,
     taskContext: {
+      bookingCalendar: latestUser ? bookingCalendar(latestUser.createdAt) : undefined,
       summary: session.contextSummary?.content,
       earlierRequests: available.slice(0, available.length - conversation.length)
         .filter((message) => message.role === "user").slice(-8).map((message) => message.content.slice(0, 500)),

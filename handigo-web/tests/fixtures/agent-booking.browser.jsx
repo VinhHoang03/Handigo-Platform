@@ -1209,6 +1209,9 @@ async function verifyBusiness() {
   await wait(() => document.body.textContent.includes('Ảnh hiện trạng gửi kèm đơn'), 'ảnh trong form xác nhận');
   assert(button('Xác nhận').disabled, 'sửa ảnh phải đồng ý chính sách lại');
   await acceptPolicy();
+  assert(!document.querySelector('[aria-label="Bỏ ảnh hiện trạng 1"]'), 'không tự đưa ảnh đã gửi lại vào ô soạn');
+  await click('Chỉnh ảnh đính kèm');
+  await wait(() => document.querySelector('[aria-label="Bỏ ảnh hiện trạng 1"]'), 'mở ảnh đã gửi để chỉnh');
   document.querySelector('[aria-label="Bỏ ảnh hiện trạng 1"]').click(); await pause();
   assert(button('Xác nhận').disabled, 'bỏ ảnh chưa gửi không xác nhận được');
   document.querySelector('[aria-label="Gửi tin nhắn"]').click();

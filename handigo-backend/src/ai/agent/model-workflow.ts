@@ -8,8 +8,10 @@ import type { AgentSession } from "./agent-state";
 import type { AgentTool, ToolContext } from "../tools/tool.interface";
 import { llmResponseSchema, type LLMResponse } from "../llm/llm.interface";
 import { ProviderHttpError } from "../llm/providers/provider-http";
+import { NATIVE_TOOL_REPAIR_INSTRUCTION, NativeToolResponseError } from "../llm/providers/native-tools";
 import { agentContext, compactAgentContext } from "./agent-context";
 import { bookingSearchResult, type AgentBookingSearch } from "./booking-history";
+import { formatBookingRead } from "./booking-read-results";
 import { isAirConditionerRepair, isGeneralRepairBookingRequest, type DraftService } from "./booking-draft";
 import { bookingDraftIntent, isStandaloneGreeting } from "./booking-intent";
 import { inferToolIntent, selectToolGroup, toolGroupSchema, TOOL_ROUTING_PROMPT, type ToolIntent } from "../tools/tool-groups";
@@ -36,6 +38,8 @@ export interface ModelWorkflowFrame {
   consecutiveProviderErrors: number;
   waitingForModelRetry?: boolean;
   modelRetryCount?: number;
+  retryBookingDraft?: boolean;
+  retryInvalidResponse?: boolean;
   readSources?: ReadSource[];
   refreshCursor?: number;
   turnPlan?: TurnPlan;
@@ -45,6 +49,8 @@ export interface ModelWorkflowFrame {
   selected?: { tool: string; args: unknown };
   searchResult?: AgentBookingSearch;
   readReply?: ReturnType<NonNullable<AgentTool["reply"]>>;
+  readReplyTool?: string;
+  readSummaries?: Array<{ tool: string; message: string }>;
   message?: string;
 }
 export type ModelWorkflowRunner = (workflow: AgentModelWorkflow) => Promise<string>;
@@ -78,11 +84,44 @@ export class AgentModelWorkflow {
   private reply(...args: Parameters<AgentLoop["reply"]>) { this.finish(this.host.reply(...args)); }
   private retry() { this.frame.phase = "call_model"; delete this.frame.selected; delete this.frame.response; }
   private fallback() {
-    const f = this.frame;
-    if (f.readReply) this.reply(this.session, f.readReply.state, f.readReply.message, f.searchResult);
-    else this.reply(this.session, "FAILED", this.context.signal.aborted
+    if (!this.replyWithReadResult()) this.reply(this.session, "FAILED", this.context.signal.aborted
       ? "Xử lý quá thời gian chờ. Chọn Tiếp tục yêu cầu để tiếp tục."
       : "Yêu cầu cần thêm bước xử lý. Chọn Tiếp tục yêu cầu.");
+  }
+
+  private replyWithReadResult() {
+    const { frame, session } = this;
+    const summaries = frame.readSummaries?.map((summary) => summary.message) ?? [];
+    if (!frame.readReply && !frame.searchResult && !summaries.length) return false;
+    const message = summaries.length ? ["Mình đã tra được thông tin sau:", frame.readReply?.message, ...summaries].filter(Boolean).join("\n\n")
+      : frame.readReply?.message;
+    this.reply(session, summaries.length ? "WAITING_USER_INPUT" : frame.readReply?.state ?? "WAITING_USER_INPUT",
+      message ?? "Đây là kết quả đã tra được. Bạn có thể chọn một mục để tiếp tục.", frame.searchResult);
+    return true;
+  }
+
+  private rememberReadResult(tool: AgentTool, args: unknown) {
+    const { frame, session } = this;
+    const result = session.collectedInformation[tool.name];
+    this.clearReadReply(tool.name);
+    const reply = ["get_booking_quotation", "get_booking_refunds", "get_my_wallet"].includes(tool.name)
+      ? tool.reply?.(result) : undefined;
+    if (reply) {
+      frame.readReply = reply;
+      frame.readReplyTool = tool.name;
+    }
+    const summary = formatBookingRead(tool.name, result);
+    if (summary) frame.readSummaries = [...(frame.readSummaries ?? []), { tool: tool.name, message: summary.message }].slice(-3);
+    if (["search_my_bookings", "get_previous_providers"].includes(tool.name)) frame.searchResult = bookingSearchResult(session, args, tool.name);
+  }
+
+  private clearReadReply(tool: string) {
+    if (this.frame.readSummaries?.some((summary) => summary.tool === tool)) {
+      this.frame.readSummaries = this.frame.readSummaries.filter((summary) => summary.tool !== tool);
+    }
+    if (this.frame.readReplyTool !== tool) return;
+    delete this.frame.readReply;
+    delete this.frame.readReplyTool;
   }
   private selected() {
     if (!this.frame.selected) throw new AppError("Thiếu công cụ đã được kiểm tra trong tiến độ graph.", 409);
@@ -178,6 +217,8 @@ export class AgentModelWorkflow {
     if (f.refreshCursor === undefined) {
       invalidateReadSnapshots(session);
       delete f.readReply;
+      delete f.readReplyTool;
+      delete f.readSummaries;
       delete f.searchResult;
       f.refreshCursor = 0;
       await this.save();
@@ -195,11 +236,10 @@ export class AgentModelWorkflow {
         }
         const result = await withAgentTimeout(tool.execute(readContext, tool.inputSchema.parse(source.args)), readContext.signal, host.config.timeoutMs);
         host.record(session, tool.name, result, true);
-        if (["get_booking_quotation", "get_booking_refunds"].includes(tool.name)) f.readReply = tool.reply?.(result);
-        if (["search_my_bookings", "get_previous_providers"].includes(tool.name)) f.searchResult = bookingSearchResult(session, source.args, tool.name);
+        this.rememberReadResult(tool, source.args);
       } catch {
         delete session.collectedInformation[source.tool];
-        if (["get_booking_quotation", "get_booking_refunds"].includes(source.tool)) delete f.readReply;
+        this.clearReadReply(source.tool);
         if (["search_my_bookings", "get_previous_providers"].includes(source.tool)) delete f.searchResult;
         host.record(session, source.tool, { error: "Chưa đọc lại được nguồn hiện tại. Không dùng kết quả trước gián đoạn để kết luận trạng thái mới." }, false);
       }
@@ -224,6 +264,8 @@ export class AgentModelWorkflow {
         try {
           f.response = llmResponseSchema.parse(await measureCustomerStage("model_request", () => withAgentTimeout(host.provider.generate({
             system: host.config.systemPrompt + (host.tools.routeByIntent ? TOOL_ROUTING_PROMPT : "")
+              + (f.retryInvalidResponse ? NATIVE_TOOL_REPAIR_INSTRUCTION : "")
+              + (f.retryBookingDraft ? "\nKhách đã yêu cầu đặt dịch vụ. Nếu xác định được dịch vụ, dùng update_booking_draft trước khi hỏi địa chỉ, giờ, người nhận hoặc thanh toán. Chỉ gửi thông tin khách đã nêu để backend áp dụng mặc định. Nếu chưa rõ dịch vụ hoặc có nhiều việc khác nhau, làm rõ hoặc dùng công cụ phù hợp." : "")
               + (f.modelRetryCount ? "\nYêu cầu vừa được tiếp tục sau gián đoạn. Kết quả công cụ trước đó là dữ liệu tại thời điểm đã đọc. Khi cần kết luận trạng thái hiện tại, hãy tra cứu lại bằng công cụ đọc; không tự thực hiện lại thao tác ghi đã thành công." : "")
               + (context.readOnly ? "\nPhiên đang đối soát thao tác trước. Chỉ được tra cứu, giải thích dữ liệu hiện tại; không sửa bản nháp, chuẩn bị xác nhận hoặc thực hiện thao tác ghi. Không khẳng định thao tác trước thành công nếu chưa có bằng chứng." : ""),
             ...agentContext(session), tools: host.tools.forIntent(context, f.intent), signal, onUsage: recordCustomerModelUsage,
@@ -245,24 +287,24 @@ export class AgentModelWorkflow {
         }
       }
       f.consecutiveProviderErrors = 0;
+      delete f.retryInvalidResponse;
       f.phase = f.response.type === "TOOL_CALL" ? "route_tool" : "respond";
     } catch (error) {
       f.consecutiveProviderErrors++;
       const status = error instanceof ProviderHttpError ? error.status : undefined;
-      const invalidResponse = error instanceof ZodError || error instanceof SyntaxError;
+      const responseReason = error instanceof NativeToolResponseError ? error.reason
+        : error instanceof ZodError ? "INVALID_SCHEMA" : error instanceof SyntaxError ? "INVALID_JSON" : undefined;
       const timedOut = signal.aborted || (error instanceof Error && error.name === "TimeoutError");
       console.warn("Lỗi xử lý phản hồi trợ lý AI", JSON.stringify({ requestId: session.activeRequest?.requestId,
-        category: timedOut ? "TIMEOUT" : status ? "HTTP" : invalidResponse ? "INVALID_RESPONSE" : "CONNECTION_OR_PROVIDER",
-        status, diagnostic: error instanceof ProviderHttpError ? error.diagnostic : undefined,
+        category: timedOut ? "TIMEOUT" : status ? "HTTP" : responseReason ? "INVALID_RESPONSE" : "CONNECTION_OR_PROVIDER",
+        status, responseReason, diagnostic: error instanceof ProviderHttpError ? error.diagnostic : undefined,
         request: error instanceof ProviderHttpError ? error.request : undefined, attempt: f.consecutiveProviderErrors }));
       const permanent = status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
       const temporary = timedOut || isModelConnectionFailure(error)
         || status !== undefined && [408, 429, 500, 502, 503, 504].includes(status);
       if (this.durable && temporary && !context.readOnly) {
         if (session.activeRequest && "message" in session.activeRequest.input
-          && !session.pendingAction && !session.requiresReconciliation && (f.readReply || f.searchResult)) {
-          this.reply(session, f.readReply?.state ?? "WAITING_USER_INPUT", f.readReply?.message
-            ?? "Đây là kết quả đã tra được. Bạn có thể chọn một mục để tiếp tục.", f.searchResult);
+          && !session.pendingAction && !session.requiresReconciliation && this.replyWithReadResult()) {
           return;
         }
         if (f.iteration >= host.config.maxIterations) {
@@ -283,11 +325,9 @@ export class AgentModelWorkflow {
         return;
       }
       if (context.signal.aborted || permanent || status === 429 || f.consecutiveProviderErrors >= 2) {
-        if (f.readReply) this.reply(session, f.readReply.state, f.readReply.message, f.searchResult);
-        else if (f.searchResult) this.reply(session, "WAITING_USER_INPUT", "Đã lấy được kết quả bên dưới. Bạn có thể chọn thao tác để tiếp tục.", f.searchResult);
-        else this.reply(session, "FAILED", `${timedOut ? "Trợ lý phản hồi chậm." : status === 429 ? "Trợ lý đang quá tải." : "Trợ lý chưa xử lý được yêu cầu."} ${permanent ? "Vui lòng thử lại sau." : "Chọn Tiếp tục yêu cầu để thử lại."}`);
+        if (!this.replyWithReadResult()) this.reply(session, "FAILED", `${timedOut ? "Trợ lý phản hồi chậm." : status === 429 ? "Trợ lý đang quá tải." : "Trợ lý chưa xử lý được yêu cầu."} ${permanent ? "Vui lòng thử lại sau." : "Chọn Tiếp tục yêu cầu để thử lại."}`);
       } else {
-        if (invalidResponse) host.appendProtocol(session, "Phản hồi chưa đúng cấu trúc. Chỉ trả một JSON theo MESSAGE, TOOL_CALL, FINAL hoặc ERROR. MESSAGE cần message; choiceGroups tối đa 6 nhóm, mỗi nhóm có label, multiple và 1–12 options dạng chuỗi. TOOL_CALL cần tool và arguments dạng object. Không thêm trường khác hoặc lời giải thích ngoài JSON.");
+        if (responseReason) f.retryInvalidResponse = true;
         else await delay(500, undefined, { signal: context.signal }).catch(() => undefined);
         this.retry();
       }
@@ -374,8 +414,7 @@ export class AgentModelWorkflow {
     const { frame: f, session, context, host } = this;
     const { tool, args } = this.selected();
     const success = session.progress[session.progress.length - 1]?.status === "SUCCEEDED";
-    if (["get_booking_quotation", "get_booking_refunds"].includes(tool.name) && success) f.readReply = tool.reply?.(session.collectedInformation[tool.name]);
-    if (["search_my_bookings", "get_previous_providers"].includes(tool.name) && success) f.searchResult = bookingSearchResult(session, args, tool.name);
+    if (success) this.rememberReadResult(tool, args);
     if (tool.name === "get_service" && success) {
       const service = session.collectedInformation.get_service as Partial<DraftService> | undefined;
       const latest = [...session.conversation].reverse().find((item) => item.role === "user")?.content ?? "";
@@ -389,6 +428,7 @@ export class AgentModelWorkflow {
       }
     }
     if (!success) {
+      this.clearReadReply(tool.name);
       if (session.recovery) {
         const failure = JSON.parse(session.conversation[session.conversation.length - 1].content) as { error: string };
         this.reply(session, "FAILED", `${failure.error} Chọn Tiếp tục yêu cầu để tiếp tục.`); return;
@@ -402,15 +442,23 @@ export class AgentModelWorkflow {
   }
 
   private respond() {
-    const { frame: f, session } = this;
+    const { frame: f, session, context, host } = this;
     const response = f.response;
+    const input = session.activeRequest?.input;
+    if (f.iteration === 1 && f.iteration < host.config.maxIterations && f.intent === "booking" && !context.readOnly && response?.type === "MESSAGE"
+      && !response.choiceGroups?.length && /địa chỉ|khung giờ|thời gian|giờ hẹn|thanh toán|người nhận/i.test(response.message)
+      && input && "message" in input && !input.bookingAction && bookingDraftIntent(input.message) === "book"
+      && host.tools.forIntent(context, f.intent).some((tool) => tool.name === "update_booking_draft")) {
+      f.retryBookingDraft = true;
+      this.retry();
+      return;
+    }
     if (response?.type === "MESSAGE") {
       this.reply(session, "WAITING_USER_INPUT", response.message, f.searchResult);
       session.conversation[session.conversation.length - 1].choiceGroups = f.searchResult ? undefined : response.choiceGroups;
     } else if (response?.type === "FINAL") this.reply(session, f.searchResult ? "WAITING_USER_INPUT" : "COMPLETED", response.message, f.searchResult);
     else if (response?.type === "ERROR") {
-      if (f.readReply) this.reply(session, f.readReply.state, f.readReply.message, f.searchResult);
-      else this.reply(session, "FAILED", response.message);
+      if (!this.replyWithReadResult()) this.reply(session, "FAILED", response.message);
     } else throw new AppError("Phản hồi không khớp bước trả lời của graph.", 409);
   }
 

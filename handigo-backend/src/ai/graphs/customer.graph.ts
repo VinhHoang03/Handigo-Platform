@@ -15,6 +15,7 @@ import { REPAIR_ADVICE_PROMPT } from "../agent/repair-advice-prompt";
 import { CUSTOMER_ACCESS_PROMPT } from "../agent/agent-prompt";
 import { formatRepairSafetyAdvice, repairSafetyAdvice } from "../knowledge/repair-advice";
 import { readBookingFaq } from "../knowledge/booking-faq";
+import { PRIVATE_FINANCE_REPLY, requestsPrivateFinance } from "../agent/customer-financial-scope";
 
 const PROMPT = `Bạn là trợ lý tra cứu Handigo dành cho khách hàng. Trả lời tiếng Việt có dấu, ngắn gọn.
 ${CUSTOMER_ACCESS_PROMPT}
@@ -75,8 +76,10 @@ export function buildReadOnlyCustomerGraph(deps: ReadOnlyGraphDependencies) {
       const start = Date.now();
       const data = structuredClone(previous);
       const safety = repairSafetyAdvice(data.turn.message);
-      if (safety) {
-        data.turn.reply = { state: "WAITING_USER_INPUT", message: formatRepairSafetyAdvice(safety) };
+      const privateFinance = requestsPrivateFinance(data.turn.message);
+      if (safety || privateFinance) {
+        const replies = [safety ? formatRepairSafetyAdvice(safety) : "", privateFinance ? PRIVATE_FINANCE_REPLY : ""];
+        data.turn.reply = { state: "WAITING_USER_INPUT", message: replies.filter(Boolean).join("\n\n") };
         return { data };
       }
       if (data.turn.iterations === 0 && deps.registry.list(context(data), ["search_customer_knowledge"]).length) {

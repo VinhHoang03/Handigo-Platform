@@ -47,13 +47,14 @@ function formatValue(key: string, value: unknown, serviceType?: unknown, discoun
   return typeof value === "string" ? value : "";
 }
 
-export function AgentConfirmationCard({ action, disabled, onDecision, readOnly = false, beforeDecision, confirmDisabled = false, voucherField }: {
+export function AgentConfirmationCard({ action, disabled, onDecision, readOnly = false, beforeDecision, confirmDisabled = false, voucherField, attachmentActions }: {
   action: AgentConfirmation; disabled: boolean;
   readOnly?: boolean;
   onDecision?: (decision: "CONFIRM" | "REJECT") => void;
   beforeDecision?: ReactNode;
   confirmDisabled?: boolean;
   voucherField?: ReactNode;
+  attachmentActions?: ReactNode;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const hasVoucherDiscount = typeof action.preview.voucherCode === "string" && Boolean(action.preview.voucherCode.trim())
@@ -99,6 +100,7 @@ export function AgentConfirmationCard({ action, disabled, onDecision, readOnly =
       <div className="grid grid-cols-4 gap-2">{action.preview.customerAttachments.filter((url): url is string => typeof url === "string" && url.startsWith("https://")).map((url, index) => <a key={url} href={url} target="_blank" rel="noreferrer" aria-label={`Mở ảnh hiện trạng ${index + 1}`} className="overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-primary">
         <img src={url} alt={`Ảnh hiện trạng ${index + 1}`} loading="lazy" className="aspect-square w-full object-cover" />
       </a>)}</div>
+      {attachmentActions}
     </div>}
     {action.booking && <div className="border-t border-outline-variant/30 p-4">
       <p className="mb-2 text-xs text-on-surface-variant">Mã đơn: {action.booking.orderCode ?? action.booking.orderId}</p>

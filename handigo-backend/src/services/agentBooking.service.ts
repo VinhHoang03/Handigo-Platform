@@ -3,6 +3,7 @@ import { ActionPreconditionError } from "../utils/actionPreconditionError";
 import { createHash } from "node:crypto";
 import { Order } from "../models/order.model";
 import { getEarliestScheduledAt, isWithinAppointmentHours } from "../utils/bookingPolicy";
+import { normalizeAgentAddressPart } from "../utils/agentAddressFormatting";
 import { getServiceById, listServices } from "./service.service";
 import { getOptionsByServiceId } from "./serviceOption.service";
 import { buildServicePricingSnapshot, previewServiceBooking } from "./servicePricing.service";
@@ -90,10 +91,10 @@ export const AgentBookingService = {
 
     let docs = await queryDocs(tokenFilter);
 
-    // Fallback sang tìm phrase nguyên nếu multi-token không ra kết quả
-    if (!docs.length && tokens.length > 1) {
-      const phraseEscaped = escape(search.trim());
-      docs = await queryDocs({ $or: [{ name: { $regex: phraseEscaped, $options: "i" } }, { slug: { $regex: phraseEscaped, $options: "i" } }] });
+    // Tìm theo slug không dấu khi tên khách nhập không khớp trực tiếp với danh mục.
+    const slugTokens = normalizeAgentAddressPart(search).split(" ").filter(Boolean);
+    if (!docs.length && slugTokens.length) {
+      docs = await queryDocs({ $and: slugTokens.map((token) => ({ slug: { $regex: `(?:^|-)${token}(?:-|$)`, $options: "i" } })) });
     }
 
     if (!docs.length) return [];

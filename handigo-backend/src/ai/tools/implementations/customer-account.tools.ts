@@ -46,6 +46,10 @@ export const getMyWalletTool: AgentTool<z.infer<typeof empty>> = {
   name: "get_my_wallet", description: "Tra số dư ví hiện tại của chính khách. Không dùng kết quả lượt cũ để kết luận đủ tiền.",
   inputSchema: empty, roles: ["CUSTOMER"], mutates: false, requiresConfirmation: false,
   execute: (ctx) => getCurrentWallet(ctx.user),
+  reply: (result) => {
+    const wallet = z.object({ balance: z.number() }).safeParse(result);
+    if (wallet.success) return { state: "COMPLETED", message: `Số dư hiện tại của Ví Handigo là **${wallet.data.balance.toLocaleString("vi-VN")} đ**.` };
+  },
 };
 export const getWalletHistoryTool: AgentTool<z.infer<typeof history>> = {
   name: "get_wallet_history", description: "Tra lịch sử ví của khách theo loại, khoảng ngày và trang; trả mã khoản nạp để đối soát. Không nhầm khoản nạp với thanh toán đơn.",
