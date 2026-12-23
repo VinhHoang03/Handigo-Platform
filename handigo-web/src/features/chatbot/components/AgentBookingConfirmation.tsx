@@ -11,11 +11,12 @@ const voucherLabel = (voucher: NonNullable<NonNullable<AgentSession["bookingDraf
   `Giảm ${voucher.discountType === "PERCENT" && typeof voucher.discountValue === "number"
     ? `${voucher.discountValue.toLocaleString("vi-VN")}%` : `${(voucher.discountValue ?? voucher.discountAmount).toLocaleString("vi-VN")} đ`}`;
 
-export function AgentBookingConfirmation({ action, values, disabled, onDecision, onOpenTool, vouchers = [], onVoucherChange }: {
+export function AgentBookingConfirmation({ action, values, disabled, onDecision, onOpenTool, vouchers = [], onVoucherChange, onEditAttachments }: {
   action: AgentConfirmation; values?: AgentBookingValues; disabled: boolean;
   onDecision?: (decision: "CONFIRM" | "REJECT", policyConsent?: AgentPolicyConsent) => void; onOpenTool: (tool: AgentBookingTool) => void;
   vouchers?: NonNullable<AgentSession["bookingDraft"]>["availableVouchers"];
   onVoucherChange?: (code: string | null) => Promise<void>;
+  onEditAttachments?: () => void;
 }) {
   const policies = useBookingPolicies(action.actionId);
   const [voucherOpen, setVoucherOpen] = useState(false);
@@ -40,6 +41,8 @@ export function AgentBookingConfirmation({ action, values, disabled, onDecision,
     { tool: "name", label: "Tên người nhận" },
   ];
   return <><AgentConfirmationCard action={action} disabled={disabled || voucherOpen || savingVoucher} confirmDisabled={!policies.accepted}
+    attachmentActions={onEditAttachments && <button type="button" disabled={disabled || voucherOpen || savingVoucher} onClick={onEditAttachments}
+      className="mt-2 min-h-11 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50">Chỉnh ảnh đính kèm</button>}
     voucherField={vouchers.length > 0 && onVoucherChange ? <button type="button" aria-label="Chọn mã giảm giá" aria-haspopup="dialog"
       disabled={disabled || savingVoucher} onClick={() => { setVoucherError(""); setVoucherOpen(true); }}
       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-outline-variant/50 px-3 text-left text-xs font-medium transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50">

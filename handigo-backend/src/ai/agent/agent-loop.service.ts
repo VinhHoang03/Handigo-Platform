@@ -10,9 +10,12 @@ import { ToolRegistry } from "../tools/tool-registry";
 import { ToolExecutor } from "../tools/tool-executor";
 import { ConfirmationService } from "./confirmation.service";
 import type { AgentSession, AgentState, PendingAction } from "./agent-state";
-import { readyBookingArguments, parseBookingVoucherRequest } from "./booking-draft";
+import { readyBookingArguments, parseBookingVoucherRequest, type BookingDraftPatch } from "./booking-draft";
+import { simpleDraftUpdate, simpleServiceBooking } from "./booking-intent";
+import { normalizeAgentAddressPart } from "../../utils/agentAddressFormatting";
 import { AgentAddressService, type AgentAddressArguments } from "../../services/agentAddress.service";
-import { bookingSearchResult, parseBookingHistoryRequest, type AgentBookingSearch } from "./booking-history";
+import { bookingSearchResult, parseBookingHistoryRequest, parseDirectBookingRead, type AgentBookingSearch } from "./booking-history";
+import { formatBookingRead, hasBookingReadFormatter } from "./booking-read-results";
 import { bookingActionSchema, isContinueRequest } from "./booking-actions";
 import type { ActionGraphRunner } from "../runtime/action-graph-dispatcher";
 import { AgentModelWorkflow, type ModelWorkflowRunner } from "./model-workflow";
@@ -161,7 +164,7 @@ export class AgentLoop {
         session.bookingDraft.draftAddress = undefined;
         if (result && typeof result === "object" && "orderId" in result && typeof result.orderId === "string") session.bookingDraft.orderId = result.orderId;
       }
-      directReply = continueAfterRead && ["get_booking_quotation", "get_booking_refunds"].includes(tool.name) ? undefined : tool.reply?.(result);
+      directReply = continueAfterRead && ["get_booking_quotation", "get_booking_refunds", "get_my_wallet"].includes(tool.name) ? undefined : tool.reply?.(result);
       if (action && directReply?.retryable) action.status = "EXPIRED";
     } catch (error) {
       if (error instanceof AgentCheckpointError) throw error;
@@ -196,6 +199,26 @@ export class AgentLoop {
     return this.modelWorkflowRunner ? this.modelWorkflowRunner(workflow) : workflow.runLegacy();
   }
 
+  async answerDirectBookingRead(session: AgentSession, context: ToolContext) {
+    const input = session.activeRequest?.input;
+    if (!input || !("message" in input) || input.bookingAction || input.customerAttachments !== undefined
+      || context.readOnly || session.pendingAction || session.requiresReconciliation) return null;
+    const request = parseDirectBookingRead(input.message, session);
+    if (!request) return null;
+    const bookingList = ["search_my_bookings", "get_previous_providers"].includes(request.tool);
+    const hasFormatter = hasBookingReadFormatter(request.tool);
+    if (session.modelWorkflow?.waitingForModelRetry && !bookingList && !hasFormatter) return null;
+
+    let tool: AgentTool;
+    try { tool = this.tools.get(request.tool, context); }
+    catch { return null; }
+    if (this.tools.needsConfirmation(tool) || (!bookingList && !hasFormatter && !tool.reply)) return null;
+    // Tra cứu có thể chạy lại an toàn. AgentService chốt câu trả lời và biên nhận cùng nhau khi kết thúc lượt.
+    const reply = await measureCustomerStage("execute_read", () => this.executeTurnPlan(session, context, async () => {}, { kind: "history", ...request }, hasFormatter));
+    if (reply !== null && session.modelWorkflow?.waitingForModelRetry) delete session.modelWorkflow;
+    return reply;
+  }
+
   appendProtocol(session: AgentSession, content: string, tool = "agent_protocol") {
     this.messages.append(session, "tool", content, tool);
   }
@@ -225,7 +248,8 @@ export class AgentLoop {
 
   planTurn(session: AgentSession, context: ToolContext): string | TurnPlan | null {
     context.bookingAddressLookup = {};
-    const latestMessage = [...session.conversation].reverse().find((item) => item.role === "user")?.content ?? "";
+    const latest = [...session.conversation].reverse().find((item) => item.role === "user");
+    const latestMessage = latest?.content ?? "";
     const input = session.activeRequest?.input;
     if (session.activeRequest && session.lastDraftRequest?.requestId === session.activeRequest.requestId
       && session.lastDraftRequest.revision === session.bookingDraft?.revision && session.lastDraftRequest.taskVersion === session.taskVersion) {
@@ -323,10 +347,35 @@ export class AgentLoop {
       return { kind: "history", tool: historyRequest.tool, args: historyRequest.args,
         ...(context.replaceBookingDraft ? { replaceDraft: true } : {}) };
     }
+    if (!context.readOnly && latest && input && "message" in input && !input.bookingAction && input.customerAttachments === undefined
+      && !session.pendingAction && !session.requiresReconciliation && !session.rebookProposal) {
+      const draft = session.bookingDraft;
+      const hasDraft = draft && ["active", "paused"].includes(draft.status) && !draft.orderId;
+      const planOpen = session.bookingPlan && ["active", "paused"].includes(session.bookingPlan.status);
+      const requested = !planOpen ? simpleServiceBooking(latestMessage, latest.createdAt) : undefined;
+      const draftServiceName = draft?.summary?.find((line) => line.startsWith("Dịch vụ: "))?.slice("Dịch vụ: ".length);
+      const requestedService = requested?.serviceQuery && normalizeAgentAddressPart(requested.serviceQuery);
+      const sameService = requestedService && [draft?.serviceQuery, draftServiceName].some((name) =>
+        name && normalizeAgentAddressPart(name) === requestedService);
+      const selectedService = /^Dịch vụ:\s*(.+)$/iu.exec(latestMessage.trim())?.[1];
+      const serviceChoice = selectedService && draft?.choiceGroups?.find((group) => group.label === "Dịch vụ")?.options
+        .find((option) => option === selectedService);
+      let patch: BookingDraftPatch | undefined;
+      if (requested && !hasDraft) patch = { ...requested, ...(draft?.status === "booked" || draft?.orderId ? { startNew: true } : {}) };
+      else if (draft?.status === "active" && hasDraft && !session.viewedOrder) {
+        if (serviceChoice) patch = { mode: "update", serviceQuery: serviceChoice };
+        else if (requested && sameService && draft.values.serviceId) {
+          const { serviceQuery: _serviceQuery, ...changes } = requested;
+          patch = changes;
+        } else if (requested && !draft.values.serviceId) patch = requested;
+        else patch = simpleDraftUpdate(latestMessage, latest.createdAt);
+      }
+      if (patch) return { kind: "history", tool: "update_booking_draft", args: patch };
+    }
     return this.planVoucherTurn(session, context);
   }
 
-  async executeTurnPlan(session: AgentSession, context: ToolContext, checkpoint: () => Promise<void>, plan: TurnPlan): Promise<string | null> {
+  async executeTurnPlan(session: AgentSession, context: ToolContext, checkpoint: () => Promise<void>, plan: TurnPlan, formatRead = false): Promise<string | null> {
     if (plan.kind === "draft") return await this.prepareBookingDraft(session, context, checkpoint)
       ?? this.reply(session, "WAITING_USER_INPUT", plan.fallback);
     if (plan.kind === "address") {
@@ -356,6 +405,10 @@ export class AgentLoop {
         const failure = last?.role === "tool" ? JSON.parse(last.content) as { error?: string } : undefined;
         return this.reply(session, session.recovery ? "FAILED" : "WAITING_USER_INPUT", failure?.error ?? "Chưa thể xử lý đơn đã chọn. Vui lòng thử lại.");
       }
+      if (formatRead) {
+        const formatted = formatBookingRead(tool.name, session.collectedInformation[tool.name]);
+        return this.reply(session, "WAITING_USER_INPUT", formatted?.message ?? "Dữ liệu tra cứu hiện chưa đủ để hiển thị. Bạn có thể thử lại sau.");
+      }
       if (tool.name === "get_booking") {
         const order = z.object({ orderCode: z.string(),
           status: z.enum(["created", "accepted", "in_progress", "completed", "cancelled"]),
@@ -370,6 +423,9 @@ export class AgentLoop {
           ? result.items.length ? "Chọn thợ từng phục vụ bên dưới."
             : "Chưa tìm thấy thợ từng phục vụ phù hợp. Bạn có thể để hệ thống tìm thợ."
           : "Kết quả lịch sử quá dài. Hãy thu hẹp dịch vụ hoặc thời gian cần tìm.", result);
+        if (result?.query.status === "completed" && result.items.length) {
+          return this.reply(session, "WAITING_USER_INPUT", `Mình tìm thấy ${result.pagination.total.toLocaleString("vi-VN")} đơn đã hoàn thành. Bạn có thể xem chi tiết bên dưới.`, result);
+        }
         return this.reply(session, "WAITING_USER_INPUT", result
           ? result.items.length ? "Chọn thao tác trên đơn bạn muốn xử lý bên dưới." : "Không tìm thấy đơn phù hợp. Bạn có thể đổi tiêu chí hoặc tìm tất cả đơn."
           : "Kết quả tìm kiếm quá dài. Hãy thu hẹp tiêu chí để tìm đúng đơn.", result);
@@ -438,9 +494,9 @@ export class AgentLoop {
     if (!bookingArgs) {
       if (draft.addressPreference && !draft.values.addressId) {
         const addressText = draft.addressPreference;
-        const normalized = addressText.toLocaleLowerCase("vi-VN").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const normalized = normalizeAgentAddressPart(addressText);
         // Địa chỉ có khu vực rõ ràng được tra ngay, tránh một lượt LLM tự đòi số nhà.
-        if (/[,;\n]/.test(addressText) || /\b(?:phuong|xa|thanh pho|tinh|tp)\b/.test(normalized)) {
+        if (/[,;\n]/.test(addressText) || /\b(?:phuong|xa|quan|huyen|thanh pho|tinh|tp|dai hoc|benh vien|chung cu)\b/.test(normalized)) {
           let saveAddress: AgentTool;
           try { saveAddress = this.tools.get("save_booking_address", context); }
           catch { return null; }

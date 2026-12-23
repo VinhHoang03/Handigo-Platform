@@ -27,7 +27,7 @@ import { searchCustomerKnowledgeTool } from "./implementations/search-customer-k
 import { getSystemInfoTool } from "./implementations/get-system-info.tool";
 import { getCancellationPreviewTool } from "./implementations/get-cancellation-preview.tool";
 import { updateBookingDraftTool } from "./implementations/update-booking-draft.tool";
-import { getBookingVouchersTool, searchBookingProvidersTool, saveBookingAddressTool } from "./implementations/booking-extras.tools";
+import { getBookingVouchersTool, listRatedServiceProvidersTool, searchBookingProvidersTool, saveBookingAddressTool } from "./implementations/booking-extras.tools";
 import { getOrderProviderOptionsTool, selectOrderProviderTool, respondProviderReassignmentTool } from "./implementations/order-provider.tools";
 import { searchMyBookingsTool, rebookBookingTool, getPreviousProvidersTool, getBookingRefundsTool } from "./implementations/booking-history.tools";
 import { getBookingQuotationTool, rejectBookingQuotationTool } from "./implementations/quotation.tools";
@@ -62,7 +62,7 @@ export function registerTools(policies: Record<string, ToolPolicy>) {
     .register(searchMyBookingsTool).register(rebookBookingTool).register(getPreviousProvidersTool).register(getBookingRefundsTool)
     .register(getBookingQuotationTool).register(rejectBookingQuotationTool)
     .register(getOrderProviderOptionsTool).register(selectOrderProviderTool).register(respondProviderReassignmentTool)
-    .register(getBookingVouchersTool).register(searchBookingProvidersTool).register(saveBookingAddressTool)
+    .register(getBookingVouchersTool).register(searchBookingProvidersTool).register(listRatedServiceProvidersTool).register(saveBookingAddressTool)
     .register(createSupportTicketTool).register(getMySupportTicketsTool).register(getSupportTicketTool)
     .register(replySupportTicketTool).register(cancelSupportTicketTool)
     .register(createComplaintTool).register(getMyComplaintsTool).register(getComplaintTool).register(cancelComplaintTool)

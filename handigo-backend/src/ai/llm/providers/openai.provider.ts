@@ -2,7 +2,7 @@ import { reportModelUsage } from "../model-usage";
 import { z } from "zod";
 import type { LLMProvider, LLMRequest, ProviderConfig } from "../llm.interface";
 import { parseReply, postJson, requestContext } from "./provider-http";
-import { nativeTools, nativeToolReply, NATIVE_TOOL_INSTRUCTION } from "./native-tools";
+import { nativeTools, nativeToolReply, NATIVE_TOOL_INSTRUCTION, NativeToolResponseError, sharedToolParameters } from "./native-tools";
 
 export class OpenAIProvider implements LLMProvider {
   constructor(private readonly config: ProviderConfig) {}
@@ -14,7 +14,8 @@ export class OpenAIProvider implements LLMProvider {
         model: this.config.model, ...(supportsTemperature ? { temperature: this.config.temperature } : {}),
         max_completion_tokens: 3000, parallel_tool_calls: false, tool_choice: "required",
         tools: nativeTools(request).map((tool) => ({ type: "function", function: {
-          name: tool.name, description: tool.description, parameters: tool.inputSchema, strict: false,
+          name: tool.name, description: tool.description,
+          parameters: sharedToolParameters(tool.inputSchema), strict: false,
         } })),
         messages: [{ role: "system", content: request.system + NATIVE_TOOL_INSTRUCTION }, { role: "user", content: requestContext(request) }],
       }, this.config, request.signal);
@@ -24,11 +25,12 @@ export class OpenAIProvider implements LLMProvider {
         tool_calls: z.array(z.object({ type: z.literal("function"), function: z.object({ name: z.string(), arguments: z.string() }) })).optional() }),
     })).min(1) }).parse(data);
     const choice = parsed.choices[0];
+    if ((choice.message.tool_calls?.length ?? 0) > 1) throw new NativeToolResponseError("MULTIPLE_CALLS");
     if (choice.finish_reason === "tool_calls" && choice.message.tool_calls?.length === 1) {
       const call = choice.message.tool_calls[0].function;
       return nativeToolReply(call.name, JSON.parse(call.arguments));
     }
-    if (choice.finish_reason !== "stop" || choice.message.tool_calls?.length) throw new Error("Phản hồi AI chưa hoàn tất hoặc gọi nhiều công cụ cùng lúc.");
+    if (choice.finish_reason !== "stop" || choice.message.tool_calls?.length) throw new NativeToolResponseError("INCOMPLETE");
     return parseReply(choice.message.content ?? "");
   }
 }

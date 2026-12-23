@@ -2,6 +2,7 @@ import { bookingSearchSchema, type AgentBookingHistoryService } from "../../serv
 import type { AgentSession } from "./agent-state";
 import { isContinueRequest } from "./booking-actions";
 import { agentPaymentResultSchema } from "../../services/agentPayment.service";
+import { normalizeAgentAddressPart } from "../../utils/agentAddressFormatting";
 
 export type AgentBookingSearch = Awaited<ReturnType<typeof AgentBookingHistoryService.search>> & {
   query: import("../../services/agentBookingHistory.service").BookingSearch;
@@ -15,6 +16,61 @@ export function bookingSearchResult(session: AgentSession, args: unknown, tool =
   const result = session.collectedInformation[tool] as Omit<AgentBookingSearch, "query"> | undefined;
   if (!result || !Array.isArray(result.items) || !result.pagination) return undefined;
   return { ...result, query: bookingSearchSchema.parse(args), ...(tool === "get_previous_providers" ? { kind: "previous_providers" as const } : {}) };
+}
+
+export function parseDirectBookingRead(message: string, session: AgentSession): { tool: string; args: unknown } | undefined {
+  const text = normalizeAgentAddressPart(message);
+  const simpleRead = [
+    ["get_wallet_history", /^(?:(?:cho toi )?(?:xem|kiem tra|tra cuu) )?(?:lich su (?:giao dich )?vi|danh sach giao dich vi)(?: handigo)?(?: cua toi)?$/],
+    ["get_my_rewards", /^(?:(?:cho toi )?(?:xem|kiem tra|tra cuu) )?so diem thuong(?: cua toi)?(?: (?:la )?bao nhieu)?$|^(?:toi|minh) (?:co|con) bao nhieu diem thuong$/],
+    ["get_reward_history", /^(?:(?:cho toi )?(?:xem|kiem tra|tra cuu) )?lich su (?:diem thuong|tich diem|doi diem)(?: cua toi)?$/],
+    ["get_my_reward_vouchers", /^(?:(?:cho toi )?(?:xem|liet ke|tra cuu) )?(?:danh sach )?(?:voucher|ma giam gia) (?:cua toi|toi dang co)$|^(?:toi|minh) (?:dang )?co (?:voucher|ma giam gia) nao$/],
+    ["get_addresses", /^(?:(?:cho toi )?(?:xem|liet ke|tra cuu) )?(?:danh sach )?(?:dia chi da luu|so dia chi)(?: cua toi)?$|^toi da luu (?:nhung )?dia chi nao$/],
+    ["get_my_support_tickets", /^(?:(?:cho toi )?(?:xem|liet ke|tra cuu|kiem tra) )?(?:danh sach )?(?:cac |nhung )?(?:yeu cau|phieu) ho tro(?: cua toi)?(?: dang (?:o )?trang thai nao)?$/],
+    ["get_my_complaints", /^(?:(?:cho toi )?(?:xem|liet ke|tra cuu|kiem tra) )?(?:danh sach )?(?:cac |nhung )?khieu nai(?: cua toi)?(?: dang (?:o )?trang thai nao)?$/],
+  ] as const;
+  const simpleTool = simpleRead.find(([, pattern]) => pattern.test(text))?.[0];
+  if (simpleTool && !["khieu nai", "yeu cau ho tro", "phieu ho tro"].includes(text)) return { tool: simpleTool, args: {} };
+  if (/^(?:cho toi (?:xem )?|(?:toi muon )?(?:xem|liet ke|tra cuu) )?(?:danh sach )?(?:tat ca |cac |nhung )?(?:don(?: hang| dich vu)?|lich hen)(?: (?:cua toi|(?:ma )?toi da dat(?: va)?))? (?:da )?hoan thanh(?: roi)?(?: cua toi)?$/.test(text)) {
+    return { tool: "search_my_bookings", args: { status: "completed" } };
+  }
+  if (/^(?:cho toi xem |xem |liet ke )?(?:danh sach )?(?:cac )?don(?: hang)? gan (?:day|nhat)(?: cua toi)?$/.test(text)) {
+    return { tool: "search_my_bookings", args: {} };
+  }
+  if (text !== "tho tung dat" && /^(?:(?:cho toi )?(?:xem|liet ke) )?(?:danh sach )?(?:cac |nhung )?tho (?:(?:toi )?(?:da|tung) dat|tung phuc vu)(?: cua toi)?$/.test(text)) {
+    return { tool: "get_previous_providers", args: { status: "completed" } };
+  }
+  if (message.trim() === BOOKING_HISTORY_REQUEST || text === "toi muon tim don cu" || text === "tho tung dat"
+    || /^(?:toi muon chon lai tho tung phuc vu\b|xem trang \d+ cua (?:ket qua tim don cu|danh sach tho tung dat)$)/.test(text)) {
+    const request = parseBookingHistoryRequest(message, session);
+    if (request && "tool" in request && ["search_my_bookings", "get_previous_providers"].includes(request.tool)) return request;
+  }
+  if (/^(?:(?:xem|kiem tra|tra cuu|cho toi xem) )?so du(?: trong)? vi(?: handigo)?(?: cua toi)?(?: hien tai)?(?: (?:la )?bao nhieu)?$/.test(text)
+    || /^vi(?: handigo)?(?:(?: cua)? (?:toi|minh))?(?: hien tai)? (?:con|co) bao nhieu(?: tien)?$/.test(text)) {
+    return { tool: "get_my_wallet", args: {} };
+  }
+  if (/^(?:tra hoan tien don|tra cuu chi tiet khoan hoan cua don) [a-f\d]{24}\b/.test(text)) {
+    const request = parseBookingHistoryRequest(message, session);
+    if (request && "tool" in request && request.tool === "get_booking_refunds") return request;
+  }
+  const payment = /^(?:(?:kiem tra|xem|tra cuu) (?:trang thai )?thanh toan(?: (?:cua )?don (?:nay|dang xem))?|don (?:nay|dang xem) da thanh toan chua)$/.test(text);
+  const refund = /^(?:(?:xem|tra|kiem tra|tra cuu) (?:khoan )?hoan tien(?: (?:cua )?don (?:nay|dang xem))?|khoan hoan(?: tien)? (?:ve dau|da ve chua)(?: roi)?)$/.test(text);
+  const draft = session.bookingDraft;
+  if (draft?.status === "active" && !draft.orderId && draft.values.serviceId) {
+    const { serviceId, selectedOptions, uniformQuantity, addressId, scheduledAt, preferredProviderId } = draft.values;
+    const price = { serviceId, selectedOptions, uniformQuantity };
+    if (/^(?:(?:xem|kiem tra) )?gia (?:cua )?dich vu nay(?: (?:la )?bao nhieu)?$/.test(text) && (uniformQuantity !== undefined || selectedOptions?.length)) {
+      return { tool: "get_price", args: price };
+    }
+    if (/^(?:xem|kiem tra) (?:lai )?(?:lich|gio) hen nay$/.test(text) && addressId && scheduledAt) {
+      return { tool: "get_available_times", args: { ...price, addressId, preferredProviderId, times: [scheduledAt] } };
+    }
+  }
+  if (!payment && !refund) return;
+  if (draft && ["active", "paused"].includes(draft.status) && !draft.orderId && !text.endsWith("don dang xem")) return;
+
+  const candidates = [...new Set([session.viewedOrder?.orderId, session.bookingDraft?.orderId].filter(Boolean))];
+  if (candidates.length === 1) return { tool: payment ? "get_payment_status" : "get_booking_refunds", args: { orderId: candidates[0] } };
 }
 
 export function parseBookingHistoryRequest(message: string, session: AgentSession):
@@ -51,7 +107,10 @@ export function parseBookingHistoryRequest(message: string, session: AgentSessio
     return { tool: quotation ? "get_booking_quotation" : refund ? "get_booking_refunds" : "rebook_booking",
       args: { orderId: target, ...(rebook ? { useSameProvider: false } : {}) } };
   }
-  if (/^Kiểm tra chuyên gia: Kiểm tra lại thợ\.?$/i.test(message.trim())) return { tool: "update_booking_draft", args: { mode: "resume" } };
+  if (/^Kiểm tra chuyên gia: Kiểm tra lại thợ\.?$/i.test(message.trim())) {
+    return session.bookingDraft && ["active", "paused"].includes(session.bookingDraft.status) && !session.bookingDraft.orderId
+      ? { tool: "update_booking_draft", args: { mode: "resume" } } : { error: "Bạn muốn kiểm tra thợ cho dịch vụ nào?" };
+  }
   if (isContinueRequest(message)) {
     const previous = [...session.conversation].reverse().find((entry) => entry.role === "user" && !isContinueRequest(entry.content));
     const request = previous ? parseBookingHistoryRequest(previous.content, session) : undefined;
@@ -61,14 +120,17 @@ export function parseBookingHistoryRequest(message: string, session: AgentSessio
   const draft = session.bookingDraft;
   const reuseDraft = draft && ["active", "paused"].includes(draft.status) && !draft.orderId;
   const scopedProviders = /^Tôi muốn chọn lại thợ từng phục vụ(?: cho dịch vụ ([a-f\d]{24}))?\. Tra lịch sử đơn đã hoàn thành và cho tôi chọn đúng người; giữ các thông tin khác của bản nháp\.$/i.exec(message.trim());
-  if (message.trim() === PREVIOUS_PROVIDERS_REQUEST || /^(?:Thợ từng đặt|Tôi muốn chọn lại thợ từng phục vụ)[.!]?$/i.test(message.trim()) || scopedProviders) {
+  if (message.trim() === PREVIOUS_PROVIDERS_REQUEST || /^(?:Thợ từng đặt|Tôi muốn chọn lại thợ từng phục vụ)[.!?]?$/i.test(message.trim()) || scopedProviders) {
     const serviceId = scopedProviders?.[1] ?? (reuseDraft ? draft.values.serviceId : undefined);
     return { tool: "get_previous_providers", args: { status: "completed", ...(serviceId ? { serviceId } : {}) } };
   }
-  const selectProvider = /^Chọn thợ từ đơn ([a-f\d]{24}) \(([^\r\n]+)\)(?: trong lịch sử thợ từng đặt)?\.$/i.exec(message.trim());
+  const selectProvider = /^(Đặt dịch vụ với|Chọn) thợ từ đơn ([a-f\d]{24}) \(([^\r\n]+)\)(?: trong lịch sử thợ từng đặt)?\.$/i.exec(message.trim());
   if (selectProvider) {
+    if (!reuseDraft && selectProvider[1].toLowerCase() === "chọn") {
+      return { error: "Bạn muốn đặt dịch vụ với thợ này không? Hãy chọn nút đặt dịch vụ để bắt đầu." };
+    }
     const item = [...session.conversation].reverse().flatMap((entry) => entry.role === "assistant" && entry.bookingSearch?.kind === "previous_providers" ? entry.bookingSearch.items : [])
-      .find((entry) => entry.orderId === selectProvider[1] && entry.orderCode === selectProvider[2] && entry.status === "completed");
+      .find((entry) => entry.orderId === selectProvider[2] && entry.orderCode === selectProvider[3] && entry.status === "completed");
     if (!item?.providerId || !item.serviceId) return { error: "Chưa xác định được thợ và dịch vụ từ lịch sử của bạn. Hãy kiểm tra lại danh sách thợ từng đặt." };
     return { tool: "update_booking_draft", args: { mode: "update", preferredProviderId: item.providerId,
       ...(!reuseDraft || !draft.values.serviceId ? { serviceId: item.serviceId } : {}),

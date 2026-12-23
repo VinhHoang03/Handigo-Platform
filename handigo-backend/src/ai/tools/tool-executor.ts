@@ -4,6 +4,7 @@ import { ActionPreconditionError } from "../../utils/actionPreconditionError";
 import type { AgentSession, PendingAction } from "../agent/agent-state";
 import type { AgentTool, ToolContext } from "./tool.interface";
 import { ToolRegistry } from "./tool-registry";
+import { PRIVATE_FINANCE_REPLY, requestsPrivateFinance } from "../agent/customer-financial-scope";
 
 const bookingPaymentSchema = z.object({ paymentOnConfirmation: z.literal(true), amount: z.number().nonnegative(),
   paymentMethod: z.enum(["bank", "wallet", "cash"]), serviceType: z.enum(["fixed_price", "variable_price"]), policyVersion: z.string() });
@@ -18,6 +19,10 @@ export class ToolExecutor {
     if (context.sessionId !== session.id || context.user.id !== session.userId) {
       throw new ActionPreconditionError("Phiên thao tác không thuộc tài khoản hiện tại.");
     }
+    const input = session.activeRequest?.input;
+    const message = input && "message" in input ? input.message
+      : !input && context.readOnly ? [...session.conversation].reverse().find((entry) => entry.role === "user")?.content : undefined;
+    if (message && requestsPrivateFinance(message)) throw new ActionPreconditionError(PRIVATE_FINANCE_REPLY);
     const tool = this.registry.get(candidate.name, { ...context, readOnly: context.readOnly || session.requiresReconciliation });
     if (tool !== candidate) throw new ActionPreconditionError("Công cụ thực thi không khớp đăng ký hiện tại.");
     const parsed = tool.inputSchema.parse(args);
@@ -28,7 +33,6 @@ export class ToolExecutor {
       || !isDeepStrictEqual(tool.inputSchema.parse(action.arguments), parsed)) {
       throw new ActionPreconditionError("Thao tác cần bản xác nhận còn hiệu lực và đúng thông tin hiện tại.");
     }
-    const input = session.activeRequest?.input;
     const explicitConfirmation = input && "confirmation" in input && input.confirmation.actionId === action.id
       && input.confirmation.decision === "CONFIRM";
     if (!explicitConfirmation && !this.authorizedBookingPayment(session, context, action, parsed)) {

@@ -82,12 +82,22 @@ class AiChatController extends ChangeNotifier {
       session?['payment'] as Map<String, dynamic>?;
   bool get needsReconciliation => session?['requiresReconciliation'] == true;
   bool get needsNewSession => session?['requiresNewSession'] == true;
+  bool get canReplaceInterruptedMessage {
+    final interrupted = session?['interruptedRequest'] as Map?;
+    return session?['state'] == 'FAILED' &&
+        _pendingRequest != null &&
+        interrupted?['message'] is String &&
+        _pendingRequest?['requestId'] == interrupted?['requestId'] &&
+        !needsReconciliation &&
+        confirmation == null;
+  }
+
   bool get canSend =>
       !busy &&
-      error == null &&
       !needsReconciliation &&
       !needsNewSession &&
-      _pendingRequest == null;
+      ((_pendingRequest == null && error == null) ||
+          canReplaceInterruptedMessage);
   bool get canReset =>
       !busy &&
       error == null &&
@@ -125,6 +135,8 @@ class AiChatController extends ChangeNotifier {
         : null;
     error = _pendingRequest == null
         ? null
+        : canReplaceInterruptedMessage
+        ? 'Tin nhắn đã được lưu. Bạn có thể thử lại hoặc gửi tin nhắn khác.'
         : 'Lượt xử lý trước bị gián đoạn. Nhấn Thử lại để tiếp tục.';
   }
 
@@ -206,6 +218,7 @@ class AiChatController extends ChangeNotifier {
 
   Future<void> decide(String decision, {bool policyAccepted = false}) async {
     if (!canSend ||
+        _pendingRequest != null ||
         confirmation == null ||
         !['CONFIRM', 'REJECT'].contains(decision)) {
       return;

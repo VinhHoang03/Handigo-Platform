@@ -3,7 +3,8 @@ import type { RequestUser } from "../../middlewares/authContext";
 import { AppError } from "../../utils/appError";
 import { formatRepairSafetyAdvice, repairSafetyAdvice } from "../knowledge/repair-advice";
 import type { SessionStore } from "../session/session.service";
-import { MessageRepository } from "../session/message.repository";
+import { MessageRepository, normalizeAssistantLineBreaks } from "../session/message.repository";
+import { isStandaloneGreeting } from "./booking-intent";
 import type { ToolContext } from "../tools/tool.interface";
 import { AgentLoop, toolError } from "./agent-loop.service";
 import type { AgentInput, AgentSession, PendingAction } from "./agent-state";
@@ -18,6 +19,7 @@ import { agentAssignedProviderSchema } from "../../services/agentAssignedProvide
 import { AGENT_REQUEST_TIMEOUT_MS } from "./runtime-limits";
 import { normalizeAgentAddressLabel } from "../../utils/agentAddressFormatting";
 import { bookingPlanView, recordPlannedBooking } from "./booking-plan";
+import { PRIVATE_FINANCE_REPLY, requestsPrivateFinance } from "./customer-financial-scope";
 
 function displayPreview(action: PendingAction) {
   if (!["create_booking", "save_booking_address"].includes(action.tool)
@@ -83,7 +85,8 @@ export function sessionView(session: AgentSession) {
       const booking = action?.tool === "create_booking" && action.status === "SUCCEEDED"
         ? z.object({ orderId: z.string().regex(/^[a-f\d]{24}$/i), orderCode: z.string().optional() }).safeParse(action.result) : null;
       return {
-        _id: item.id, sender: item.role, content: item.content, createdAt: item.createdAt,
+        _id: item.id, sender: item.role,
+        content: item.role === "assistant" ? normalizeAssistantLineBreaks(item.content) : item.content, createdAt: item.createdAt,
         ...(item.bookingSearch && item.role === "assistant" ? { bookingSearch: {
           items: item.bookingSearch.items, pagination: item.bookingSearch.pagination,
           ...(item.bookingSearch.kind ? { kind: item.bookingSearch.kind } : {}),
@@ -120,8 +123,32 @@ export class AgentService {
         if (receipt.digest !== digest) throw new AppError("Mã request đã được dùng với dữ liệu khác.", 409);
         return sessionView(session);
       }
+      if (session.pendingAction?.status === "EXECUTING" || session.pendingAction?.status === "UNKNOWN") {
+        session.requiresReconciliation = true;
+      }
+      if ("message" in input && requestsPrivateFinance(input.message)) {
+        const active = session.activeRequest;
+        const sameRequest = active?.requestId === input.requestId;
+        if (active && sameRequest && active.digest !== digest) throw new AppError("Mã request đã được dùng với dữ liệu khác.", 409);
+        if (!active && !session.pendingAction && sessionStorageFull(session)) {
+          throw new AppError("Phiên đã đạt giới hạn lưu trữ. Vui lòng bắt đầu phiên mới sau khi xử lý yêu cầu đang chờ.", 409);
+        }
+        const messages = new MessageRepository();
+        if (!sameRequest) messages.append(session, "user", input.message);
+        const safety = repairSafetyAdvice(input.message);
+        const reply = safety ? `${formatRepairSafetyAdvice(safety)}\n\n${PRIVATE_FINANCE_REPLY}` : PRIVATE_FINANCE_REPLY;
+        const preserveState = Boolean(session.pendingAction || session.requiresReconciliation || (active && !sameRequest));
+        if (preserveState) messages.append(session, "assistant", reply);
+        else {
+          session.activeRequest = null;
+          delete session.modelWorkflow;
+          this.loop.reply(session, "WAITING_USER_INPUT", reply);
+        }
+        if (!sameRequest || !preserveState) session.receipts.push({ requestId: input.requestId, digest, message: reply });
+        await checkpoint();
+        return sessionView(session);
+      }
       if ("paymentStatus" in input) {
-        if (session.pendingAction?.status === "EXECUTING" || session.pendingAction?.status === "UNKNOWN") session.requiresReconciliation = true;
         if (!session.requiresReconciliation && sessionStorageFull(session)) {
           throw new AppError("Phiên đã đầy. Vui lòng bắt đầu phiên mới để kiểm tra thanh toán.", 409);
         }
@@ -161,9 +188,6 @@ export class AgentService {
         await checkpoint();
         return sessionView(session);
       }
-      if (session.pendingAction?.status === "EXECUTING" || session.pendingAction?.status === "UNKNOWN") {
-        session.requiresReconciliation = true;
-      }
       if (session.requiresReconciliation) {
         if (await this.reconcileBooking(session, context, checkpoint) || await this.reconcileAction(session, context, checkpoint)) {
           session.receipts.push({ requestId: input.requestId, digest, message: session.conversation[session.conversation.length - 1]?.content ?? "" });
@@ -200,7 +224,9 @@ export class AgentService {
             ? session.actions.find((action) => action.id === input.confirmation.actionId
               && action.tool === "create_booking" && action.status === "SUCCEEDED") : undefined;
           if (!completedBooking || !(await this.continueBooking(session, context, completedBooking, checkpoint))) {
-            await this.loop.run(session, context, checkpoint);
+            if (!session.modelWorkflow?.waitingForModelRetry || await this.loop.answerDirectBookingRead(session, context) === null) {
+              await this.loop.run(session, context, checkpoint);
+            }
           }
         }
       } else {
@@ -213,6 +239,7 @@ export class AgentService {
         if ("confirmation" in input) {
           await this.confirm(session, context, input.confirmation, checkpoint);
         } else {
+          const hadPendingAction = Boolean(session.pendingAction);
           new MessageRepository().append(session, "user", input.message);
           if (session.pendingAction?.status === "WAITING_CONFIRMATION"
             && (session.pendingAction.tool === "create_booking" || Date.parse(session.pendingAction.expiresAt) <= Date.now())) {
@@ -244,6 +271,11 @@ export class AgentService {
             this.loop.reply(session, "WAITING_USER_INPUT", formatRepairSafetyAdvice(safety));
           } else if (session.pendingAction) {
             this.loop.reply(session, "WAITING_CONFIRMATION", "Hãy dùng nút xác nhận cho hành động đang chờ, hoặc từ chối trước khi sửa yêu cầu.");
+          } else if (!hadPendingAction && !input.bookingAction && input.customerAttachments === undefined
+            && !["active", "paused"].includes(session.bookingDraft?.status ?? "")
+            && !["active", "paused"].includes(session.bookingPlan?.status ?? "") && !session.rebookProposal
+            && isStandaloneGreeting(input.message)) {
+            this.loop.reply(session, "WAITING_USER_INPUT", "Chào bạn! Bạn cần Handigo hỗ trợ dịch vụ gì hôm nay?");
           } else {
             if (!session.currentGoal || session.state === "COMPLETED") {
               session.currentGoal = input.message;
@@ -251,7 +283,7 @@ export class AgentService {
               session.collectedInformation = {};
             }
             session.currentGoal = input.message;
-            await this.loop.run(session, context, checkpoint);
+            if (await this.loop.answerDirectBookingRead(session, context) === null) await this.loop.run(session, context, checkpoint);
           }
         }
       }

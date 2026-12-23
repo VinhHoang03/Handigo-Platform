@@ -177,8 +177,7 @@ fixture.send = async (request) => {
       fixture.pauseNext = false;
       session.interruptedRequest = { requestId: request.requestId, message: request.message };
       session.state = 'FAILED';
-      session.messages.push({ _id: crypto.randomUUID(), sender: 'user', content: request.message, createdAt: new Date().toISOString() },
-        { _id: crypto.randomUUID(), sender: 'assistant', content: 'Trợ lý phản hồi chậm. Chọn Thử lại.', createdAt: new Date().toISOString() });
+      session.messages.push({ _id: crypto.randomUUID(), sender: 'user', content: request.message, createdAt: new Date().toISOString() });
     } else {
       if (request.requestId === session.interruptedRequest.requestId) {
         assert(request.message === session.interruptedRequest.message && request.sessionId === ids.session, 'tiếp tục đúng yêu cầu đang dở');
@@ -187,7 +186,9 @@ fixture.send = async (request) => {
         session.messages.push({ _id: crypto.randomUUID(), sender: 'user', content: request.message, createdAt: new Date().toISOString() });
       }
       session.interruptedRequest = null; session.state = 'COMPLETED';
-      session.messages.push({ _id: crypto.randomUUID(), sender: 'assistant', content: 'Đã tiếp tục yêu cầu.', createdAt: new Date().toISOString() });
+      session.messages.push({ _id: crypto.randomUUID(), sender: 'assistant',
+        content: 'Handigo hỗ trợ bạn:\\n- **Đặt dịch vụ**\\n- Tra cứu đơn\\n\\n**Tiếp theo**\n1. Chọn dịch vụ\n2. Chọn lịch\nBạn muốn làm gì?',
+        createdAt: new Date().toISOString() });
     }
     return structuredClone(session);
   }
@@ -299,7 +300,7 @@ fixture.send = async (request) => {
         : number === 1 ? historicalOrders : [{ ...historicalOrders[0], orderId: '505050505050505050505050', orderCode: 'HD-TRANG-2', providerId: null, provider: null }];
       reply.bookingSearch = { ...(previousProviders ? { kind: 'previous_providers' } : {}), items: fixture.emptyHistory ? [] : items,
         pagination: { page: number, limit: 4, total: fixture.emptyHistory ? 0 : 5, totalPages: fixture.emptyHistory ? 0 : 2 } };
-    } else if (text.startsWith('Chọn thợ từ đơn')) {
+    } else if (text.startsWith('Đặt dịch vụ với thợ từ đơn')) {
       values.preferredProviderId = text.includes('505050505050505050505050') ? '565656565656565656565656' : ids.provider;
       session.bookingDraft ??= { status: 'active', revision: 1, values, missing: [], summary: [] };
       confirmation(); return structuredClone(session);
@@ -613,10 +614,17 @@ async function verifyModelRecovery() {
   change(input, 'Hướng dẫn hủy QR'); await pause();
   input.closest('form').requestSubmit();
   await wait(() => button('Thử lại') && session.interruptedRequest, 'hiển thị thử lại sau phản hồi tạm dừng');
+  assert([...document.querySelectorAll('aside [role="status"]')].some((status) => status.textContent.includes('Tin nhắn đã được lưu.')), 'hiện trạng thái lưu tin nhắn');
+  assert(!document.querySelector('aside [role="alert"]'), 'lượt có thể thay thế không hiện cảnh báo lỗi');
   const first = structuredClone(lastSend());
   assert(!document.querySelector('aside textarea').disabled, 'lỗi model không khóa ô nhập');
   await click('Thử lại');
   await wait(() => session.state === 'COMPLETED' && !button('Thử lại') && !document.querySelector('aside textarea').disabled, 'hoàn tất yêu cầu khi thử lại');
+  assert([...document.querySelectorAll('aside ul')].some((list) => [...list.children].map((item) => item.textContent).join('|') === 'Đặt dịch vụ|Tra cứu đơn'),
+    'đoạn mở đầu và danh sách hiển thị tách nhau dù phản hồi chứa ký hiệu xuống dòng');
+  assert([...document.querySelectorAll('aside ol')].some((list) => [...list.children].map((item) => item.textContent).join('|') === 'Chọn dịch vụ|Chọn lịch'),
+    'giữ danh sách đánh số và tách phần hỏi ở cuối');
+  assert(!document.querySelector('aside').textContent.includes('\\n'), 'không hiện ký hiệu xuống dòng trong tin nhắn');
   assert(calls.filter((item) => item.type === 'send').length === 2, 'chỉ gửi hai lần theo thao tác khách');
   assert(lastSend().requestId === first.requestId && lastSend().sessionId === first.sessionId
     && lastSend().message === first.message, 'giữ mã yêu cầu, phiên và nội dung');
@@ -1049,7 +1057,7 @@ async function verifyHistoryActions() {
   await click('Tìm tất cả đơn', current());
   await wait(() => card('HD-SUA-CU'), 'tìm lại từ trạng thái rỗng');
   await click('Thợ từng đặt');
-  await wait(() => current()?.textContent.includes('Thợ từng phục vụ') && button('Chọn thợ này', current()), 'hiển thị thẻ thợ đã phục vụ');
+  await wait(() => current()?.textContent.includes('Thợ từng phục vụ') && button('Đặt dịch vụ với thợ này', current()), 'hiển thị thẻ thợ đã phục vụ');
   assert(current().textContent.includes('Nguyễn Minh') && current().textContent.includes('Dịch vụ đã làm'), 'hiển thị tên thợ và dịch vụ đã phục vụ');
   assert(!button('Đặt lại', current()) && !button('Xem báo giá', current()), 'lịch sử thợ có đúng thao tác chọn thợ');
   fixture.emptyHistory = true;
@@ -1057,14 +1065,14 @@ async function verifyHistoryActions() {
   await wait(() => button('Kiểm tra lại lịch sử thợ', current()), 'lịch sử thợ rỗng có hướng tiếp tục');
   fixture.emptyHistory = false;
   await click('Kiểm tra lại lịch sử thợ', current());
-  await wait(() => button('Chọn thợ này', current()), 'kiểm tra lại lịch sử thợ');
+  await wait(() => button('Đặt dịch vụ với thợ này', current()), 'kiểm tra lại lịch sử thợ');
   await click('Sau', current());
   await wait(() => current()?.textContent.includes('HD-THO-TRANG-2'), 'phân trang lịch sử thợ');
   assert(lastSend().message === 'Xem trang 2 của danh sách thợ từng đặt.', 'phân trang thợ không dùng nhầm truy vấn đơn cũ');
   const oldAddress = values.addressId, oldQuantity = values.uniformQuantity;
-  await click('Chọn thợ này', current());
+  await click('Đặt dịch vụ với thợ này', current());
   await wait(() => values.preferredProviderId === '565656565656565656565656' && !document.querySelector('aside textarea').disabled, 'chọn đúng thợ trùng tên từ trang hai');
-  assert(lastSend().message === 'Chọn thợ từ đơn 505050505050505050505050 (HD-THO-TRANG-2).', 'gửi đúng đơn nguồn để chọn thợ');
+  assert(lastSend().message === 'Đặt dịch vụ với thợ từ đơn 505050505050505050505050 (HD-THO-TRANG-2).', 'gửi đúng đơn nguồn khi khách chọn đặt dịch vụ');
   assert(values.addressId === oldAddress && values.uniformQuantity === oldQuantity, 'chọn thợ giữ địa chỉ và số lượng');
   assert(!document.querySelector('[aria-label="Nội dung cuộc trò chuyện"]').textContent.includes('565656565656565656565656'), 'không hiển thị ID thợ trong chat');
   const feed = document.querySelector('[aria-label="Nội dung cuộc trò chuyện"]');
@@ -1201,6 +1209,9 @@ async function verifyBusiness() {
   await wait(() => document.body.textContent.includes('Ảnh hiện trạng gửi kèm đơn'), 'ảnh trong form xác nhận');
   assert(button('Xác nhận').disabled, 'sửa ảnh phải đồng ý chính sách lại');
   await acceptPolicy();
+  assert(!document.querySelector('[aria-label="Bỏ ảnh hiện trạng 1"]'), 'không tự đưa ảnh đã gửi lại vào ô soạn');
+  await click('Chỉnh ảnh đính kèm');
+  await wait(() => document.querySelector('[aria-label="Bỏ ảnh hiện trạng 1"]'), 'mở ảnh đã gửi để chỉnh');
   document.querySelector('[aria-label="Bỏ ảnh hiện trạng 1"]').click(); await pause();
   assert(button('Xác nhận').disabled, 'bỏ ảnh chưa gửi không xác nhận được');
   document.querySelector('[aria-label="Gửi tin nhắn"]').click();
