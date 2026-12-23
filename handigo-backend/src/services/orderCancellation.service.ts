@@ -204,10 +204,6 @@ const calculateOrderRefundPolicy = async (
   cancellationReason?: string,
 ) => {
   const providerArrived = role === "provider" && hasProviderArrived(order);
-  if (providerArrived && order.status === "accepted" && (order.inspectionRequired || order.paymentMethod !== "cash")
-    && paidAmount < PROVIDER_ARRIVAL_CANCELLATION_SUPPORT) {
-    throw new AppError("Chưa xác nhận đủ khoản thanh toán hoặc tiền cọc để quyết toán hủy sau khi đến nơi. Vui lòng đối soát thanh toán trước.", 409);
-  }
   const quotationDeclined = role === "provider" && isQuotationDeclinedReason(cancellationReason);
   const hasRepairQuotation = Boolean(order.currentQuotationId);
   const customerCancellationMinutes = role === "customer" ? (await getOrderOperationPolicy(session)).customerCancellationMinutes : undefined;
@@ -215,7 +211,11 @@ const calculateOrderRefundPolicy = async (
   if (quotationDeclined && (!providerArrived || !order.inspectionRequired || order.status !== "accepted")) {
     throw new AppError("Chỉ được hủy do khách không đồng ý báo giá khi thợ đã đến nơi, đơn sửa chữa chưa bắt đầu thực hiện.", 409);
   }
-  const deposits = !providerArrived && role === "provider" && order.inspectionRequired && order.status === "accepted"
+  if (providerArrived && !quotationDeclined && order.status === "accepted"
+    && (order.inspectionRequired || order.paymentMethod !== "cash") && paidAmount < PROVIDER_ARRIVAL_CANCELLATION_SUPPORT) {
+    throw new AppError("Chưa xác nhận đủ khoản thanh toán hoặc tiền cọc để quyết toán hủy sau khi đến nơi. Vui lòng đối soát thanh toán trước.", 409);
+  }
+  const deposits = (!providerArrived || quotationDeclined) && role === "provider" && order.inspectionRequired && order.status === "accepted"
     ? await Payment.find({ orderId: order._id, paymentType: "inspection_deposit", status: "paid", isDeleted: false }).session(session || null)
     : [];
   const policy = role === "customer" || order.inspectionRequired || providerArrived ? undefined : await getRefundPolicy(session);
