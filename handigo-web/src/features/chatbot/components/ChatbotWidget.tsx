@@ -41,6 +41,7 @@ export function ChatbotWidget({
   const [walletResume, setWalletResume] = useState(() => audience === "CUSTOMER" ? readAgentWalletResume(userId) : null);
   const sessionId = useRef<string>(crypto.randomUUID());
   const liveOrderMessages = useRef(new Map<string, ChatbotMessage>());
+  const paidBookings = useRef(new Set<string>());
   const pendingRequest = useRef<AgentRequest | null>(null);
   const sending = useRef(false);
   const operationVersion = useRef(0);
@@ -66,11 +67,19 @@ export function ChatbotWidget({
     });
   };
 
-  const applySession = (session: AgentSession) => {
+  const applySession = (session: AgentSession, notifyPayment = false) => {
     if (sessionId.current !== session.sessionId) liveOrderMessages.current.clear();
     sessionId.current = session.sessionId;
     setAgentSession(session);
     anchorPayment(session);
+    const payment = session.payment;
+    if (payment && (payment.status === "paid" && payment.paymentType === "full"
+      || payment.status === "deposit_paid" && payment.paymentType === "inspection_deposit")
+      && session.messages.some((message) => message.confirmation?.booking?.orderId === payment.orderId)
+      && !paidBookings.current.has(payment.orderId)) {
+      paidBookings.current.add(payment.orderId);
+      if (notifyPayment) addToast(`Đặt lịch thành công. Mã đơn ${payment.orderCode}.`, "success");
+    }
     setMessages((items) => {
       const merged = new Map(session.messages.map((message) => [message._id, message]));
       // Giữ thông báo vừa đến qua socket khi response của lượt chat chưa chứa sự kiện đó.
@@ -203,7 +212,7 @@ export function ChatbotWidget({
           ...(customerAttachments !== undefined ? { customerAttachments } : {}) };
         const session = await agentApi.send(pendingRequest.current);
         if (version !== operationVersion.current) return;
-        applySession(session);
+        applySession(session, true);
         return;
       }
       const reply = await chatbotApi.send(content, location.pathname);

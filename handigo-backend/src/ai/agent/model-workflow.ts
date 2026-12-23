@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { ZodError } from "zod";
 import { AppError } from "../../utils/appError";
+import { normalizeAgentAddressPart } from "../../utils/agentAddressFormatting";
 import type { AgentLoop } from "./agent-loop.service";
 import { toolError } from "./agent-loop.service";
 import type { AgentSession } from "./agent-state";
@@ -13,7 +14,7 @@ import { agentContext, compactAgentContext } from "./agent-context";
 import { bookingSearchResult, type AgentBookingSearch } from "./booking-history";
 import { formatBookingRead } from "./booking-read-results";
 import { isAirConditionerRepair, isGeneralRepairBookingRequest, type DraftService } from "./booking-draft";
-import { bookingDraftIntent, isStandaloneGreeting } from "./booking-intent";
+import { bookingDraftIntent, isStandaloneAddressBookRequest, isStandaloneGreeting } from "./booking-intent";
 import { inferToolIntent, selectToolGroup, toolGroupSchema, TOOL_ROUTING_PROMPT, type ToolIntent } from "../tools/tool-groups";
 import { withAgentTimeout } from "./timeout";
 import { measureCustomerStage, recordCustomerModelUsage } from "../runtime/customer-runtime-metrics";
@@ -265,7 +266,7 @@ export class AgentModelWorkflow {
           f.response = llmResponseSchema.parse(await measureCustomerStage("model_request", () => withAgentTimeout(host.provider.generate({
             system: host.config.systemPrompt + (host.tools.routeByIntent ? TOOL_ROUTING_PROMPT : "")
               + (f.retryInvalidResponse ? NATIVE_TOOL_REPAIR_INSTRUCTION : "")
-              + (f.retryBookingDraft ? "\nKhách đã yêu cầu đặt dịch vụ. Nếu xác định được dịch vụ, dùng update_booking_draft trước khi hỏi địa chỉ, giờ, người nhận hoặc thanh toán. Chỉ gửi thông tin khách đã nêu để backend áp dụng mặc định. Nếu chưa rõ dịch vụ hoặc có nhiều việc khác nhau, làm rõ hoặc dùng công cụ phù hợp." : "")
+              + (f.retryBookingDraft ? "\nKhách đang đặt dịch vụ hoặc sửa bản nháp. Nếu xác định được dịch vụ, dùng update_booking_draft trước, gửi cùng lúc các thay đổi khách đã nêu, gồm địa chỉ và ngày giờ nếu có. Nếu khách chọn địa chỉ đã lưu, cập nhật addressId của bản nháp. Chỉ hỏi phần còn thiếu sau khi backend kiểm tra. Nếu chưa rõ dịch vụ hoặc có nhiều việc khác nhau, làm rõ hoặc dùng công cụ phù hợp." : "")
               + (f.modelRetryCount ? "\nYêu cầu vừa được tiếp tục sau gián đoạn. Kết quả công cụ trước đó là dữ liệu tại thời điểm đã đọc. Khi cần kết luận trạng thái hiện tại, hãy tra cứu lại bằng công cụ đọc; không tự thực hiện lại thao tác ghi đã thành công." : "")
               + (context.readOnly ? "\nPhiên đang đối soát thao tác trước. Chỉ được tra cứu, giải thích dữ liệu hiện tại; không sửa bản nháp, chuẩn bị xác nhận hoặc thực hiện thao tác ghi. Không khẳng định thao tác trước thành công nếu chưa có bằng chứng." : ""),
             ...agentContext(session), tools: host.tools.forIntent(context, f.intent), signal, onUsage: recordCustomerModelUsage,
@@ -379,15 +380,34 @@ export class AgentModelWorkflow {
         this.reply(session, "WAITING_USER_INPUT", "Bạn muốn xem thông tin hay bắt đầu đặt dịch vụ?");
         return;
       }
-      const args = tool.inputSchema.parse(tool.name === "save_booking_address" && (intent === "read" || !hasDraft || response.arguments.useForBooking !== true)
-        ? { ...response.arguments, useForBooking: false } : response.arguments);
+      let rawArgs = response.arguments;
+      if (tool.name === "save_booking_address") {
+        if (isStandaloneAddressBookRequest(latest)) {
+          rawArgs = { ...rawArgs, useForBooking: false };
+        } else {
+          const forDraft = hasDraft && intent !== "read" && (!session.viewedOrder || intent === "book");
+          const draftUpdated = session.lastDraftRequest && session.lastDraftRequest.requestId === session.activeRequest?.requestId;
+          const changesSchedule = /\b(?:doi|thay|cap nhat) (?:lich|gio|thoi gian)\b/.test(normalizeAgentAddressPart(latest));
+          if ((intent === "book" || forDraft && changesSchedule) && !draftUpdated || forDraft && rawArgs.addressId !== undefined) {
+            host.record(session, tool.name, { error: "Hãy dùng update_booking_draft để cập nhật địa chỉ và các thay đổi khách đã nêu cho đơn." }, false);
+            f.retryBookingDraft = true;
+            this.retry();
+            return;
+          }
+          if (!forDraft) {
+            this.reply(session, "WAITING_USER_INPUT", "Bạn muốn thêm địa chỉ vào sổ hay dùng địa chỉ này để đặt dịch vụ?");
+            return;
+          }
+          rawArgs = { ...rawArgs, useForBooking: true };
+        }
+      }
+      const args = tool.inputSchema.parse(rawArgs);
       f.selected = { tool: tool.name, args };
       if (!context.readOnly && session.bookingDraft?.status === "active" && !["update_booking_draft", "create_booking", "get_service",
         "search_services", "get_addresses", "get_price", "get_available_times", "get_booking_vouchers", "search_booking_providers", "list_rated_service_providers",
         "save_booking_address", "manage_booking_plan", "rebook_booking", "get_previous_providers", "search_my_bookings", "get_my_bookings", "get_booking"].includes(tool.name)) session.bookingDraft.status = "paused";
       const address = args as { addressId?: string; useForBooking?: boolean };
-      if (tool.name === "save_booking_address" && !address.addressId && address.useForBooking === true
-        && session.bookingDraft && ["active", "paused"].includes(session.bookingDraft.status) && !session.bookingDraft.orderId) {
+      if (tool.name === "save_booking_address" && !address.addressId && address.useForBooking === true && hasDraft) {
         f.phase = "apply_address"; return;
       }
       if (host.tools.needsConfirmation(tool)) {
@@ -458,7 +478,9 @@ export class AgentModelWorkflow {
       session.conversation[session.conversation.length - 1].choiceGroups = f.searchResult ? undefined : response.choiceGroups;
     } else if (response?.type === "FINAL") this.reply(session, f.searchResult ? "WAITING_USER_INPUT" : "COMPLETED", response.message, f.searchResult);
     else if (response?.type === "ERROR") {
-      if (!this.replyWithReadResult()) this.reply(session, "FAILED", response.message);
+      if (!this.replyWithReadResult()) {
+        this.reply(session, session.recovery || session.requiresReconciliation ? "FAILED" : "WAITING_USER_INPUT", response.message);
+      }
     } else throw new AppError("Phản hồi không khớp bước trả lời của graph.", 409);
   }
 

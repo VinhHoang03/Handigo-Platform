@@ -68,6 +68,8 @@ test('Chuẩn bị form cho yêu cầu có địa chỉ và giờ đã nêu, r�
   mock.timers.enable({ apis: ['Date'], now: new Date('2030-12-31T17:01:00Z') });
   const sofaId = '253333333333333333333333';
   const requestedAddress = 'đại học fpt ngũ hành sơn đà nẵng';
+  const changedAddress = '25 Nguyễn Văn Linh';
+  const changedAddressId = '353333333333333333333333';
   const stagedAddresses = [];
   const services = [{ id: serviceId, name: 'Sửa chữa điều hòa' }, { id: sofaId, name: 'Giặt sofa' }];
   const booking = {
@@ -78,7 +80,14 @@ test('Chuẩn bị form cho yêu cầu có địa chỉ và giờ đã nêu, r�
     preview: async (_user, args) => ({ ...args, amount: 100000, addressVersion: 'v1', title: 'Đặt dịch vụ' }),
   };
   const load = loader({ '/agentBooking.service': { AgentBookingService: booking }, '/agentAddress.service': {
-    AgentAddressService: { stage: async (customer, args) => { assert.equal(customer, user.id); stagedAddresses.push(args.addressText); return { addressId }; } },
+    AgentAddressService: { stage: async (customer, args) => {
+      assert.equal(customer, user.id);
+      stagedAddresses.push(args.addressText);
+      if (args.addressText === changedAddress) return { addressId: changedAddressId, draftAddress: {
+        id: changedAddressId, userId: customer, payload: { fullAddress: changedAddress, ward: 'Phường A', province: 'Đà Nẵng' },
+      } };
+      return { addressId };
+    } },
   }, '/agentPayment.service': {}, '/agentOrderProgress.service': {}, '/agentAssignedProvider.service': {},
   '/agentFeedback.service': { agentFeedbackSchema: z.object({}) }, '/bookingPolicy.service': { getCustomerBookingPolicies: async () => ({ version: 'a'.repeat(64) }) } });
   const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
@@ -106,6 +115,12 @@ test('Chuẩn bị form cho yêu cầu có địa chỉ và giờ đã nêu, r�
   assert.equal(rescheduled.pendingConfirmation.preview.serviceId, serviceId);
   assert.equal(rescheduled.pendingConfirmation.preview.scheduledAt, '2031-01-03T09:00:00+07:00');
   assert.equal(rescheduled.pendingConfirmation.preview.addressId, addressId);
+
+  const changed = await send(`Đổi địa chỉ sang ${changedAddress} và đổi thời gian sang 10 giờ ngày mai`);
+  assert.equal(changed.pendingConfirmation?.tool, 'create_booking');
+  assert.equal(changed.pendingConfirmation.preview.addressId, changedAddressId);
+  assert.equal(changed.pendingConfirmation.preview.scheduledAt, '2031-01-02T10:00:00+07:00');
+  assert.deepEqual(stagedAddresses, [requestedAddress, changedAddress]);
 
   session.pendingAction = null;
   session.bookingDraft.status = 'booked';
@@ -686,6 +701,26 @@ test('Lời chào riêng trả lời ngay; đặt lịch, ảnh và phiên đang
   assert.equal(calls, bookingCalls + 2);
 });
 
+for (const useGraph of [false, true]) test(`Yêu cầu ngoài phạm vi kết thúc mà không bật nút tiếp tục (${useGraph ? 'graph' : 'legacy'})`, async () => {
+  const load = loader({ '/agentBooking.service': {}, '/agentAddress.service': {}, '/agentPayment.service': {},
+    '/agentOrderProgress.service': {}, '/agentAssignedProvider.service': {}, '/agentFeedback.service': {} });
+  const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
+  const { AgentService } = load('ai/agent/agent.service.ts');
+  const { ToolRegistry } = load('ai/tools/tool-registry.ts');
+  const message = 'Handigo chưa hỗ trợ đặt vé máy bay.';
+  const session = newSession(randomUUID(), user.id);
+  const loop = new AgentLoop({ generate: async () => ({ type: 'ERROR', message }) }, new ToolRegistry(),
+    { maxIterations: 8, timeoutMs: 1000, systemPrompt: '' }, undefined,
+    useGraph ? load('ai/graphs/customer-model.graph.ts').runCustomerModelGraph : undefined);
+  const service = new AgentService({ acquire: async () => ({ session, lockId: 'khóa' }), save: async () => {}, release: async () => {} }, loop);
+  const view = await service.send(user, session.id, { requestId: randomUUID(), message: 'Handigo có hỗ trợ đặt vé máy bay không?' });
+  assert.equal(view.state, 'WAITING_USER_INPUT');
+  assert.equal(view.messages.at(-1).content, message);
+  assert.equal(view.retryableStep, null);
+  assert.equal(view.interruptedRequest, null);
+  assert.equal(view.requiresReconciliation, false);
+});
+
 test('Tra cứu không mở bản nháp hoặc đổi voucher dù model yêu cầu cập nhật bản nháp', async () => {
   const load = loader({ '/agentBooking.service': {}, '/agentAddress.service': {} });
   const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
@@ -749,7 +784,7 @@ test('Thêm địa chỉ vào sổ không chọn địa chỉ cho bản nháp đ
   const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
   const { ToolRegistry } = load('ai/tools/tool-registry.ts');
   const { session, context } = fixture();
-  const message = 'Thêm địa chỉ 12 Lê Lợi vào sổ địa chỉ';
+  const message = 'Thêm địa chỉ 12 Lê Lợi';
   session.activeRequest.input.message = message;
   session.conversation.push({ role: 'user', content: message });
   session.bookingDraft = { status: 'active', revision: 1, values: { addressId } };
@@ -761,8 +796,61 @@ test('Thêm địa chỉ vào sổ không chọn địa chỉ cho bản nháp đ
     registry, { maxIterations: 8, timeoutMs: 1000, systemPrompt: '' });
   await loop.run(session, context, async () => {});
   assert.deepEqual(args, [false]);
+  assert.equal(session.pendingAction.tool, 'save_booking_address');
   assert.equal(session.pendingAction.status, 'WAITING_CONFIRMATION');
   assert.equal(session.bookingDraft.values.addressId, addressId);
+});
+
+for (const Provider of [OpenAIProvider, GeminiProvider]) test(`Yêu cầu đặt lịch kèm địa chỉ mở form đặt đơn (${Provider.name})`, async ({ mock }) => {
+  const addressText = 'Tòa nhà Alpha';
+  const { session, context } = fixture();
+  const message = `Đặt giặt sofa tại ${addressText} và thanh toán tiền mặt`;
+  session.activeRequest.input.message = message;
+  session.conversation.push({ role: 'user', content: message, createdAt: new Date().toISOString() });
+  const booking = {
+    service: async () => ({ id: serviceId, name: 'Giặt sofa', serviceType: 'fixed_price', fixedPrice: 100000, options: [] }),
+    addresses: async () => [], vouchers: async () => [], price: async () => ({ amount: 100000 }),
+    preview: async (_userId, args, draftAddress) => ({ ...args, fullAddress: draftAddress.payload.fullAddress, title: 'Đặt dịch vụ' }),
+  };
+  const stage = mock.fn(async (_userId, args) => {
+    assert.equal(args.useForBooking, true);
+    return { addressId, draftAddress: { id: addressId, userId: user.id, payload: { fullAddress: args.addressText, ward: 'Hải Châu', province: 'Đà Nẵng' } } };
+  });
+  const addressPreview = mock.fn(async () => ({}));
+  const load = loader({ '/agentBooking.service': { AgentBookingService: booking },
+    '/agentAddress.service': { AgentAddressService: { stage } }, '/agentPayment.service': {}, '/agentOrderProgress.service': {},
+    '/agentAssignedProvider.service': {}, '/agentFeedback.service': { agentFeedbackSchema: z.object({}) },
+    '/bookingPolicy.service': { getCustomerBookingPolicies: async () => ({ version: 'a'.repeat(64) }) } });
+  const { AgentLoop } = load('ai/agent/agent-loop.service.ts');
+  const { ToolRegistry } = load('ai/tools/tool-registry.ts');
+  const registry = new ToolRegistry({}, true)
+    .register(load('ai/tools/implementations/update-booking-draft.tool.ts').createUpdateBookingDraftTool(booking))
+    .register(load('ai/tools/implementations/create-booking.tool.ts').createBookingTool)
+    .register({ name: 'save_booking_address', description: 'Chuẩn bị địa chỉ', roles: ['CUSTOMER'], mutates: true, requiresConfirmation: true,
+      inputSchema: z.object({ addressText: z.string(), useForBooking: z.boolean().default(true) }), preview: addressPreview });
+  const addressCall = { tool: 'save_booking_address', args: { addressText, ...(Provider === OpenAIProvider ? { useForBooking: false } : {}) } };
+  const calls = [{ tool: 'select_tool_group', args: { intent: 'booking' } }, addressCall,
+    { tool: 'update_booking_draft', args: { serviceId, addressPreference: addressText, paymentMethod: 'cash' } }, addressCall];
+  mock.method(globalThis, 'fetch', async () => {
+    const next = calls.shift();
+    assert.ok(next);
+    if (Provider === GeminiProvider) return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [
+      { functionCall: { name: next.tool, args: next.args } },
+    ] } }] });
+    return Response.json({ choices: [{ finish_reason: 'tool_calls', message: { tool_calls: [
+      { type: 'function', function: { name: next.tool, arguments: JSON.stringify(next.args) } },
+    ] } }] });
+  });
+  const provider = new Provider({ apiKey: 'gia-lap', model: Provider === GeminiProvider ? 'gemini-3.5-flash-lite' : 'gpt-4.1-mini', temperature: 0.2, timeoutMs: 2000 });
+  const { runCustomerModelGraph } = load('ai/graphs/customer-model.graph.ts');
+  const loop = new AgentLoop(provider, registry, { maxIterations: 8, timeoutMs: 2000, systemPrompt: '' }, undefined, runCustomerModelGraph);
+  await loop.run(session, context, async () => {});
+  assert.equal(session.pendingAction?.tool, 'create_booking');
+  assert.equal(session.pendingAction.preview.fullAddress, addressText);
+  assert.equal(session.pendingAction.arguments.paymentMethod, 'cash');
+  assert.equal(stage.mock.callCount(), 1);
+  assert.equal(addressPreview.mock.callCount(), 0);
+  assert.equal(calls.length, 0);
 });
 
 test('FAQ công khai trả lời trước model, kiểm tra bản công bố và bỏ qua khi câu hỏi phụ thuộc ngữ cảnh', async () => {

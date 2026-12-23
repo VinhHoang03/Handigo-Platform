@@ -21,6 +21,14 @@ export function bookingDraftIntent(message: string) {
   return "other";
 }
 
+export function isStandaloneAddressBookRequest(message: string) {
+  const text = normalizeAgentAddressPart(message);
+  if (bookingDraftIntent(message) === "book"
+    || /\b(?:khong luu|dung luu|ban nhap|cho (?:don|lich hen)|don (?:nay|dang soan)|va (?:dat|doi|doi lich|hen))\b/.test(text)) return false;
+  return /\b(?:them|luu|sua|cap nhat)\b.*\b(?:vao so dia chi|trong so dia chi)\b/.test(text)
+    || /^(?:(?:toi|minh|em|anh|chi) )?(?:(?:muon|can|vui long|hay|giup toi) )*(?:them|luu|tao) (?:mot )?dia chi\b/.test(text);
+}
+
 export function simpleServiceBooking(message: string, receivedAt: string): BookingDraftPatch | undefined {
   if (bookingDraftIntent(message) !== "book") return;
   const request = /^(?:(?:tôi|toi|mình|minh|em|anh|chị|chi)\s+(?:muốn|muon|cần|can)\s+)?(?:đặt|dat|lên lịch|len lich|hẹn lịch|hen lich)\s+(?:(?:cho tôi|cho toi|giúp tôi|giup toi)\s+)?(?:(?:đơn|don|lịch|lich)\s+)?(?:(?:dịch vụ|dich vu)\s+)?(.+)$/iu
@@ -71,6 +79,18 @@ export function simpleDraftUpdate(message: string, receivedAt: string): BookingD
   const quantity = /^(?:(?:doi|sua|cap nhat) )?so luong (?:(?:thanh|sang) )?(\d{1,2})$/.exec(normalized);
   if (quantity && Number(quantity[1]) > 0) return { mode: "update", quantity: Number(quantity[1]) };
 
+  // Giữ nguyên dấu và cách viết của địa chỉ để chuyển cho bộ tra cứu.
+  const addressChange = /^(?:đổi|thay|sửa|cập nhật|doi|sua|cap nhat)\s+(?:địa chỉ|dia chi)\s+(?:sang|thành|thanh|mới là|moi la)\s+(.+)$/iu
+    .exec(message.trim().replace(/[.!?…]+$/u, "").replace(/\s+(?:nhé|với|giúp tôi)$/iu, ""));
+  if (addressChange && !isStandaloneAddressBookRequest(message)) {
+    const [address, time, extra] = addressChange[1].split(/(?:\s+(?:và|va)\s+|[,;]\s*)(?=(?:đổi|thay|dời|doi)\s+(?:lịch|giờ|thời gian|lich|gio|thoi gian)(?:\s|$))/iu);
+    const addressPreference = address.trim();
+    if (extra !== undefined || addressPreference.length > 300
+      || /\b(?:va|hoac|kem|cho don|ban nhap|so dia chi|thanh toan|voucher)\b/.test(normalizeAgentAddressPart(addressPreference))) return;
+    const schedule = time ? relativeDraftSchedule(time, receivedAt) : undefined;
+    if (!time || schedule) return { mode: "update", addressPreference, ...schedule };
+    return;
+  }
   return relativeDraftSchedule(message, receivedAt);
 }
 
@@ -92,7 +112,7 @@ export function bookingCalendar(receivedAt: string) {
 
 function relativeDraftSchedule(message: string, receivedAt: string): BookingDraftPatch | undefined {
   const schedule = normalizeAgentAddressPart(message.replace(/(\d):(?=\d{2}\b)/g, "$1h"))
-    .replace(/^(?:doi (?:lich|gio)(?: sang)?|hen(?: vao)?|vao|luc) /, "").replace(/ (?:nhe|voi|giup toi)$/, "");
+    .replace(/^(?:(?:doi|thay) (?:lich|gio|thoi gian)(?: sang| thanh)?|hen(?: vao)?|vao|luc) /, "").replace(/ (?:nhe|voi|giup toi)$/, "");
   const calendar = bookingCalendar(receivedAt);
   if (!calendar) return;
   const calendarDate = (day: string) => /(?:mot|kia)$/.test(day) ? calendar.dayAfterTomorrow : day.endsWith("mai") ? calendar.tomorrow : calendar.today;

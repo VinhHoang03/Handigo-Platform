@@ -49,6 +49,7 @@ class _Catalog extends ServiceCatalogRepository {
 class _Repository extends AiChatRepository {
   _Repository(super.api);
   Map<String, dynamic>? initialSession;
+  Map<String, dynamic>? nextSession;
   bool failSend = false, failHistory = false, pauseSend = false;
   final requests = <Map<String, dynamic>>[];
   @override
@@ -74,12 +75,13 @@ class _Repository extends AiChatRepository {
         ],
       };
     }
-    return {
-      'sessionId': request['sessionId'],
-      'messages': [
-        {'sender': 'user', 'content': request['message']},
-      ],
-    };
+    return nextSession ??
+        {
+          'sessionId': request['sessionId'],
+          'messages': [
+            {'sender': 'user', 'content': request['message']},
+          ],
+        };
   }
 
   @override
@@ -144,6 +146,48 @@ Future<void> _show(
 }
 
 void main() {
+  testWidgets('Agent hiện toast một lần sau khi xác minh thanh toán đơn', (
+    tester,
+  ) async {
+    Map<String, dynamic> session(String status) => {
+      'sessionId': 'phien-dat-lich',
+      'messages': <Map<String, dynamic>>[
+        {
+          'sender': 'assistant',
+          'content': 'Đã tạo đơn ORD-TEST.',
+          'confirmation': {
+            'tool': 'create_booking',
+            'status': 'SUCCEEDED',
+            'booking': {'orderId': 'don-moi'},
+          },
+        },
+      ],
+      'payment': {
+        'orderId': 'don-moi',
+        'orderCode': 'ORD-TEST',
+        'status': status,
+        'paymentType': 'full',
+      },
+    };
+    final repository = _repository()..initialSession = session('pending');
+    await _show(tester, repository);
+    final toast = find.text('Đặt lịch thành công. Mã đơn ORD-TEST.');
+    expect(toast, findsNothing);
+    repository.nextSession = session('paid');
+    final check = find.text('Kiểm tra thanh toán');
+    await tester.ensureVisible(check);
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(toast, findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(check);
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(toast, findsNothing);
+    expect(repository.requests.length, 2);
+  });
+
   testWidgets('Tin nhắn trợ lý tách đoạn, danh sách và câu hỏi cuối', (
     tester,
   ) async {

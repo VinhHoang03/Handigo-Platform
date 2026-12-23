@@ -62,6 +62,48 @@ function find(node, predicate) {
 const user = { id: 'khach', role: 'CUSTOMER' };
 const auth = { useAuthStore: selector => selector({ user, isAuthenticated: true }) };
 
+test('Agent báo đặt lịch đúng một lần sau khi xác minh thanh toán cho đơn vừa đặt', async () => {
+  const app = hooks(), toasts = [], sockets = socketFixture();
+  const document = new EventTarget();
+  function Panel() {}
+  const session = (orderId, status, paymentType = 'full', bookedInChat = true) => ({
+    sessionId: 'phien-dat-lich', messages: bookedInChat ? [{ _id: orderId, sender: 'assistant', createdAt: '2030-01-02',
+      confirmation: { tool: 'create_booking', booking: { orderId } } }] : [],
+    payment: { orderId, status, paymentType, orderCode: orderId },
+  });
+  let next = session('ORD-CU', 'paid');
+  const { ChatbotWidget } = load('features/chatbot/components/ChatbotWidget.tsx', {
+    react: { ...app.react, useEffectEvent: fn => fn }, 'react-router-dom': { useLocation: () => ({ pathname: '/' }) },
+    '@/components/common/Toast': { useToast: () => ({ addToast: (...args) => toasts.push(args) }),
+      useToastFeedback: initial => app.react.useState(initial) },
+    '@/features/auth/store/auth.store': auth,
+    '@/realtime/authenticatedSocket': { createAuthenticatedSocket: () => ({ socket: sockets.acquireChatSocket().socket, dispose() {} }) },
+    '../utils/agentWalletResume': { readAgentWalletResume: () => null },
+    '../api/agent.api': { agentApi: { latest: async () => next, send: async () => next } },
+    './ChatbotPanel': { ChatbotPanel: Panel }, './ChatbotAvatar': { ChatbotAvatar: () => null },
+  }, { document, crypto: require('node:crypto'), sessionStorage: { getItem: () => null, setItem() {} } });
+  const render = () => app.render(() => ChatbotWidget({ audience: 'CUSTOMER' }));
+  find(render(), node => node.props?.['aria-label'] === 'Mở Trợ lý Handigo').props.onClick();
+  await tick();
+  assert.deepEqual(toasts, []);
+  const check = async payment => {
+    next = payment;
+    find(render(), node => node.type === Panel).props.onCheckPayment(next.payment.orderId);
+    await tick();
+  };
+  await check(session('ORD-CU', 'paid'));
+  await check(session('ORD-MOI', 'pending'));
+  await check(session('ORD-KHAC', 'paid', 'full', false));
+  await check(session('ORD-BAO-GIA', 'paid', 'remaining'));
+  assert.deepEqual(toasts, []);
+  await check(session('ORD-MOI', 'paid'));
+  await check(session('ORD-MOI', 'paid'));
+  await check(session('ORD-COC', 'deposit_paid', 'inspection_deposit'));
+  assert.deepEqual(toasts, [['Đặt lịch thành công. Mã đơn ORD-MOI.', 'success'],
+    ['Đặt lịch thành công. Mã đơn ORD-COC.', 'success']]);
+  app.unmount();
+});
+
 test('KH-21: socket popup chỉ nhận tin mới/sửa của hội thoại hiện tại và dọn listener', () => {
   const app = hooks(); const sockets = socketFixture(); const received = [], updated = [];
   const { useChatSocket } = load('features/chat/hooks/useChatSocket.ts', {
