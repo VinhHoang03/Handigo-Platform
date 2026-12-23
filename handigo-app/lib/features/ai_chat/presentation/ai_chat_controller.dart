@@ -36,10 +36,12 @@ class AiChatController extends ChangeNotifier {
   final AiChatRepository _repository;
   String _sessionId = _newId();
   Map<String, dynamic>? _pendingRequest;
+  final _paidBookings = <String>{};
   Map<String, dynamic>? session;
   bool busy = false;
   bool _disposed = false;
   String? error;
+  String? bookingPaymentNotice;
   String get sessionId => _sessionId;
   bool get canSwitchSession =>
       !busy && _pendingRequest == null && !needsReconciliation;
@@ -126,9 +128,27 @@ class AiChatController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  void _apply(Map<String, dynamic> value) {
+  void _apply(Map<String, dynamic> value, {bool notifyPayment = false}) {
     session = value;
     _sessionId = value['sessionId'] as String;
+    bookingPaymentNotice = null;
+    final currentPayment = payment;
+    final orderId = currentPayment?['orderId'];
+    if (currentPayment != null &&
+        orderId is String &&
+        (currentPayment['status'] == 'paid' &&
+                currentPayment['paymentType'] == 'full' ||
+            currentPayment['status'] == 'deposit_paid' &&
+                currentPayment['paymentType'] == 'inspection_deposit') &&
+        messages.any((message) {
+          final booking = (message['confirmation'] as Map?)?['booking'] as Map?;
+          return booking?['orderId'] == orderId;
+        }) &&
+        _paidBookings.add(orderId) &&
+        notifyPayment) {
+      bookingPaymentNotice =
+          'Đặt lịch thành công. Mã đơn ${currentPayment['orderCode']}.';
+    }
     final interrupted = value['interruptedRequest'] as Map<String, dynamic>?;
     _pendingRequest = interrupted != null && !needsReconciliation
         ? {...interrupted, 'sessionId': _sessionId}
@@ -262,7 +282,10 @@ class AiChatController extends ChangeNotifier {
 
   Future<void> _submit() => _run(() async {
     // Giữ nguyên requestId khi thử lại để tránh thực hiện thao tác hai lần.
-    _apply(await _repository.send(Map.of(_pendingRequest!)));
+    _apply(
+      await _repository.send(Map.of(_pendingRequest!)),
+      notifyPayment: true,
+    );
   });
 
   Future<void> retry() => _pendingRequest != null ? _submit() : load();

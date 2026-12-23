@@ -496,7 +496,8 @@ export class AgentLoop {
         const addressText = draft.addressPreference;
         const normalized = normalizeAgentAddressPart(addressText);
         // Địa chỉ có khu vực rõ ràng được tra ngay, tránh một lượt LLM tự đòi số nhà.
-        if (/[,;\n]/.test(addressText) || /\b(?:phuong|xa|quan|huyen|thanh pho|tinh|tp|dai hoc|benh vien|chung cu)\b/.test(normalized)) {
+        if (/[,;\n]/.test(addressText) || /^\d+\S*\s/.test(normalized)
+          || /\b(?:phuong|xa|quan|huyen|thanh pho|tinh|tp|dai hoc|benh vien|chung cu)\b/.test(normalized)) {
           let saveAddress: AgentTool;
           try { saveAddress = this.tools.get("save_booking_address", context); }
           catch { return null; }
