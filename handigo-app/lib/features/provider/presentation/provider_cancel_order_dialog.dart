@@ -11,6 +11,8 @@ class ProviderCancelOrderDialog extends StatefulWidget {
 }
 
 class _ProviderCancelOrderDialogState extends State<ProviderCancelOrderDialog> {
+  static const _quotationDeclinedReason = 'Khách hàng không đồng ý báo giá';
+
   final _form = GlobalKey<FormState>();
   String? _reason;
   String _explanation = '';
@@ -20,7 +22,7 @@ class _ProviderCancelOrderDialogState extends State<ProviderCancelOrderDialog> {
     if (widget.order.hasArrived &&
         widget.order.inspectionRequired &&
         widget.order.status == 'accepted')
-      'Khách hàng không đồng ý báo giá',
+      _quotationDeclinedReason,
     widget.order.hasArrived
         ? 'Không thể sửa chữa hoặc thực hiện dịch vụ'
         : 'Không thể đến địa chỉ khách hàng',
@@ -47,6 +49,12 @@ class _ProviderCancelOrderDialogState extends State<ProviderCancelOrderDialog> {
                 const Text(
                   'Bạn xác nhận hủy nhận đơn dịch vụ này? Lý do hủy sẽ được lưu và thông báo cho khách hàng.',
                 ),
+                if (_reason == _quotationDeclinedReason) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Tiền cọc đã thu là phí kiểm tra tại chỗ. Toàn bộ khoản cọc được cộng vào ví của bạn. Khách nhận 0đ tiền hoàn.',
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   'LÝ DO ĐÃ CHỌN',

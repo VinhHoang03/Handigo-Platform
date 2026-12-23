@@ -52,10 +52,12 @@ export function shortAddress(order: Order) {
   return address.fullAddress?.trim() || [address.ward, address.province].filter(Boolean).join(', ');
 }
 
+export const QUOTATION_DECLINED_REASON = 'Khách hàng không đồng ý báo giá';
+
 export function getProviderCancellationReasons(order: Order) {
   const arrived = Boolean(order.arrival && order.arrival.providerId === order.providerId?._id);
   return [
-    ...(arrived && order.inspectionRequired && order.status === 'accepted' ? ['Khách hàng không đồng ý báo giá'] : []),
+    ...(arrived && order.inspectionRequired && order.status === 'accepted' ? [QUOTATION_DECLINED_REASON] : []),
     ...(arrived ? ['Không thể sửa chữa hoặc thực hiện dịch vụ'] : ['Không thể đến địa chỉ khách hàng']),
     'Khách hàng cung cấp thông tin chưa đầy đủ',
     ...(!arrived ? ['Không thể liên hệ với khách hàng'] : []),

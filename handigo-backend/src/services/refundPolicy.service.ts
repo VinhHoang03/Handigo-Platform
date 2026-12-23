@@ -63,8 +63,9 @@ export const calculateRefundPolicy = (
     : null;
 
   const canCancel = ["created", "accepted"].includes(input.orderStatus);
+  const quotationDeclined = input.providerArrived && isQuotationDeclinedReason(input.cancellationReason);
   if (input.role === "provider" && input.orderStatus === "accepted"
-    && input.hasAssignedProvider && input.providerArrived) {
+    && input.hasAssignedProvider && input.providerArrived && !quotationDeclined) {
     const cancellationFee = Math.min(paidAmount, PROVIDER_ARRIVAL_CANCELLATION_SUPPORT);
     const refundAmount = paidAmount - cancellationFee;
     return {
@@ -77,17 +78,19 @@ export const calculateRefundPolicy = (
     };
   }
   if (canCancel && input.inspectionRequired && input.orderStatus === "accepted"
-    && input.hasAssignedProvider && input.role === "provider" && input.hasRepairQuotation) {
+    && input.hasAssignedProvider && input.role === "provider" && (quotationDeclined || input.hasRepairQuotation)) {
     const deposit = Math.min(paidAmount, roundMoney(input.paidInspectionDeposit || 0));
     const refundAmount = paidAmount - deposit;
     return {
       policyVersion: QUOTATION_DEPOSIT_POLICY_VERSION,
       canCancel: true,
-      refundRate: paidAmount ? refundAmount / paidAmount * 100 : 100,
+      refundRate: paidAmount ? refundAmount / paidAmount * 100 : quotationDeclined ? 0 : 100,
       paidAmount, refundAmount, cancellationFee: deposit,
       providerCompensation: deposit, providerCompensationRate: 100, platformRetainedAmount: 0,
       hoursBeforeStart,
-      policyReason: "Thợ hủy sau khi đã báo giá: tiền cọc thực trả được chuyển vào ví thợ; khoản thanh toán thêm được hoàn cho khách.",
+      policyReason: quotationDeclined
+        ? "Tiền cọc thực trả là phí kiểm tra tại chỗ và được cộng toàn bộ vào ví thợ."
+        : "Thợ hủy sau khi đã báo giá: tiền cọc thực trả được chuyển vào ví thợ; khoản thanh toán thêm được hoàn cho khách.",
     };
   }
 
