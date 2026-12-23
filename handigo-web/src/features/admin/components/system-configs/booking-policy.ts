@@ -13,7 +13,7 @@ export const defaultBookingPolicy = {
 };
 
 export const bookingPolicyFields = [
-  ['minAdvanceMinutes', 'Đặt lịch trước tối thiểu (phút)', 1, 43200],
+  ['minAdvanceMinutes', 'Thời gian báo trước khi dời lịch (phút)', 1, 43200],
   ['defaultDurationMinutes', 'Thời lượng mặc định (phút)', 1, 1440],
   ['inspectionDurationMinutes', 'Thời lượng khảo sát mặc định (phút)', 1, 1440],
   ['bufferMinutes', 'Dự phòng mỗi đơn (phút)', 0, 1440],

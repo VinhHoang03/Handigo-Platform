@@ -1,7 +1,7 @@
 import { Modal } from '@/components/common/Modal';
 import { Trash, TriangleAlert } from "lucide-react";
 import type { Order } from '@/types/booking';
-import { getProviderCancellationReasons } from '../../utils/providerOrder.utils';
+import { getProviderCancellationReasons, QUOTATION_DECLINED_REASON } from '../../utils/providerOrder.utils';
 
 interface CancellationDialogProps {
   order: Order;
@@ -65,6 +65,11 @@ export function CancelConfirmationDialog({ reason, busy, onBack, onConfirm }: Ca
         <TriangleAlert aria-hidden="true" size={30} />
       </div>
       <p className="mt-2 text-sm leading-6 text-on-surface-variant">Bạn xác nhận hủy nhận đơn dịch vụ này? Lý do hủy sẽ được lưu và thông báo cho khách hàng.</p>
+      {reason === QUOTATION_DECLINED_REASON && (
+        <p className="mt-2 text-sm leading-6 text-on-surface-variant">
+          Tiền cọc đã thu là phí kiểm tra tại chỗ. Toàn bộ khoản cọc được cộng vào ví của bạn. Khách nhận 0đ tiền hoàn.
+        </p>
+      )}
       <div className="mt-4 rounded-2xl bg-error/5 p-4">
         <p className="text-xs font-bold uppercase tracking-wide text-error">Lý do đã chọn</p>
         <p className="mt-1 text-sm font-medium text-on-surface">{reason}</p>

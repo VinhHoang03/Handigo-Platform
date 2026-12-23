@@ -315,12 +315,24 @@ test('Lượt đọc trong transaction thấy thợ đã đến thì hủy và q
   assert.equal(ctx.providerWallet.balance, 105000);
 });
 
-test('Đơn hẹn giờ sau khi đến nơi cũng áp dụng mọi lý do, không chuyển toàn bộ cọc cho thợ', async () => {
-  const ctx = setup({ inspection: true, quotation: true });
-  ctx.order.orderType = 'scheduled';
-  ctx.order.scheduledAt = new Date();
-  await ctx.cancel('Khách hàng không đồng ý báo giá: thay đổi nhu cầu');
-  assert.equal(ctx.customerWallet.balance, 25000);
-  assert.equal(ctx.providerWallet.balance, 105000);
-  assert.equal(ctx.reassignments(), 0);
-});
+for (const [method, amount] of [['wallet', 20000], ['payos', 20000], ['wallet', 3000], ['wallet', 0]]) {
+  test(`Khách không đồng ý báo giá, cọc ${method} ${amount}đ được cộng vào ví thợ một lần`, async () => {
+    const ctx = setup({ inspection: true, quotation: true, method, amounts: [amount] });
+    ctx.order.orderType = 'scheduled';
+    ctx.order.scheduledAt = new Date();
+    const reason = 'Khách hàng không đồng ý báo giá: thay đổi nhu cầu';
+    await ctx.cancel(reason);
+    assert.equal(ctx.order.status, 'cancelled');
+    assert.equal(ctx.order.cancellation.refundPolicy.refundAmount, 0);
+    assert.equal(ctx.order.cancellation.refundPolicy.providerCompensation, amount);
+    assert.equal(ctx.customerWallet.balance, 10000);
+    assert.equal(ctx.providerWallet.balance, 100000 + amount);
+    assert.equal(ctx.payments[0].status, 'paid');
+    assert.equal(ctx.refunds.length, 0);
+    assert.equal(ctx.reassignments(), 0);
+    await ctx.cancel(reason);
+    await ctx.cancellation.settleCancelledOrderPayments(ctx.order._id, 'Đối soát lại');
+    assert.equal(ctx.providerWallet.balance, 100000 + amount);
+    assert.equal(ctx.entries.length, amount > 0 ? 1 : 0);
+  });
+}
