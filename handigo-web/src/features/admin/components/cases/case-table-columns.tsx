@@ -34,7 +34,7 @@ export const caseTableColumns: Array<DataTableColumn<CaseRow>> = [
     render: (item) =>
       "violationType" in item
         ? VIOLATION_SOURCE_LABELS[item.sourceType]
-        : item.reporterId.fullName,
+        : item.reporterId?.fullName || "Không xác định người báo cáo",
   },
   {
     key: "status",

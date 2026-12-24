@@ -10,7 +10,7 @@ import { getConfirmPaymentErrorMessage } from './confirmPaymentSubmitTypes';
 import { isRequiredOptionSelectionMissing } from '../utils/serviceOptionSelection';
 import { useToast } from '@/components/common/Toast';
 import { useConfirmPaymentVoucher } from './useConfirmPaymentVoucher';
-import { useBookingPreview } from '../hooks/useBookingPreview';
+import { invalidateBookingPreview, useBookingPreview } from '../hooks/useBookingPreview';
 import { runConfirmPaymentSubmit } from './confirmPaymentSubmit';
 import { useBookingPolicies } from '../hooks/useBookingPolicies';
 import { getBookingFingerprint } from '../utils/bookingFingerprint';
@@ -33,8 +33,12 @@ export const useConfirmPaymentFlow = () => {
     categoryId, serviceId, selectedOptionIds, selectedOptionQuantities, addressId,
     orderType, preferredProviderId, preferredProviderName, scheduledAt,
     recurrenceUnit, recurrenceCount, problemDescription, customerAttachments,
-    paymentMethod, setPaymentMethod, reset, uniformQuantity,
+    paymentMethod, setPaymentMethod, reset: resetBooking, uniformQuantity,
   } = useBookingStore();
+  const reset = useCallback(() => {
+    resetBooking();
+    invalidateBookingPreview();
+  }, [resetBooking]);
 
   const bookingFingerprint = getBookingFingerprint({
     serviceId,
@@ -196,8 +200,13 @@ export const useConfirmPaymentFlow = () => {
       reset,
       navigate,
     }).then((result) => {
-      if (result !== 'redirected' && sessionStorage.getItem(PENDING_ORDER_ID_KEY)) setRecoverPending(true);
-    }).finally(retryPreview);
+      if (result === 'redirected') return;
+      if (sessionStorage.getItem(PENDING_ORDER_ID_KEY)) {
+        setRecoverPending(true);
+      } else if (result === 'retryPreview') {
+        retryPreview();
+      }
+    });
   };
 
   return {
