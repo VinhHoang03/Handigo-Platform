@@ -212,6 +212,7 @@ export const runConfirmPaymentSubmit = async (params: ConfirmPaymentSubmitParams
     } else {
       setPaymentError(message);
     }
+    return 'retryPreview' as const;
   } finally {
     if (isCurrentSession()) setIsSubmitting(false);
   }

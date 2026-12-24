@@ -18,7 +18,19 @@ async function checkWallet(page: Page, balance: number) {
 
 test('Thanh toán ví sau khi giảm giá, kiểm tra số dư và lịch sử giao dịch', async ({ page, provider }) => {
   await expect(provider).toHaveURL(/\/provider$/);
+  let orderCreated = false;
+  const latePreviews: string[] = [];
+  page.on('response', response => {
+    if (response.url().endsWith('/api/orders') && response.status() === 201) orderCreated = true;
+  });
+  page.on('request', request => {
+    if (orderCreated && request.method() === 'POST' && request.url().endsWith('/api/orders/preview')) {
+      latePreviews.push(request.url());
+    }
+  });
   const order = await bookService(page, 1, 'wallet');
+  expect(orderCreated).toBe(true);
+  expect(latePreviews, 'Không tính lại giá sau khi đã tạo đơn dùng voucher').toEqual([]);
   await acceptSchedule(provider, order._id);
   await page.bringToFront();
   const transactions = await checkWallet(page, 370000);
