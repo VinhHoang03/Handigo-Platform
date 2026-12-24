@@ -20,6 +20,6 @@ export default defineConfig({
     locale: 'vi-VN',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
-    launchOptions: { slowMo: process.argv.includes('--headed') ? 350 : 0 },
+    launchOptions: { slowMo: process.argv.includes('--headed') ? 10000 : 1500 },
   },
 });

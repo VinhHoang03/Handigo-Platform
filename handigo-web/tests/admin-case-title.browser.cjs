@@ -36,6 +36,11 @@ async function run() {
   const row = { _id: 'd607ebe23a6d6e6195995860', title: '[TEST AI ADMIN] KN01 Chất lượng dịch vụ và lời trình bày mâu thuẫn',
     reporterId: { fullName: 'Khách kiểm thử' }, status: 'pending', createdAt: '2026-10-31T08:00:00Z' };
   const html = renderToStaticMarkup(React.createElement(DataTable, { columns: caseTableColumns, rows: [row], rowKey: item => item._id, minWidthClassName: 'min-w-[1150px]' }));
+  const mixed = renderToStaticMarkup(React.createElement(DataTable, {
+    columns: caseTableColumns, rows: [row, { ...row, _id: '12345678', reporterId: null }], rowKey: item => item._id,
+  }));
+  assert.match(mixed, /Khách kiểm thử/);
+  assert.match(mixed, /Không xác định người báo cáo/);
   const cssFile = path.join(root, 'src/index.css');
   const css = (await postcss([tailwind({ base: root })]).process(fs.readFileSync(cssFile, 'utf8'), { from: cssFile })).css;
   const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'handigo-case-title-'));

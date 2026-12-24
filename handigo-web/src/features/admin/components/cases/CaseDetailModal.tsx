@@ -79,7 +79,7 @@ export function CaseDetailModal({
               </div>}
               {selected.kind === "violation" && (
                 <>
-                  <p className="mt-4 text-sm"><b>Người vi phạm:</b> {selected.item.userId.fullName} · {selected.item.userId.email}</p>
+                  <p className="mt-4 text-sm"><b>Người vi phạm:</b> {selected.item.userId?.fullName || "Không xác định"}{selected.item.userId?.email && ` · ${selected.item.userId.email}`}</p>
                   <p className="mt-3 whitespace-pre-wrap text-sm"><b>Lý do:</b> {selected.item.reason}</p>
                   <p className="mt-3 whitespace-pre-wrap text-sm"><b>Quyết định:</b> {selected.item.adminDecision}</p>
                 </>

@@ -258,7 +258,8 @@ test('Đặt dịch vụ gửi đúng tổng tiền xác nhận và không thu l
   };
   await (async () => {
     for (const amount of [190000, 160000]) {
-      currentAmount = amount; await context.exports.runConfirmPaymentSubmit(params);
+      currentAmount = amount;
+      assert.equal(await context.exports.runConfirmPaymentSubmit(params), 'retryPreview');
       assert.equal(paymentCalls, 0); assert(message.includes('Tổng tiền sau giảm giá'));
     }
     currentAmount = 170000;
@@ -267,7 +268,7 @@ test('Đặt dịch vụ gửi đúng tổng tiền xác nhận và không thu l
     assert.equal(created, 0); assert.equal(paymentCalls, 0);
     recovery = {};
     for (const effectivePaymentMethod of ['wallet', 'bank', 'cash']) {
-      await context.exports.runConfirmPaymentSubmit({ ...params, effectivePaymentMethod });
+      assert.equal(await context.exports.runConfirmPaymentSubmit({ ...params, effectivePaymentMethod }), undefined);
     }
     assert.equal(created, 3); assert.equal(paymentCalls, 3);
     await context.exports.runConfirmPaymentSubmit({ ...params, pendingOrderId: 'don-chua-tra' });
